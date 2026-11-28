@@ -109,7 +109,26 @@ html[dir=ltr] .cl .p{text-align:right}
 .stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}
 .stamps span{aspect-ratio:1/1;border:2px dashed var(--gold);border-radius:50%;display:grid;place-items:center;font-weight:800;color:var(--muted)}
 .stamps span.on{background:var(--green);border:2px solid var(--green);color:#fff;font-size:20px}
-</style></head>
+</style><style>
+/* ===== Piquant : jauge en arc ===== */
+.splbl{text-align:center;font-weight:800;font-size:20px;min-height:30px;margin:0 0 12px}
+.gg{position:relative;width:100%;max-width:380px;margin:18px auto 6px;aspect-ratio:360/170;container-type:inline-size;direction:ltr}
+.gg svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.gtr,.gpr{fill:none;stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
+.gtr{stroke:var(--line)}
+.gpr{opacity:0;transition:stroke-dashoffset .7s cubic-bezier(.4,0,.2,1),opacity .2s}
+.gn{position:absolute;width:var(--d);aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--c);background:#fff;display:grid;place-items:center;padding:0;cursor:pointer;line-height:1;-webkit-tap-highlight-color:transparent;transition:transform .35s cubic-bezier(.34,1.56,.64,1),background .3s,box-shadow .3s;animation:gpop .55s cubic-bezier(.34,1.56,.64,1) backwards}
+.gn span{font-size:calc(var(--d) * .5);display:block;pointer-events:none}
+.gn.hit{background:var(--c)}
+.gn.on{transform:translate(-50%,-50%) scale(1.22);animation:gpulse 1.5s ease-out infinite;z-index:2}
+.gn.on[data-l="3"] span,.gn.on[data-l="4"] span{animation:gflame .45s ease-in-out infinite alternate}
+.gn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@keyframes gpop{from{transform:translate(-50%,-50%) scale(0);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+@keyframes gpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 60%,transparent)}100%{box-shadow:0 0 0 18px transparent}}
+@keyframes gflame{from{transform:scale(1) rotate(-7deg)}to{transform:scale(1.18) rotate(7deg)}}
+@media (prefers-reduced-motion:reduce){.gn,.gn span,.gpr{animation:none!important;transition:none!important}}
+</style>
+</head>
 <body>
 <header><h1>ALMAS</h1><p id="hd">المنيو</p><button type="button" id="lang">FR</button></header>
 <main>
@@ -182,7 +201,7 @@ html[dir=ltr] .cl .p{text-align:right}
 <div class="bar" id="bar"><div class="in"><button class="btn" id="bSend" disabled>ابعث الكوموند</button></div></div>
 
 <div class="shbk hide" id="shBk"></div>
-<div class="sheet hide" id="sheet"><h3 id="shT"></h3><div class="mute" id="shP"></div><div class="chips" id="shC"></div><button type="button" class="btn gold" id="shGo"></button><button type="button" class="btn light" id="shX" style="margin-top:8px"></button></div>
+<div class="sheet hide" id="sheet"><h3 id="shT"></h3><div class="mute" id="shP"></div><div class="chips" id="shC"></div><div class="hide" id="shG"></div><div class="splbl hide" id="shL"></div><button type="button" class="btn gold" id="shGo"></button><button type="button" class="btn light" id="shX" style="margin-top:8px"></button></div>
 
 <script>
 // ===== À CONFIGURER =====
@@ -208,7 +227,7 @@ const money = n => (n / 1000).toFixed(3) + t('cur');
 // ===== Langue : عربي / Français =====
 const CAT_AR = {'Boisson chaude': 'مشروبات سخونة', 'Boisson froide': 'مشروبات باردة', 'Petit dej': 'فطور'};
 const L = {
-  ar: {remT:'ملاحظات (اختياري)', addTo:'زيد للكوموند', cancel:'إلغاء', subAll:'الكل', subOther:'أخرى', noteLong:'الملاحظات برشة. نقّص منها شوية.',
+  ar: {remT:'ملاحظات (اختياري)', next:'التالي', back2:'رجوع', spiceQ:'شنوة درجة الحار؟', spicePick:'اختار درجة الحار 👆', addTo:'زيد للكوموند', cancel:'إلغاء', subAll:'الكل', subOther:'أخرى', noteLong:'الملاحظات برشة. نقّص منها شوية.',
     dvTitle:'🏢 معلومات التوصيل', dvSub:'باش نوصلولك الكوموند لمكتبك', dvName:'الإسم و اللقب', dvPick:'اختار وين انتي (الطابق / المكاتب)', dvDetail:'رقم المكتب أو تفاصيل (اختياري)', dvGo:'كمّل للمنيو', dvNeed:'اكتب الإسم و اختار وين انتي', dvEdit:'✏️ بدّل معلوماتي', dvOrders:'كوموندات التوصيل',
     loyalTitle:'بطاقة الوفاء', loyalInfo:'كي تكمّل 10 كوموندات تربح 5% من المبلغ الكل', hello:'مرحبا ', logout:'خروج', lastReward:'🏆 آخر مكافأة: ', balance:'🎁 رصيدك الهدية: ', balanceHint:'يتخصّم من الحساب، قولّ للكاشي',
     auSub:'باش تطلب، ادخل لحسابك ولا اعمل حساب جديد', auHave:'عندي حساب', auNew:'حساب جديد', fPhone:'رقم التلفون (8 أرقام)', fPass:'كلمة السر', fPass2:'أعد كلمة السر',
@@ -222,7 +241,7 @@ const L = {
     tooMany:'فما برشة كوموندات في الانتظار على هالطاولة. نادي النادل.', sendFail:'ما تبعثتش الكوموند. عاود جرّب.', billFail:'ما تبعثش الطلب. عاود جرّب.',
     menuFail:'المنيو ما تحمّلش. عاود جرّب.', menuFail2:'المنيو ما تحمّلش. حدّث الصفحة.', confirmNew:'تخلّي هالكوموند وتبدا وحدة جديدة؟', cur:' د.ت', other:'FR',
     st:{nouvelle:'الكوموند وصلت، في الانتظار', acceptee:'قيد التحضير', servie:'تخدمت، بالصحة', payee:'خالصة، يعيشك', annulee:'الكوموند تلغات'}},
-  fr: {remT:'Remarques (facultatif)', addTo:'Ajouter à la commande', cancel:'Annuler', subAll:'Tout', subOther:'Autres', noteLong:'Trop de remarques. Réduisez un peu.',
+  fr: {remT:'Remarques (facultatif)', next:'Suivant', back2:'Retour', spiceQ:'Quel niveau de piquant ?', spicePick:'Choisissez le niveau de piquant 👆', addTo:'Ajouter à la commande', cancel:'Annuler', subAll:'Tout', subOther:'Autres', noteLong:'Trop de remarques. Réduisez un peu.',
     dvTitle:'🏢 Infos de livraison', dvSub:'Pour vous livrer à votre bureau', dvName:'Nom et prénom', dvPick:'Choisissez votre étage / service', dvDetail:'N° de bureau ou précisions (facultatif)', dvGo:'Continuer vers le menu', dvNeed:'Saisissez votre nom et choisissez votre emplacement', dvEdit:'✏️ Modifier mes infos', dvOrders:'Commandes à livrer',
     loyalTitle:'Carte de fidélité', loyalInfo:'À la 10e commande payée, vous gagnez 5 % du total dépensé', hello:'Bonjour ', logout:'Déconnexion', lastReward:'🏆 Dernière récompense : ', balance:'🎁 Votre solde cadeau : ', balanceHint:"déduit de l'addition, demandez en caisse",
     auSub:'Pour commander, connectez-vous ou créez un compte', auHave:"J'ai un compte", auNew:'Créer un compte', fPhone:'Téléphone (8 chiffres)', fPass:'Mot de passe', fPass2:'Répétez le mot de passe',
@@ -418,22 +437,83 @@ function addCart(i, rem) {
   cart[k].qty++;
   refresh();
 }
-// Fenêtre des remarques : un clic par remarque, puis « Ajouter »
+// ===== Fenêtre de personnalisation : étape 1 remarques, étape 2 niveau de piquant (sandwichs) =====
+const SPICY_CAT = /sand|tacos|burger|panini|libanais|chawarma|shawarma/i;   // catégories qui demandent le niveau de piquant
+const needSpice = i => SPICY_CAT.test(i.category || '');
+const SPICE = [
+  {c: '#4f9fd1', e: '🧊', ar: 'من غير حار جملة', fr: 'Pas du tout piquant'},
+  {c: '#3fae6a', e: '🌱', ar: 'مش حار', fr: 'Pas piquant'},
+  {c: '#e3b21c', e: '🌶️', ar: 'عادي', fr: 'Normal'},
+  {c: '#f0791f', e: '🔥', ar: 'حار', fr: 'Piquant'},
+  {c: '#d3302a', e: '🌋', ar: 'حار برشا', fr: 'Très piquant'}
+];
+const spName = s => lang === 'fr' ? SPICE[s].fr : SPICE[s].ar;
+const spiceRem = s => '🌶 ' + SPICE[s].ar + '|🌶 ' + SPICE[s].fr;   // part des remarques : la caisse reçoit la partie arabe
+let shStep = 'rem', shSpice = -1, gLen = 0, gCum = [];
+const GW = 360, GH = 170, GR = [17, 21, 25, 29, 33], GN = 60;
+const gx = t => 36 + 288 * t, gy = t => 135 - 60 * Math.sin(Math.PI * t / 2);
+function buildGauge() {   // arc horizontal qui monte, les pastilles grossissent
+  const mx = x => lang === 'ar' ? GW - x : x;   // en arabe l'arc part de la droite
+  let d = '', cum = [0], px = 0, py = 0;
+  for (let k = 0; k <= GN; k++) {
+    const t = k / GN, x = mx(gx(t)), y = gy(t);
+    d += (k ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    if (k) cum.push(cum[k - 1] + Math.hypot(x - px, y - py));
+    px = x; py = y;
+  }
+  gLen = cum[GN]; gCum = SPICE.map((_, i) => cum[i * GN / 4]);
+  const stops = SPICE.map((s, i) => `<stop offset="${i * 25}%" stop-color="${s.c}"/>`).join('');
+  const nodes = SPICE.map((s, i) => `<button type="button" class="gn" data-s="${i}" data-l="${i}" aria-label="${safe(spName(i))}" style="left:${(mx(gx(i / 4)) / GW * 100).toFixed(2)}%;top:${(gy(i / 4) / GH * 100).toFixed(2)}%;--c:${s.c};--d:${(2 * GR[i] / GW * 100).toFixed(2)}cqw;animation-delay:${i * 70}ms"><span>${s.e}</span></button>`).join('');
+  $('shG').innerHTML = `<div class="gg"><svg viewBox="0 0 ${GW} ${GH}" aria-hidden="true"><defs><linearGradient id="spg" gradientUnits="userSpaceOnUse" x1="${mx(gx(0))}" y1="0" x2="${mx(gx(1))}" y2="0">${stops}</linearGradient></defs><path d="${d}" class="gtr"/><path d="${d}" class="gpr" id="gPr" stroke="url(#spg)" style="stroke-dasharray:${gLen.toFixed(1)};stroke-dashoffset:${gLen.toFixed(1)}"/></svg>${nodes}</div>`;
+}
+function setSpice(s) {
+  shSpice = s;
+  document.querySelectorAll('#shG .gn').forEach((b, i) => { b.classList.toggle('hit', i <= s); b.classList.toggle('on', i === s); });
+  const p = $('gPr'); if (p) { p.style.opacity = 1; p.style.strokeDashoffset = (gLen - gCum[s]).toFixed(1); }
+  const l = $('shL'); l.textContent = SPICE[s].e + ' ' + spName(s); l.style.color = SPICE[s].c;
+  try { l.animate([{transform: 'scale(.7)', opacity: 0}, {transform: 'scale(1)', opacity: 1}], {duration: 280, easing: 'cubic-bezier(.34,1.56,.64,1)'}); } catch (_) {}
+  $('shGo').disabled = false;
+  try { navigator.vibrate && navigator.vibrate(12); } catch (_) {}
+}
+function stepRem() {
+  shStep = 'rem';
+  $('shP').textContent = money(shItem.price_millimes) + ' · ' + t('remT');
+  $('shC').innerHTML = remsOf(shItem).map((r, x) => `<button type="button" class="chip${shRem.has(x) ? ' on' : ''}" data-r="${x}">${safe(rmTxt(r))}</button>`).join('');
+  $('shC').classList.remove('hide'); $('shG').classList.add('hide'); $('shL').classList.add('hide');
+  $('shGo').textContent = needSpice(shItem) ? t('next') : t('addTo'); $('shGo').disabled = false; $('shX').textContent = t('cancel');
+}
+function stepSpice() {
+  shStep = 'spice';
+  $('shP').textContent = money(shItem.price_millimes) + ' · ' + t('spiceQ');
+  $('shC').classList.add('hide'); buildGauge(); $('shG').classList.remove('hide');
+  const l = $('shL'); l.classList.remove('hide'); l.textContent = t('spicePick'); l.style.color = 'var(--muted)';
+  $('shGo').textContent = t('addTo'); $('shGo').disabled = true;
+  $('shX').textContent = remsOf(shItem).length ? t('back2') : t('cancel');
+  if (shSpice >= 0) setSpice(shSpice);
+}
 function openSheet(i) {
-  shItem = i; shRem = new Set();
-  $('shT').textContent = nm(i); $('shP').textContent = money(i.price_millimes) + ' · ' + t('remT');
-  $('shC').innerHTML = remsOf(i).map((r, x) => `<button type="button" class="chip" data-r="${x}">${safe(rmTxt(r))}</button>`).join('');
+  shItem = i; shRem = new Set(); shSpice = -1;
+  $('shT').textContent = nm(i);
   $('shGo').textContent = t('addTo'); $('shX').textContent = t('cancel');
   $('shBk').classList.remove('hide'); $('sheet').classList.remove('hide');
+  remsOf(i).length ? stepRem() : stepSpice();
 }
 function closeSheet() { $('shBk').classList.add('hide'); $('sheet').classList.add('hide'); shItem = null; }
 $('shC').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; const x = +b.dataset.r; shRem.has(x) ? shRem.delete(x) : shRem.add(x); b.classList.toggle('on', shRem.has(x)); };
-$('shGo').onclick = () => { if (!shItem) return; const all = remsOf(shItem); addCart(shItem, [...shRem].sort((a, b) => a - b).map(x => all[x])); closeSheet(); };
-$('shX').onclick = closeSheet; $('shBk').onclick = closeSheet;
+$('shG').onclick = e => { const b = e.target.closest('[data-s]'); if (b) setSpice(+b.dataset.s); };
+$('shGo').onclick = () => {
+  if (!shItem) return;
+  if (shStep === 'rem' && needSpice(shItem)) return stepSpice();
+  const all = remsOf(shItem), rem = [...shRem].sort((a, b) => a - b).map(x => all[x]);
+  if (needSpice(shItem) && shSpice >= 0) rem.push(spiceRem(shSpice));
+  addCart(shItem, rem); closeSheet();
+};
+$('shX').onclick = () => { if (shItem && shStep === 'spice' && remsOf(shItem).length) stepRem(); else closeSheet(); };
+$('shBk').onclick = closeSheet;
 $('list').onclick = e => {
   const el = e.target.closest('[data-id]'); if (!el) return;
   const i = itemOf(el.dataset.id); if (!i) return;
-  remsOf(i).length ? openSheet(i) : addCart(i, []);
+  (remsOf(i).length || needSpice(i)) ? openSheet(i) : addCart(i, []);
 };
 $('cartBox').onclick = e => {
   const dec = e.target.closest('[data-dec]');

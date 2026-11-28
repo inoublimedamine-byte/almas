@@ -299,7 +299,13 @@
     if (!r.data.length) return toast('ما فماش كوموندات جدّد');
     for (const o of r.data) {
       const dv = regLabel(o), sp = splitNote(dv ? dv.rest : o.note), nt = sp.rest;
-      const txt = o.order_lines.map(l => l.name + ' × ' + l.qty + sp.rems.filter(x => x.name === l.name).map(x => '\n   ↳ ' + x.q + '× ' + x.r).join('')).join('\n') + (nt ? '\n📝 ' + nt : '') + '\n\n' + money(o.total_millimes / 1000);
+      const units = [];   // une ligne par article remarqué (ex. chaque sandwich avec sa remarque), les articles sans remarque restent groupés
+      o.order_lines.forEach(l => {
+        let left = l.qty;
+        sp.rems.filter(x => x.name === l.name).forEach(x => { const q = Math.min(x.q, left); for (let k = 0; k < q; k++) units.push('• ' + l.name + '\n   ↳ ' + x.r); left -= q; });
+        if (left > 0) units.push('• ' + l.name + (left > 1 ? ' × ' + left : ''));
+      });
+      const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + '\n\n' + money(o.total_millimes / 1000);
       const d = await dlg({ title: '📲 ' + tl(o.table_no), msg: txt, buttons: [{ t: 'قبول وزيد للطاولة', cls: 'gold', v: 'ok' }, { t: 'رفض', v: 'no' }, { t: 'بعد', v: null }] });
       if (!d || d.v == null) break;
       const st = d.v === 'ok' ? 'acceptee' : 'annulee';
