@@ -4,7 +4,7 @@
   "description": "Prise de commandes et encaissement pour les serveurs d'Almas Salon de Thé",
   "id": "./serveur.html",
   "start_url": "./serveur.html",
-  "scope": "./",
+  "scope": "./serveur.html",
   "display": "standalone",
   "orientation": "portrait",
   "lang": "ar",

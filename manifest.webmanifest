@@ -3,7 +3,7 @@
   "short_name": "Almas",
   "description": "Caisse, tables, crédit et stock pour Almas Salon de Thé",
   "start_url": "./index.html",
-  "scope": "./",
+  "scope": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
   "lang": "ar",
