@@ -320,7 +320,16 @@
         if (left > 0) units.push('• ' + l.name + (left > 1 ? ' × ' + left : ''));
       });
       const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + '\n\n' + money(o.total_millimes / 1000 + xTot) + (xTot ? '  (' + money(xTot) + ' زيادات)' : '');
-      const d = await dlg({ title: '📲 ' + tl(o.table_no), msg: txt, buttons: [{ t: 'قبول وزيد للطاولة', cls: 'gold', v: 'ok' }, { t: 'رفض', v: 'no' }, { t: 'بعد', v: null }] });
+      let d;
+      for (;;) {
+        d = await dlg({ title: '📲 ' + tl(o.table_no), msg: txt, buttons: [{ t: 'قبول وزيد للطاولة', cls: 'gold', v: 'ok' }, { t: 'رفض', v: 'no' }, { t: 'بعد', v: null }] });
+        if (d && d.v === 'no') {
+          // confirmation avant de refuser (évite le refus par erreur) : « لا » ou clic à côté = retour à la commande
+          const c = await dlg({ title: '⚠️ ' + tl(o.table_no), msg: 'مثبت تحب ترفض هذي الكوموند؟', buttons: [{ t: 'نعم، رفض', v: 'y' }, { t: 'لا', cls: 'gold', v: 'n' }] });
+          if (!c || c.v !== 'y') continue;
+        }
+        break;
+      }
       if (!d || d.v == null) break;
       const st = d.v === 'ok' ? 'acceptee' : 'annulee';
       // le statut ne change que si la commande est encore "nouvelle" : évite un double ajout
