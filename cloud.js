@@ -194,13 +194,15 @@
       price_millimes: Math.round(Number(p.price) * 1000) || 0,
       image_url: p.img || null,
       name_fr: (p.nameFr || '').trim() || null,
+      subcategory: (p.sub || '').trim() || null,
       available: p.available !== false, sort: Math.max(0, categories.indexOf(p.category || 'Boisson chaude')) * 1000 + i
     }));
-    const sig = JSON.stringify(rows);
+    const crows = categories.map((k, i) => { const f = (db.catCfg && db.catCfg[k]) || {}; return { name: k, sort: i, subs: f.subs || [], remarks: f.remarks || [] }; });
+    const sig = JSON.stringify([rows, crows]);
     if (!force && sig === lastSig) return;
     let up = await sb.from('menu_items').upsert(rows, { onConflict: 'local_id' });
     const drop = [];   // colonnes pas encore créées (image_url, name_fr) : on synchronise sans elles
-    for (const col of ['name_fr', 'image_url']) {
+    for (const col of ['subcategory', 'name_fr', 'image_url']) {
       if (up.error && new RegExp(col).test(up.error.message || '')) {
         drop.push(col);
         up = await sb.from('menu_items').upsert(rows.map(r => { const x = { ...r }; drop.forEach(d => delete x[d]); return x; }), { onConflict: 'local_id' });
@@ -208,6 +210,10 @@
     }
     if (up.error) return;
     await sb.from('menu_items').delete().not('local_id', 'in', '(' + rows.map(r => r.local_id).join(',') + ')');
+    // types (sous-catégories) + remarques par catégorie -> table menu_cats (voir almas-v5.sql)
+    const cu = await sb.from('menu_cats').upsert(crows, { onConflict: 'name' });
+    if (cu.error) return;   // table pas encore créée : on réessaiera à la prochaine sauvegarde
+    if (crows.length) await sb.from('menu_cats').delete().not('name', 'in', '(' + crows.map(r => '"' + r.name.replace(/"/g, '') + '"').join(',') + ')');
     lastSig = sig;
   }
   const persist0 = persist;
@@ -282,6 +288,9 @@
       if (typeof lyRefresh === 'function') lyRefresh();
     }).subscribe();
   }
+  // Remarques du client : lignes « ※ article ×qté : r1 ، r2 » dans la note de la commande
+  const REM = /^※ (.+) ×(\d+) : (.+)$/;
+  const splitNote = note => { const rems = [], rest = []; String(note || '').split('\n').forEach(l => { const m = REM.exec(l); m ? rems.push({ name: m[1], q: +m[2], r: m[3] }) : rest.push(l); }); return { rems, rest: rest.join('\n').trim() }; };
   async function showPending() {
     const r = await sb.from('orders')
       .select('id,table_no,note,total_millimes,order_lines(name,price_millimes,qty,menu_items(local_id))')
@@ -289,8 +298,8 @@
     if (r.error) return toast('ما تحمّلتش الكوموندات');
     if (!r.data.length) return toast('ما فماش كوموندات جدّد');
     for (const o of r.data) {
-      const dv = regLabel(o), nt = dv ? dv.rest : o.note;
-      const txt = o.order_lines.map(l => l.name + ' × ' + l.qty).join('\n') + (nt ? '\n📝 ' + nt : '') + '\n\n' + money(o.total_millimes / 1000);
+      const dv = regLabel(o), sp = splitNote(dv ? dv.rest : o.note), nt = sp.rest;
+      const txt = o.order_lines.map(l => l.name + ' × ' + l.qty + sp.rems.filter(x => x.name === l.name).map(x => '\n   ↳ ' + x.q + '× ' + x.r).join('')).join('\n') + (nt ? '\n📝 ' + nt : '') + '\n\n' + money(o.total_millimes / 1000);
       const d = await dlg({ title: '📲 ' + tl(o.table_no), msg: txt, buttons: [{ t: 'قبول وزيد للطاولة', cls: 'gold', v: 'ok' }, { t: 'رفض', v: 'no' }, { t: 'بعد', v: null }] });
       if (!d || d.v == null) break;
       const st = d.v === 'ok' ? 'acceptee' : 'annulee';
@@ -304,8 +313,13 @@
         if (!t.items.length) t.since = Date.now();
         o.order_lines.forEach(l => {
           const pid = (l.menu_items && l.menu_items.local_id) || null, price = l.price_millimes / 1000;
-          const e = pid && t.items.find(c => c.pid === pid && c.price === price);
-          if (e) e.q += l.qty; else t.items.push({ pid, name: l.name, price, q: l.qty });
+          const add = (rem, q) => {
+            const e = pid && t.items.find(c => c.pid === pid && c.price === price && (c.rem || '') === rem);
+            if (e) e.q += q; else t.items.push({ pid, name: rem ? l.name + ' (' + rem + ')' : l.name, price, q, rem });
+          };
+          let left = l.qty;
+          sp.rems.filter(x => x.name === l.name).forEach(x => { const q = Math.min(x.q, left); if (q > 0) { add(x.r.replace(/ ، /g, '، '), q); left -= q; } });
+          if (left > 0) add('', left);
         });
         persist();
       }

@@ -80,6 +80,19 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
 #lang{position:absolute;top:calc(14px + env(safe-area-inset-top));inset-inline-end:14px;min-height:38px;padding:0 14px;border:1px solid var(--gold);border-radius:12px;background:transparent;color:var(--gold);font:inherit;font-weight:800}
 html[dir=ltr] .cartbox{text-align:left}
 html[dir=ltr] .cl .p{text-align:right}
+
+/* ===== v5 : sous-catégories + remarques ===== */
+.subs{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px}
+.subs button{flex:0 0 auto;min-height:40px;border:1px solid var(--line);background:#fff;border-radius:20px;padding:0 16px;font:inherit;font-weight:700;color:var(--brown)}
+.subs button.on{background:var(--gold);color:var(--dark);border-color:var(--gold)}
+.gh{grid-column:1/-1;font-weight:800;color:var(--brown);margin:8px 2px 0;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.rm{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.shbk{position:fixed;inset:0;background:#0006;z-index:20}
+.sheet{position:fixed;inset:auto 0 0 0;z-index:21;background:#fff;border-radius:22px 22px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));max-width:640px;margin:auto;box-shadow:0 -8px 30px #0004;max-height:80vh;overflow:auto}
+.sheet h3{margin:4px 0 2px;font-size:19px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{min-height:46px;padding:0 16px;border:2px solid var(--line);border-radius:23px;background:#fff;font:inherit;font-weight:700;color:var(--brown)}
+.chip.on{background:var(--green);border-color:var(--green);color:#fff}
 </style>
 <style>html,body{overscroll-behavior-y:none}
 /* ===== Fidélité : compte client + fiche 10 cases ===== */
@@ -105,6 +118,7 @@ html[dir=ltr] .cl .p{text-align:right}
     <div class="hint hide" id="dvEditLn" style="margin:0 0 8px"><a href="#" id="dvEdit" style="color:var(--brown);font-weight:700"></a></div>
     <div class="box cartbox hide" id="cartBox"></div>
     <div class="cats" id="cats"></div>
+    <div class="subs hide" id="subs"></div>
     <div class="hint" id="hint">👆 إنزل على التصويرة باش تزيد للكوموند</div>
     <div id="list"></div>
     <textarea id="note" rows="2" maxlength="200" placeholder="ملاحظة (اختياري)، مثلا: بلا سكر"></textarea>
@@ -167,6 +181,9 @@ html[dir=ltr] .cl .p{text-align:right}
 </main>
 <div class="bar" id="bar"><div class="in"><button class="btn" id="bSend" disabled>ابعث الكوموند</button></div></div>
 
+<div class="shbk hide" id="shBk"></div>
+<div class="sheet hide" id="sheet"><h3 id="shT"></h3><div class="mute" id="shP"></div><div class="chips" id="shC"></div><button type="button" class="btn gold" id="shGo"></button><button type="button" class="btn light" id="shX" style="margin-top:8px"></button></div>
+
 <script>
 // ===== À CONFIGURER =====
 const SB_URL = 'https://rxgjfaolfznnvkqzounv.supabase.co';
@@ -191,7 +208,8 @@ const money = n => (n / 1000).toFixed(3) + t('cur');
 // ===== Langue : عربي / Français =====
 const CAT_AR = {'Boisson chaude': 'مشروبات سخونة', 'Boisson froide': 'مشروبات باردة', 'Petit dej': 'فطور'};
 const L = {
-  ar: {dvTitle:'🏢 معلومات التوصيل', dvSub:'باش نوصلولك الكوموند لمكتبك', dvName:'الإسم و اللقب', dvPick:'اختار وين انتي (الطابق / المكاتب)', dvDetail:'رقم المكتب أو تفاصيل (اختياري)', dvGo:'كمّل للمنيو', dvNeed:'اكتب الإسم و اختار وين انتي', dvEdit:'✏️ بدّل معلوماتي', dvOrders:'كوموندات التوصيل',
+  ar: {remT:'ملاحظات (اختياري)', addTo:'زيد للكوموند', cancel:'إلغاء', subAll:'الكل', subOther:'أخرى', noteLong:'الملاحظات برشة. نقّص منها شوية.',
+    dvTitle:'🏢 معلومات التوصيل', dvSub:'باش نوصلولك الكوموند لمكتبك', dvName:'الإسم و اللقب', dvPick:'اختار وين انتي (الطابق / المكاتب)', dvDetail:'رقم المكتب أو تفاصيل (اختياري)', dvGo:'كمّل للمنيو', dvNeed:'اكتب الإسم و اختار وين انتي', dvEdit:'✏️ بدّل معلوماتي', dvOrders:'كوموندات التوصيل',
     loyalTitle:'بطاقة الوفاء', loyalInfo:'كي تكمّل 10 كوموندات تربح 5% من المبلغ الكل', hello:'مرحبا ', logout:'خروج', lastReward:'🏆 آخر مكافأة: ', balance:'🎁 رصيدك الهدية: ', balanceHint:'يتخصّم من الحساب، قولّ للكاشي',
     auSub:'باش تطلب، ادخل لحسابك ولا اعمل حساب جديد', auHave:'عندي حساب', auNew:'حساب جديد', fPhone:'رقم التلفون (8 أرقام)', fPass:'كلمة السر', fPass2:'أعد كلمة السر',
     fFirst:'الإسم', fLast:'اللقب', fCin:'رقم بطاقة التعريف (اختياري)', guestBtn:'كمّل بلا حساب (ما تتحسبلكش بطاقة الوفاء)', guestInvite:'🎁 اعمل حساب مجاني باش تربح 5% كل 10 كوموندات', guestInviteBtn:'اعمل حساب', fDob:'تاريخ الولادة', consent:'نوافق على استعمال معلوماتي لبرنامج الوفاء فقط', auLogin:'دخول', auCreate:'تسجيل',
@@ -204,7 +222,8 @@ const L = {
     tooMany:'فما برشة كوموندات في الانتظار على هالطاولة. نادي النادل.', sendFail:'ما تبعثتش الكوموند. عاود جرّب.', billFail:'ما تبعثش الطلب. عاود جرّب.',
     menuFail:'المنيو ما تحمّلش. عاود جرّب.', menuFail2:'المنيو ما تحمّلش. حدّث الصفحة.', confirmNew:'تخلّي هالكوموند وتبدا وحدة جديدة؟', cur:' د.ت', other:'FR',
     st:{nouvelle:'الكوموند وصلت، في الانتظار', acceptee:'قيد التحضير', servie:'تخدمت، بالصحة', payee:'خالصة، يعيشك', annulee:'الكوموند تلغات'}},
-  fr: {dvTitle:'🏢 Infos de livraison', dvSub:'Pour vous livrer à votre bureau', dvName:'Nom et prénom', dvPick:'Choisissez votre étage / service', dvDetail:'N° de bureau ou précisions (facultatif)', dvGo:'Continuer vers le menu', dvNeed:'Saisissez votre nom et choisissez votre emplacement', dvEdit:'✏️ Modifier mes infos', dvOrders:'Commandes à livrer',
+  fr: {remT:'Remarques (facultatif)', addTo:'Ajouter à la commande', cancel:'Annuler', subAll:'Tout', subOther:'Autres', noteLong:'Trop de remarques. Réduisez un peu.',
+    dvTitle:'🏢 Infos de livraison', dvSub:'Pour vous livrer à votre bureau', dvName:'Nom et prénom', dvPick:'Choisissez votre étage / service', dvDetail:'N° de bureau ou précisions (facultatif)', dvGo:'Continuer vers le menu', dvNeed:'Saisissez votre nom et choisissez votre emplacement', dvEdit:'✏️ Modifier mes infos', dvOrders:'Commandes à livrer',
     loyalTitle:'Carte de fidélité', loyalInfo:'À la 10e commande payée, vous gagnez 5 % du total dépensé', hello:'Bonjour ', logout:'Déconnexion', lastReward:'🏆 Dernière récompense : ', balance:'🎁 Votre solde cadeau : ', balanceHint:"déduit de l'addition, demandez en caisse",
     auSub:'Pour commander, connectez-vous ou créez un compte', auHave:"J'ai un compte", auNew:'Créer un compte', fPhone:'Téléphone (8 chiffres)', fPass:'Mot de passe', fPass2:'Répétez le mot de passe',
     fFirst:'Prénom', fLast:'Nom', fCin:'N° de CIN (facultatif)', guestBtn:'Continuer sans compte (pas de carte de fidélité)', guestInvite:'🎁 Créez un compte gratuit pour gagner 5 % toutes les 10 commandes', guestInviteBtn:'Créer un compte', fDob:'Date de naissance', consent:"J'accepte que mes informations servent uniquement au programme de fidélité", auLogin:'Se connecter', auCreate:'Créer mon compte',
@@ -239,7 +258,7 @@ const LS = takeaway ? (bureau ? 'almas_order_bureau' : 'almas_order_take') : 'al
 const H = {apikey: SB_KEY, 'Content-Type': 'application/json'};
 if (SB_KEY.startsWith('eyJ')) H.Authorization = 'Bearer ' + SB_KEY; // ancienne clé JWT seulement
 const STATUS = new Proxy({}, {get: (_, k) => t('st')[k]});
-let items = [], cart = {}, cat = null, orders = [], timer = null;
+let items = [], cart = {}, cat = null, orders = [], timer = null, cfg = {}, sub = '*', shItem = null, shRem = new Set();
 
 async function api(path, opt) {
   const r = await fetch(SB_URL + '/rest/v1/' + path, {headers: H, ...opt});
@@ -271,7 +290,7 @@ function paintCard() {
       <div class="stamps">${Array.from({length: 10}, (_, i) => `<span class="${i < n ? 'on' : ''}">${i < n ? '✓' : i + 1}</span>`).join('')}</div>
       <div class="mute">${n}/10 · ${t('loyalInfo')}</div>${me.balance > 0 ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#e8f3ec;color:var(--green);font-weight:800">${t('balance')}${money(me.balance)}<div class="mute" style="font-weight:400">${t('balanceHint')}</div></div>` : (last ? `<div class="mute" style="margin-top:6px">${t('lastReward')}<b>${money(last.reward)}</b></div>` : '')}</div>`;
   }
-  else if (!bureau && guest && !getTok()) h = `<div class="box lcard"><div>${t('guestInvite')}</div><button type="button" class="btn gold" data-reg style="margin-top:8px">${t('guestInviteBtn')}</button></div>`;
+  else if (!bureau && !getTok()) h = `<div class="box lcard"><div>${t('guestInvite')}</div><button type="button" class="btn gold" data-reg style="margin-top:8px">${t('guestInviteBtn')}</button></div>`;
   ['lcM', 'lcO'].forEach(id => { const e = $(id); if (e) e.innerHTML = h; });
 }
 document.addEventListener('click', e => {
@@ -345,6 +364,14 @@ const loadOrders = () => { try { const v = JSON.parse(localStorage.getItem(LS));
 
 const EMO = [[/caf|expr|capp|nes/i,'☕'],[/th[eé]|tea|ma3|menth/i,'🍵'],[/froid|glac|cold|smooth|milk/i,'🧊'],[/jus|juice|orange/i,'🍊'],[/dess|g[aâ]t|cake|crep|pat/i,'🍰'],[/sand|burger|pizza|snack|tacos/i,'🥪']];
 const emo = c => (EMO.find(([r]) => r.test(c)) || [0,'🍽️'])[1];
+const rmTxt = s => { const p = String(s).split('|'); return (lang === 'fr' && p[1] ? p[1] : p[0]).trim(); };
+const rmAr = s => String(s).split('|')[0].trim();
+const itemOf = id => items.find(i => String(i.id) === String(id));
+const cnt = id => Object.values(cart).reduce((s, c) => s + (String(c.id) === String(id) ? c.qty : 0), 0);
+const remsOf = i => (cfg[i.category] && cfg[i.category].remarks) || [];
+const tileHtml = i => `<button type="button" class="tile" data-id="${i.id}">
+      <div class="ph">${i.image_url ? `<img loading="lazy" src="${safe(i.image_url)}" alt="${safe(i.name)}" onerror="this.parentNode.textContent='${emo(i.category)}'">` : emo(i.category)}<span class="bd hide"></span></div>
+      <b>${safe(nm(i))}</b><small>${money(i.price_millimes)}</small></button>`;
 function renderMenu() {
   const cats = [...new Set(items.map(i => i.category))];
   if (!cat || !cats.includes(cat)) cat = cats[0];
@@ -352,54 +379,94 @@ function renderMenu() {
     const im = (items.find(i => i.category === c && i.image_url) || {}).image_url;
     return `<button class="${c === cat ? 'on' : ''}" data-cat="${safe(c)}"><span class="ci">${im ? `<img src="${safe(im)}" alt="" onerror="this.parentNode.textContent='${emo(c)}'">` : emo(c)}</span>${safe(catName(c))}</button>`;
   }).join('');
-  $('list').innerHTML = items.filter(i => i.category === cat).map(i => `<button type="button" class="tile" data-id="${i.id}">
-      <div class="ph">${i.image_url ? `<img loading="lazy" src="${safe(i.image_url)}" alt="${safe(i.name)}" onerror="this.parentNode.textContent='${emo(i.category)}'">` : emo(i.category)}<span class="bd hide"></span></div>
-      <b>${safe(nm(i))}</b><small>${money(i.price_millimes)}</small></button>`).join('');
+  // sous-catégories (types) de la catégorie choisie
+  const inCat = items.filter(i => i.category === cat), f = cfg[cat] || {};
+  const subs = (f.subs || []).filter(s => inCat.some(i => i.subcategory === s));
+  const noSub = i => !i.subcategory || !subs.includes(i.subcategory);
+  const hasOther = subs.length > 0 && inCat.some(noSub);
+  if (!subs.length || (sub !== '*' && sub !== '' && !subs.includes(sub)) || (sub === '' && !hasOther)) sub = '*';
+  const chips = subs.length ? ['*', ...subs, ...(hasOther ? [''] : [])] : [];
+  $('subs').classList.toggle('hide', !chips.length);
+  $('subs').innerHTML = chips.map(s => `<button type="button" class="${s === sub ? 'on' : ''}" data-sub="${safe(s)}">${s === '*' ? t('subAll') : s === '' ? t('subOther') : safe(rmTxt(s))}</button>`).join('');
+  let h;
+  if (!subs.length) h = inCat.map(tileHtml).join('');
+  else if (sub === '*') h = [...subs, ''].map(s => { const L = s === '' ? inCat.filter(noSub) : inCat.filter(i => i.subcategory === s); return L.length ? `<div class="gh">${s === '' ? t('subOther') : safe(rmTxt(s))}</div>` + L.map(tileHtml).join('') : ''; }).join('');
+  else h = (sub === '' ? inCat.filter(noSub) : inCat.filter(i => i.subcategory === sub)).map(tileHtml).join('');
+  $('list').innerHTML = h;
   refresh();
 }
 function refresh() {
   document.querySelectorAll('#list .tile').forEach(el => {
-    const q = cart[el.dataset.id] || 0, bd = el.querySelector('.bd');
+    const q = cnt(el.dataset.id), bd = el.querySelector('.bd');
     el.classList.toggle('on', q > 0); bd.classList.toggle('hide', !q); bd.textContent = q;
   });
-  const sel = items.filter(i => cart[i.id]);
+  const sel = Object.entries(cart).map(([k, c]) => ({k, c, i: itemOf(c.id)})).filter(x => x.i);
   const cb = $('cartBox');
   cb.classList.toggle('hide', !sel.length);
-  cb.innerHTML = sel.length ? '<h3>' + t('yourOrder') + '</h3>' + sel.map(i => `<div class="cl"><span class="n">${safe(nm(i))}</span><span class="q">× ${cart[i.id]}</span><span class="p">${money(i.price_millimes * cart[i.id])}</span><button type="button" data-dec="${i.id}" aria-label="نقص">−</button></div>`).join('')
-    + `<div class="tot"><span>${t('total')}</span><span>${money(sel.reduce((t, i) => t + i.price_millimes * cart[i.id], 0))}</span></div>` : '';
-  const n = Object.values(cart).reduce((a, b) => a + b, 0);
-  const tot = items.reduce((s, i) => s + (cart[i.id] || 0) * i.price_millimes, 0);
+  cb.innerHTML = sel.length ? '<h3>' + t('yourOrder') + '</h3>' + sel.map(({k, c, i}) => `<div class="cl"><span class="n">${safe(nm(i))}${c.rem.length ? `<span class="rm">${c.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}</span><span class="q">× ${c.qty}</span><span class="p">${money(i.price_millimes * c.qty)}</span><button type="button" data-dec="${safe(k)}" aria-label="نقص">−</button></div>`).join('')
+    + `<div class="tot"><span>${t('total')}</span><span>${money(sel.reduce((s, x) => s + x.i.price_millimes * x.c.qty, 0))}</span></div>` : '';
+  const n = sel.reduce((s, x) => s + x.c.qty, 0), tot = sel.reduce((s, x) => s + x.i.price_millimes * x.c.qty, 0);
   $('bSend').disabled = !n;
   $('bSend').textContent = n ? `${t('send')} · ${n} · ${money(tot)}` : t('send');
 }
-$('cats').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { cat = b.dataset.cat; renderMenu(); scrollTo(0, 0); } };
-$('list').onclick = e => {
-  const t = e.target.closest('[data-id]');
-  if (t) cart[t.dataset.id] = Math.min((cart[t.dataset.id] || 0) + 1, 20);
+$('cats').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { cat = b.dataset.cat; sub = '*'; renderMenu(); scrollTo(0, 0); } };
+$('subs').onclick = e => { const b = e.target.closest('[data-sub]'); if (b) { sub = b.dataset.sub; renderMenu(); } };
+function addCart(i, rem) {
+  if (cnt(i.id) >= 20) return;
+  const k = i.id + '|' + rem.join('¦');
+  cart[k] = cart[k] || {id: i.id, qty: 0, rem};
+  cart[k].qty++;
   refresh();
+}
+// Fenêtre des remarques : un clic par remarque, puis « Ajouter »
+function openSheet(i) {
+  shItem = i; shRem = new Set();
+  $('shT').textContent = nm(i); $('shP').textContent = money(i.price_millimes) + ' · ' + t('remT');
+  $('shC').innerHTML = remsOf(i).map((r, x) => `<button type="button" class="chip" data-r="${x}">${safe(rmTxt(r))}</button>`).join('');
+  $('shGo').textContent = t('addTo'); $('shX').textContent = t('cancel');
+  $('shBk').classList.remove('hide'); $('sheet').classList.remove('hide');
+}
+function closeSheet() { $('shBk').classList.add('hide'); $('sheet').classList.add('hide'); shItem = null; }
+$('shC').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; const x = +b.dataset.r; shRem.has(x) ? shRem.delete(x) : shRem.add(x); b.classList.toggle('on', shRem.has(x)); };
+$('shGo').onclick = () => { if (!shItem) return; const all = remsOf(shItem); addCart(shItem, [...shRem].sort((a, b) => a - b).map(x => all[x])); closeSheet(); };
+$('shX').onclick = closeSheet; $('shBk').onclick = closeSheet;
+$('list').onclick = e => {
+  const el = e.target.closest('[data-id]'); if (!el) return;
+  const i = itemOf(el.dataset.id); if (!i) return;
+  remsOf(i).length ? openSheet(i) : addCart(i, []);
 };
 $('cartBox').onclick = e => {
   const dec = e.target.closest('[data-dec]');
-  if (dec) { const id = dec.dataset.dec; cart[id] = (cart[id] || 1) - 1; if (cart[id] <= 0) delete cart[id]; }
+  if (dec) { const k = dec.dataset.dec, c = cart[k]; if (c) { c.qty--; if (c.qty <= 0) delete cart[k]; } }
   refresh();
 };
 
+// Remarques envoyées au serveur dans la note : « ※ article ×qté : r1 ، r2 » (lues par la caisse)
+const remBlock = () => {
+  const g = {};
+  Object.values(cart).forEach(c => { const i = itemOf(c.id); if (!i || !c.rem.length) return; const r = c.rem.map(rmAr).join(' ، '), k = i.name + '\u0001' + r; g[k] = g[k] || {n: i.name, q: 0, r}; g[k].q += c.qty; });
+  return Object.values(g).map(x => '※ ' + x.n + ' ×' + x.q + ' : ' + x.r).join('\n');
+};
 // Note envoyée au serveur : pour les bureaux « 🏢 lieu — détail | nom » (lue par la caisse pour nommer le ticket)
 const noteFor = () => {
-  const nt = $('note').value.trim();
-  if (bureau && dv) return ('🏢 ' + dv.p + (dv.d ? ' — ' + dv.d : '') + ' | ' + dv.n + (nt ? '\n' + nt : '')).slice(0, 300);
+  const nt = [$('note').value.trim(), remBlock()].filter(Boolean).join('\n');
+  if (bureau && dv) return '🏢 ' + dv.p + (dv.d ? ' — ' + dv.d : '') + ' | ' + dv.n + (nt ? '\n' + nt : '');
   return ((takeaway ? '🥡 EMPORTER ' : '') + nt).trim() || null;
 };
 $('bSend').onclick = async () => {
   $('err').textContent = '';
+  const ents = Object.values(cart).filter(c => itemOf(c.id));
+  const nf = noteFor();
+  if (nf && nf.length > 600) { $('err').textContent = t('noteLong'); return; }
   $('bSend').disabled = true;
-  const lines = items.filter(i => cart[i.id]).map(i => ({name: i.name, nameFr: i.name_fr || '', price: i.price_millimes, qty: cart[i.id]}));
+  const lines = ents.map(c => { const i = itemOf(c.id); return {name: i.name, nameFr: i.name_fr || '', price: i.price_millimes, qty: c.qty, rem: c.rem}; });
+  const agg = {}; ents.forEach(c => { agg[c.id] = (agg[c.id] || 0) + c.qty; });
   try {
     const res = await rpc('place_order', {
       p_table: takeaway ? 0 : tableNo,
       p_key: qkey,
-      p_items: Object.entries(cart).map(([id, qty]) => ({id, qty})),
-      p_note: noteFor()
+      p_items: Object.entries(agg).map(([id, qty]) => ({id, qty})),
+      p_note: nf
     });
     if (takeaway) { tableNo = res[0].o_table; try { localStorage.setItem(TK, tableNo); } catch (_) {} }
     orders.push({id: res[0].o_id, total: res[0].o_total, lines, status: 'nouvelle', bill: false, t: Date.now()});
@@ -429,7 +496,7 @@ function paint() {
   $('oStatus').textContent = done ? (live.length ? STATUS.payee : STATUS.annulee) : (asked ? t('billReady') : bureau ? t('dvOrders') : t('tableOrders'));
   $('oLines').innerHTML = orders.map((o, i) =>
     `<div class="mute" style="margin:12px 4px 6px">${t('orderN')}${i + 1} — ${safe(STATUS[o.status] || o.status)}</div>` +
-    o.lines.map(l => `<div class="line"${o.status === 'annulee' ? ' style="opacity:.45"' : ''}><div class="nm"><b>${safe(lang === 'fr' && l.nameFr ? l.nameFr : l.name)}</b><small>${money(l.price)}</small></div><b>× ${l.qty}</b></div>`).join('')
+    o.lines.map(l => `<div class="line"${o.status === 'annulee' ? ' style="opacity:.45"' : ''}><div class="nm"><b>${safe(lang === 'fr' && l.nameFr ? l.nameFr : l.name)}</b>${l.rem && l.rem.length ? `<span class="rm">${l.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}<small>${money(l.price)}</small></div><b>× ${l.qty}</b></div>`).join('')
   ).join('');
   $('oTotal').textContent = money(live.reduce((s, o) => s + o.total, 0));
   $('bBill').classList.toggle('hide', done || asked || !!bureau);
@@ -465,7 +532,15 @@ async function syncStatuses() {
   }));
   saveOrders();
 }
+const EXPMS = 12 * 36e5;
+function expire() {
+  if (!orders.length || orders.every(o => o.t && Date.now() - o.t < EXPMS)) return false;
+  orders = orders.filter(o => o.t && Date.now() - o.t < EXPMS); saveOrders();
+  if (!orders.length && takeaway) { try { localStorage.removeItem(TK); } catch (_) {} }
+  location.reload(); return true;
+}
 async function poll() {
+  if (expire()) return;
   await linkOrders(); await syncStatuses();
   const paid = orders.filter(o => o.status === 'payee').length;
   if (paid !== lastPaid) { lastPaid = paid; if (!bureau) await loadMe(); paintCard(); }   // une commande vient d'être payée : la case est cochée
@@ -507,11 +582,14 @@ $('dvGo').onclick = () => {
 async function openMenu() {
   if (!bureau && !cust) await loadMe();
   if (bureau && !dv) { showDeliv(); return; }
-  if (!bureau && !getTok() && !guest) { showAuth(); return; }              // pas de compte : on demande de se connecter ou de créer un compte
   if (!items.length) {
     try {
-      try { try { items = await api('menu_items?select=id,name,name_fr,price_millimes,category,image_url,description&available=eq.true&order=sort'); } catch (_0) { items = await api('menu_items?select=id,name,price_millimes,category,image_url,description&available=eq.true&order=sort'); } }
-      catch (_) { items = await api('menu_items?select=id,name,price_millimes,category&available=eq.true&order=sort'); }  // colonnes photo/description pas encore créées
+      const cols = ['id,name,name_fr,price_millimes,category,subcategory,image_url,description', 'id,name,name_fr,price_millimes,category,image_url,description',
+        'id,name,price_millimes,category,image_url,description', 'id,name,price_millimes,category'];   // colonnes pas encore créées : on retombe sur la version précédente
+      let err = null;
+      for (const c of cols) { try { items = await api('menu_items?select=' + c + '&available=eq.true&order=sort'); err = null; break; } catch (e) { err = e; } }
+      if (err) throw err;
+      try { (await api('menu_cats?select=name,subs,remarks&order=sort')).forEach(x => { cfg[x.name] = {subs: x.subs || [], remarks: x.remarks || []}; }); } catch (_) {}   // table menu_cats : types + remarques
     }
     catch (_) {
       if (orders.length) { $('err2').textContent = t('menuFail'); return; }
@@ -546,7 +624,7 @@ $('lang').onclick = () => { lang = lang === 'fr' ? 'ar' : 'fr'; try { localStora
     scanMode = true; $('hd').textContent = t('scan');
     $('vMenu').classList.add('hide'); $('bar').classList.add('hide'); return;
   }
-  orders = loadOrders().filter(o => !o.t || Date.now() - o.t < 12 * 36e5);   // commandes de plus de 12 h : oubliées
+  orders = loadOrders().filter(o => o.t && Date.now() - o.t < 12 * 36e5);   // commandes de plus de 12 h : effacées (avec ou sans compte)
   if (orders.length) await syncStatuses();                                   // statut à jour avant d'afficher
   if (orders.every(o => o.status === 'payee' || o.status === 'annulee')) {   // tout est payé : nouveau client
     orders = []; saveOrders();
