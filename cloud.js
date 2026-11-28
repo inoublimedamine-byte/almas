@@ -163,6 +163,7 @@
   async function migratePhotos() {
     if (!user || migrating || photoOff || !db || !Array.isArray(db.items)) return;
     const todo = db.items.filter(p => typeof p.img === 'string' && p.img.indexOf('data:image') === 0);
+    Object.keys(db.catCfg || {}).forEach(k => ((db.catCfg[k] || {}).opts || []).forEach(o => { if (typeof o.img === 'string' && o.img.indexOf('data:image') === 0) todo.push(o); }));   // photos des ingrédients / suppléments
     if (!todo.length) return;
     migrating = true;
     let n = 0;
@@ -171,7 +172,7 @@
         const src = p.img;
         try {
           const blob = await (await fetch(src)).blob();
-          const path = 'p' + String(p.id).replace(/[^\w-]/g, '') + '-' + hash(src) + '.jpg';   // le nom change si la photo change
+          const path = (p.id ? 'p' + String(p.id).replace(/[^\w-]/g, '') + '-' : 'o') + hash(src) + '.jpg';   // le nom change si la photo change
           const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' });
           if (up.error) {
             if (/bucket|row-level|policy|not found|unauthorized/i.test(up.error.message || '')) { photoOff = true; toast('شغّل photos-storage.sql في Supabase باش تتنقل التصاور للسحاب'); }
@@ -197,7 +198,13 @@
       subcategory: (p.sub || '').trim() || null,
       available: p.available !== false, sort: Math.max(0, categories.indexOf(p.category || 'Boisson chaude')) * 1000 + i
     }));
-    const crows = categories.map((k, i) => { const f = (db.catCfg && db.catCfg[k]) || {}; return { name: k, sort: i, subs: f.subs || [], remarks: f.remarks || [] }; });
+    // ingrédients / suppléments / piquant : rangés dans la colonne remarks sous forme « §{json} » (pas de nouvelle colonne à créer)
+    const crows = categories.map((k, i) => {
+      const f = (db.catCfg && db.catCfg[k]) || {}, ex = [];
+      (f.opts || []).forEach(o => ex.push('§' + JSON.stringify({ k: o.k, ar: o.ar, fr: o.fr || '', e: o.e || '', img: (o.img && o.img.indexOf('data:') === 0) ? '' : (o.img || ''), on: o.on !== false, p: o.k === 's' ? Math.round((Number(o.price) || 0) * 1000) : 0 })));
+      if (f.spice !== undefined) ex.push('§' + JSON.stringify({ k: 'c', spice: f.spice ? 1 : 0 }));
+      return { name: k, sort: i, subs: f.subs || [], remarks: [...(f.remarks || []), ...ex] };
+    });
     const sig = JSON.stringify([rows, crows]);
     if (!force && sig === lastSig) return;
     let up = await sb.from('menu_items').upsert(rows, { onConflict: 'local_id' });
@@ -291,6 +298,13 @@
   // Remarques du client : lignes « ※ article ×qté : r1 ، r2 » dans la note de la commande
   const REM = /^※ (.+) ×(\d+) : (.+)$/;
   const splitNote = note => { const rems = [], rest = []; String(note || '').split('\n').forEach(l => { const m = REM.exec(l); m ? rems.push({ name: m[1], q: +m[2], r: m[3] }) : rest.push(l); }); return { rems, rest: rest.join('\n').trim() }; };
+  // prix des suppléments (« + جبن » dans les remarques) : lu dans la config de la caisse, jamais envoyé par le client
+  const supPrice = (cat, rem) => {
+    const f = (db.catCfg && db.catCfg[cat]) || {}; let s = 0;
+    String(rem || '').split(/\s?،\s?/).forEach(p => { p = p.trim(); if (p.indexOf('+ ') !== 0) return; const n = p.slice(2).trim(), o = (f.opts || []).find(z => z.k === 's' && z.ar === n); if (o) s += Number(o.price) || 0; });
+    return s;
+  };
+  const catOf = l => { const pid = l.menu_items && l.menu_items.local_id, it = pid && db.items.find(p => p.id === pid); return it ? (it.category || 'Boisson chaude') : ''; };
   async function showPending() {
     const r = await sb.from('orders')
       .select('id,table_no,note,total_millimes,order_lines(name,price_millimes,qty,menu_items(local_id))')
@@ -299,13 +313,13 @@
     if (!r.data.length) return toast('ما فماش كوموندات جدّد');
     for (const o of r.data) {
       const dv = regLabel(o), sp = splitNote(dv ? dv.rest : o.note), nt = sp.rest;
-      const units = [];   // une ligne par article remarqué (ex. chaque sandwich avec sa remarque), les articles sans remarque restent groupés
+      const units = []; let xTot = 0;   // une ligne par article remarqué (ex. chaque sandwich avec sa remarque), les articles sans remarque restent groupés
       o.order_lines.forEach(l => {
         let left = l.qty;
-        sp.rems.filter(x => x.name === l.name).forEach(x => { const q = Math.min(x.q, left); for (let k = 0; k < q; k++) units.push('• ' + l.name + '\n   ↳ ' + x.r); left -= q; });
+        sp.rems.filter(x => x.name === l.name).forEach(x => { const q = Math.min(x.q, left); const ex = supPrice(catOf(l), x.r); xTot += ex * q; for (let k = 0; k < q; k++) units.push('• ' + l.name + (ex ? '  (+' + money(ex) + ')' : '') + '\n   ↳ ' + x.r); left -= q; });
         if (left > 0) units.push('• ' + l.name + (left > 1 ? ' × ' + left : ''));
       });
-      const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + '\n\n' + money(o.total_millimes / 1000);
+      const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + '\n\n' + money(o.total_millimes / 1000 + xTot) + (xTot ? '  (' + money(xTot) + ' زيادات)' : '');
       const d = await dlg({ title: '📲 ' + tl(o.table_no), msg: txt, buttons: [{ t: 'قبول وزيد للطاولة', cls: 'gold', v: 'ok' }, { t: 'رفض', v: 'no' }, { t: 'بعد', v: null }] });
       if (!d || d.v == null) break;
       const st = d.v === 'ok' ? 'acceptee' : 'annulee';
@@ -319,12 +333,12 @@
         if (!t.items.length) t.since = Date.now();
         o.order_lines.forEach(l => {
           const pid = (l.menu_items && l.menu_items.local_id) || null, price = l.price_millimes / 1000;
-          const add = (rem, q) => {
-            const e = pid && t.items.find(c => c.pid === pid && c.price === price && (c.rem || '') === rem);
-            if (e) e.q += q; else t.items.push({ pid, name: rem ? l.name + ' (' + rem + ')' : l.name, price, q, rem });
+          const add = (rem, q, ex) => {
+            const pr = price + (ex || 0), e = pid && t.items.find(c => c.pid === pid && c.price === pr && (c.rem || '') === rem);
+            if (e) e.q += q; else t.items.push({ pid, name: rem ? l.name + ' (' + rem + ')' : l.name, price: pr, q, rem });
           };
           let left = l.qty;
-          sp.rems.filter(x => x.name === l.name).forEach(x => { const q = Math.min(x.q, left); if (q > 0) { add(x.r.replace(/ ، /g, '، '), q); left -= q; } });
+          sp.rems.filter(x => x.name === l.name).forEach(x => { const q = Math.min(x.q, left); if (q > 0) { add(x.r.replace(/ ، /g, '، '), q, supPrice(catOf(l), x.r)); left -= q; } });
           if (left > 0) add('', left);
         });
         persist();
