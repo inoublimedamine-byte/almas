@@ -784,5 +784,22 @@ $('lang').onclick = () => { lang = lang === 'fr' ? 'ar' : 'fr'; try { localStora
   if (orders.length) showOrder(); else openMenu();
 })();
 </script>
+<script>
+// Si ce menu s'ouvre DANS l'appli installée (caisse ou serveur), on affiche des boutons pour revenir sans fermer l'appli.
+// Les clients (navigateur normal) ne voient rien.
+(function () {
+  try {
+    if (!(matchMedia('(display-mode: standalone)').matches || navigator.standalone)) return;
+    var bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);inset-inline-start:8px;z-index:99999;display:flex;gap:6px';
+    [['🏠 الكاسة', 'index.html'], ['🧑‍🍳 الخدّام', 'serveur.html']].forEach(function (x) {
+      var a = document.createElement('a'); a.href = x[1]; a.textContent = x[0];
+      a.style.cssText = 'background:#392518;color:#fff;padding:9px 13px;border-radius:20px;font:700 13px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px #0006';
+      bar.appendChild(a);
+    });
+    document.body.appendChild(bar);
+  } catch (_) {}
+})();
+</script>
 </body>
 </html>
