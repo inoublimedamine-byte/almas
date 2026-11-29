@@ -251,6 +251,10 @@ document.addEventListener('contextmenu', e => { if (!e.target.closest('input,tex
 .cartbox.pop{position:fixed;inset:auto 0 0 0;z-index:30;max-width:640px;margin:auto;border-radius:22px 22px 0 0;max-height:78vh;overflow:auto;box-shadow:0 -8px 30px #0006;background:#fff;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 #cbBk{position:fixed;inset:0;z-index:29;background:#0007}
 .cartbox .cgo{margin-top:12px}
+.bar #fabCart{position:absolute;left:14px;bottom:calc(100% + 14px);width:60px;height:60px;border-radius:50%;border:2px solid var(--gold);background:#07193a;color:#fff;font-size:26px;line-height:1;display:grid;place-items:center;padding:0;box-shadow:0 4px 14px #0005;z-index:20;cursor:pointer}
+.bar #fabCart:active{transform:scale(.94)}
+.bar #fabCart b{position:absolute;top:-6px;right:-6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#d33;color:#fff;font:800 13px/24px Cairo,sans-serif;text-align:center;border:2px solid #fff}
+.bar #fabCart b.hide{display:none}
 </style>
 </head>
 <body>
@@ -345,7 +349,7 @@ document.addEventListener('contextmenu', e => { if (!e.target.closest('input,tex
   </section>
 </main>
 <div class="hide" id="cbBk"></div>
-<div class="bar" id="bar"><div class="in"><button type="button" class="side" id="bLoy"></button><button class="btn" id="bSend" disabled>ابعث الكوموند</button><button type="button" class="side" id="bTrack"></button></div></div>
+<div class="bar" id="bar"><button type="button" id="fabCart" aria-label="Panier">🛒<b class="hide" id="fabN">0</b></button><div class="in"><button type="button" class="side" id="bLoy"></button><button class="btn" id="bSend" disabled>ابعث الكوموند</button><button type="button" class="side" id="bTrack"></button></div></div>
 
 <div class="shbk hide" id="shBk"></div>
 <div class="sheet hide" id="sheet"><h3 id="shT"></h3><div class="mute" id="shP"></div><div class="dots" id="shD"></div><div class="hide" id="shO"></div><div class="chips" id="shC"></div><div class="hide" id="shG"></div><div class="splbl hide" id="shL"></div><button type="button" class="btn gold" id="shGo"></button><button type="button" class="btn light" id="shX" style="margin-top:8px"></button></div>
@@ -584,6 +588,7 @@ $('svBk').onclick = () => {
   cartOpen = true; refresh();
 };
 $('cbBk').onclick = () => { cartOpen = false; refresh(); };
+$('fabCart').onclick = () => $('svBk').click();   // bouton panier flottant : même action que 🛒
 const svReset = () => { if (qs.get('livraison') !== '1') { svc = null; saveSvc(); } };
 if (takeaway) {   // le numéro de ticket est attribué par le serveur à la 1re commande
   tableNo = 0; try { tableNo = parseInt(localStorage.getItem(TK), 10) || 0; } catch (_) {}
@@ -892,6 +897,7 @@ function refresh() {
     + balRow(sel) + `<div class="tot"><span>${t('total')}</span><span>${money(sel.reduce((s, x) => s + (x.i.price_millimes + (x.c.ex || 0)) * x.c.qty, 0) - balDisc(sel))}</span></div><button type="button" class="btn gold cgo" data-go>${sw('send')}</button>` : '';
   const n = sel.reduce((s, x) => s + x.c.qty, 0), tot = sel.reduce((s, x) => s + (x.i.price_millimes + (x.c.ex || 0)) * x.c.qty, 0) - balDisc(sel);
   $('svN').textContent = n; $('svN').classList.toggle('hide', !n);
+  $('fabN').textContent = n; $('fabN').classList.toggle('hide', !n);
   $('bSend').disabled = !n;
   $('bSend').textContent = n ? `➤ ${t('send')}\n${n} · ${money(tot)}` : '➤ ' + t('send');
 }
