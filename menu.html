@@ -252,7 +252,27 @@ document.addEventListener('contextmenu', e => { if (!e.target.closest('input,tex
 #cbBk{position:fixed;inset:0;z-index:29;background:#0007}
 .cartbox .cgo{margin-top:12px}
 .bar #fabCart{position:absolute;left:14px;bottom:calc(100% + 14px);width:60px;height:60px;border-radius:50%;border:2px solid var(--gold);background:#07193a;color:#fff;font-size:26px;line-height:1;display:grid;place-items:center;padding:0;box-shadow:0 4px 14px #0005;z-index:20;cursor:pointer}
+/* compact : plus d'articles visibles */
+.bar{padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
+.bar .in{gap:6px}
+.bar .btn{min-height:42px;border-radius:12px}
+.bar .side{flex:0 0 66px;border-width:1.5px;border-radius:12px;font-size:10px;line-height:1.25;padding:2px}
+.bar #bSend{font-size:13px;line-height:1.25;padding:2px 6px}
+.bar #fabCart{width:50px;height:50px;font-size:22px;left:12px;bottom:calc(100% + 10px)}
+.bar #fabCart b{min-width:20px;height:20px;font-size:11px;line-height:20px;top:-5px;right:-5px}
+/* en-tête + carte fidélité compacts : les articles remontent */
+header{padding:calc(6px + env(safe-area-inset-top)) 12px 8px}
+header .logo{width:44%}
+header p{margin:2px 0 0;font-size:12px}
+#svBk,.svrow.one{display:none}
+#lcM .lcard{margin:6px 0;padding:8px 10px;font-size:13px;line-height:1.4}
+#lcM .lcard .btn{min-height:36px;font-size:14px;border-radius:10px;margin-top:4px}
+.cats{padding:6px 12px}
+.cats button{min-height:38px}
+.hint{margin:4px 2px 0;font-size:12px}
 .bar #fabCart:active{transform:scale(.94)}
+.bar #fabCart{transition:opacity .2s,transform .2s}
+.bar #fabCart.away{opacity:0;transform:scale(.6);pointer-events:none}
 .bar #fabCart b{position:absolute;top:-6px;right:-6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#d33;color:#fff;font:800 13px/24px Cairo,sans-serif;text-align:center;border:2px solid #fff}
 .bar #fabCart b.hide{display:none}
 </style>
@@ -589,6 +609,7 @@ $('svBk').onclick = () => {
 };
 $('cbBk').onclick = () => { cartOpen = false; refresh(); };
 $('fabCart').onclick = () => $('svBk').click();   // bouton panier flottant : même action que 🛒
+{ let fabT; addEventListener('scroll', () => { const f = $('fabCart'); f.classList.add('away'); clearTimeout(fabT); fabT = setTimeout(() => f.classList.remove('away'), 450); }, {passive: true}); }   // caché pendant le défilement, revient à l'arrêt
 const svReset = () => { if (qs.get('livraison') !== '1') { svc = null; saveSvc(); } };
 if (takeaway) {   // le numéro de ticket est attribué par le serveur à la 1re commande
   tableNo = 0; try { tableNo = parseInt(localStorage.getItem(TK), 10) || 0; } catch (_) {}
