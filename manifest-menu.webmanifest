@@ -1,0 +1,23 @@
+{
+  "id": "./menu.html",
+  "name": "Almas Salon de Thé — Menu",
+  "short_name": "Almas",
+  "start_url": "./menu.html?app=1",
+  "scope": "./menu.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04153a",
+  "theme_color": "#04153a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
