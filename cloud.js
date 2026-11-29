@@ -344,7 +344,8 @@
           const pid = (l.menu_items && l.menu_items.local_id) || null, price = l.price_millimes / 1000;
           const add = (rem, q, ex) => {
             const pr = price + (ex || 0), e = pid && t.items.find(c => c.pid === pid && c.price === pr && (c.rem || '') === rem);
-            if (e) e.q += q; else t.items.push({ pid, name: rem ? l.name + ' (' + rem + ')' : l.name, price: pr, q, rem });
+            let c = e; if (e) e.q += q; else { c = { pid, name: rem ? l.name + ' (' + rem + ')' : l.name, price: pr, q, rem }; t.items.push(c); }
+            if (pid) stockAdd(c, q);   // stock décompté dès l'acceptation
           };
           let left = l.qty;
           sp.rems.filter(x => x.name === l.name).forEach(x => { const q = Math.min(x.q, left); if (q > 0) { add(x.r.replace(/ ، /g, '، '), q, supPrice(catOf(l), x.r)); left -= q; } });
