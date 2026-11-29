@@ -93,6 +93,7 @@ html[dir=ltr] .cl .p{text-align:right}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .chip{min-height:46px;padding:0 16px;border:2px solid var(--line);border-radius:23px;background:#fff;font:inherit;font-weight:700;color:var(--brown)}
 .chip.on{background:var(--green);border-color:var(--green);color:#fff}
+.balbtn{width:100%;margin:8px 0 4px;padding:10px;border-radius:12px;border:1.5px dashed var(--green);background:#e8f3ec;color:var(--green);font:inherit;font-weight:800;cursor:pointer}.balbtn.on{background:var(--green);color:#fff;border-style:solid}
 </style>
 <style>html,body{overscroll-behavior-y:none}
 /* ===== Fidélité : compte client + fiche 10 cases ===== */
@@ -429,7 +430,16 @@ const rpc = (fn, body) => api('rpc/' + fn, {method: 'POST', body: JSON.stringify
 
 // ===== Fidélité : compte client (téléphone + mot de passe) + fiche de 10 cases =====
 const CK = 'almas_cust';
-let cust = null, auTab = 'login', lastPaid = 0, guest = false;   // guest = mode passager (sans compte), valable pour cette visite
+let cust = null, auTab = 'login', lastPaid = 0, guest = false, useBal = false;
+// 🎁 solde cadeau : le client choisit de l'utiliser lui-même (le serveur valide et déduit : customer_use_balance)
+const balAvail = () => { const me = !bureau && cust && cust.me; return me && me.balance > 0 ? Number(me.balance) : 0; };
+const balDisc = sel => { if (!useBal) return 0; const b = balAvail(); return b ? Math.min(b, sel.reduce((s, x) => s + x.i.price_millimes * x.c.qty, 0)) : 0; };
+const balRow = sel => {
+  const b = balAvail(); if (!b) return '';
+  const d = balDisc(sel), fr = lang === 'fr';
+  return `<button type="button" data-bal class="balbtn${useBal ? ' on' : ''}">🎁 ${useBal ? '✅ ' : ''}${fr ? 'Utiliser mon solde' : 'استعمل رصيدي'} (${money(b)})</button>`
+    + (useBal && d ? `<div class="tot" style="color:var(--green)"><span>🎁 ${fr ? 'Remise solde' : 'خصم الرصيد'}</span><span>-${money(d)}</span></div>` : '');
+};   // guest = mode passager (sans compte), valable pour cette visite
 try { guest = sessionStorage.getItem('almas_guest') === '1'; } catch (_) {}
 const setGuest = v => { guest = v; try { v ? sessionStorage.setItem('almas_guest', '1') : sessionStorage.removeItem('almas_guest'); } catch (_) {} };
 const getTok = () => { try { return localStorage.getItem(CK) || ''; } catch (_) { return ''; } };
@@ -574,8 +584,8 @@ function refresh() {
   const cb = $('cartBox');
   cb.classList.toggle('hide', !sel.length);
   cb.innerHTML = sel.length ? '<div class="chead"><h3>' + t('yourOrder') + '</h3><button type="button" data-clear>🗑 ' + (lang === 'fr' ? 'Vider' : 'فسّخ الكل') + '</button></div>' + sel.map(({k, c, i}) => `<div class="cl">${i.image_url ? `<img src="${safe(i.image_url)}" alt="">` : ''}<span class="n">${safe(nm(i))}${c.rem.length ? `<span class="rm">${c.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}</span><button type="button" data-dec="${safe(k)}" aria-label="−">−</button><span class="q">${c.qty}</span><button type="button" data-inc="${safe(k)}" aria-label="+">+</button><span class="p">${money((i.price_millimes + (c.ex || 0)) * c.qty)}</span><button type="button" data-del="${safe(k)}" aria-label="×">✕</button></div>`).join('')
-    + `<div class="tot"><span>${t('total')}</span><span>${money(sel.reduce((s, x) => s + (x.i.price_millimes + (x.c.ex || 0)) * x.c.qty, 0))}</span></div>` : '';
-  const n = sel.reduce((s, x) => s + x.c.qty, 0), tot = sel.reduce((s, x) => s + (x.i.price_millimes + (x.c.ex || 0)) * x.c.qty, 0);
+    + balRow(sel) + `<div class="tot"><span>${t('total')}</span><span>${money(sel.reduce((s, x) => s + (x.i.price_millimes + (x.c.ex || 0)) * x.c.qty, 0) - balDisc(sel))}</span></div>` : '';
+  const n = sel.reduce((s, x) => s + x.c.qty, 0), tot = sel.reduce((s, x) => s + (x.i.price_millimes + (x.c.ex || 0)) * x.c.qty, 0) - balDisc(sel);
   $('bSend').disabled = !n;
   $('bSend').textContent = n ? `➤ ${t('send')}\n${n} · ${money(tot)}` : '➤ ' + t('send');
 }
@@ -705,6 +715,7 @@ $('list').onclick = e => {
   stepsOf(i).length ? openSheet(i) : addCart(i, []);
 };
 $('cartBox').onclick = e => {
+  if (e.target.closest('[data-bal]')) { useBal = !useBal; return refresh(); }
   const inc = e.target.closest('[data-inc]'), del = e.target.closest('[data-del]');
   if (inc) { const c = cart[inc.dataset.inc]; if (c) return addCart(itemOf(c.id), c.rem, c.ex); }
   if (del) delete cart[del.dataset.del];
@@ -759,6 +770,15 @@ $('bSend').onclick = async () => {
     if (appMode) tableNo = res[0].o_table;
     if (takeaway) { tableNo = res[0].o_table; try { localStorage.setItem(TK, tableNo); } catch (_) {} }
     orders.push({table: tableNo, id: res[0].o_id, total: res[0].o_total, ex: ents.reduce((s, c) => s + (c.ex || 0) * c.qty, 0), lines, status: 'nouvelle', bill: false, t: Date.now()});
+    if (useBal && balAvail()) {
+      const o = orders[orders.length - 1];
+      try {
+        if (!appMode) { await rpc('customer_link_order', {p_token: getTok(), p_order: o.id}); o.linked = true; }
+        const u = await rpc('customer_use_balance', {p_token: getTok(), p_order: o.id});
+        o.disc = Number(u && u.used) || 0;
+      } catch (e) { setTimeout(() => alert(lang === 'fr' ? 'Commande envoyée, mais le solde n’a pas pu être utilisé. Dites-le au serveur.' : 'الكوموند تبعثت، أما الرصيد ما تخصمش. قولّ للنادل.'), 300); }
+      useBal = false; loadMe().then(paintCard);
+    }
     saveOrders(); cart = {}; $('note').value = ''; linkOrders();
     showOrder();
   } catch (e) {
@@ -786,9 +806,9 @@ function paint() {
   $('oStatus').textContent = done ? (live.length ? STATUS.payee : STATUS.annulee) : (asked ? t('billReady') : bureau ? t('dvOrders') : t('tableOrders'));
   $('oLines').innerHTML = orders.map((o, i) =>
     `<div class="mute" style="margin:12px 4px 6px">${t('orderN')}${i + 1} — ${safe(STATUS[o.status] || o.status)}</div>` +
-    o.lines.map(l => `<div class="line"${o.status === 'annulee' ? ' style="opacity:.45"' : ''}>${(itemOf(l.id) || {}).image_url ? `<img src="${safe(itemOf(l.id).image_url)}" alt="">` : ''}<div class="nm"><b>${safe(lang === 'fr' && l.nameFr ? l.nameFr : l.name)}</b>${l.rem && l.rem.length ? `<span class="rm">${l.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}<small>${money(l.price + (l.ex || 0))}</small></div><b>× ${l.qty}</b></div>`).join('')
+    o.lines.map(l => `<div class="line"${o.status === 'annulee' ? ' style="opacity:.45"' : ''}>${(itemOf(l.id) || {}).image_url ? `<img src="${safe(itemOf(l.id).image_url)}" alt="">` : ''}<div class="nm"><b>${safe(lang === 'fr' && l.nameFr ? l.nameFr : l.name)}</b>${l.rem && l.rem.length ? `<span class="rm">${l.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}<small>${money(l.price + (l.ex || 0))}</small></div><b>× ${l.qty}</b></div>`).join('') + (o.disc && o.status !== 'annulee' ? `<div class="line" style="color:var(--green);font-weight:800"><div class="nm"><b>🎁 ${lang === 'fr' ? 'Solde cadeau utilisé' : 'رصيد الهدية'}</b></div><b>-${money(o.disc)}</b></div>` : '')
   ).join('');
-  $('oTotal').textContent = money(live.reduce((s, o) => s + o.total + (o.ex || 0), 0));
+  $('oTotal').textContent = money(live.reduce((s, o) => s + o.total + (o.ex || 0) - (o.disc || 0), 0));
   $('bBill').classList.toggle('hide', done || asked || !!bureau);
   $('bAdd').classList.toggle('hide', done || asked);
   $('bNew').classList.toggle('hide', !(done || takeaway));
@@ -806,7 +826,7 @@ function drawBill(open) {
   const m = {};
   open.forEach(o => o.lines.forEach(l => { const lp = l.price + (l.ex || 0), k = l.name + '|' + lp; m[k] = m[k] || {name: l.name, price: lp, qty: 0}; m[k].qty += l.qty; }));
   const msg = ['حساب — ' + tableLabelAr(), ...Object.values(m).map(l => `${l.name} × ${l.qty}  ${money(l.price * l.qty)}`),
-    'المجموع: ' + money(open.reduce((s, o) => s + o.total + (o.ex || 0), 0)), 'كود: ' + ids.map(i => i.slice(0, 8)).join(' ')].join('\n');
+    'المجموع: ' + money(open.reduce((s, o) => s + o.total + (o.ex || 0) - (o.disc || 0), 0)), 'كود: ' + ids.map(i => i.slice(0, 8)).join(' ')].join('\n');
   $('wa').href = 'https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent(msg);
 }
 

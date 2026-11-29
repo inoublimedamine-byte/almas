@@ -307,7 +307,7 @@
   const catOf = l => { const pid = l.menu_items && l.menu_items.local_id, it = pid && db.items.find(p => p.id === pid); return it ? (it.category || 'Boisson chaude') : ''; };
   async function showPending() {
     const r = await sb.from('orders')
-      .select('id,table_no,note,total_millimes,order_lines(name,price_millimes,qty,menu_items(local_id))')
+      .select('id,table_no,note,total_millimes,loyalty_used_millimes,order_lines(name,price_millimes,qty,menu_items(local_id))')
       .eq('status', 'nouvelle').order('created_at');
     if (r.error) return toast('ما تحمّلتش الكوموندات');
     if (!r.data.length) return toast('ما فماش كوموندات جدّد');
@@ -319,7 +319,8 @@
         sp.rems.filter(x => x.name === l.name).forEach(x => { const q = Math.min(x.q, left); const ex = supPrice(catOf(l), x.r); xTot += ex * q; for (let k = 0; k < q; k++) units.push('• ' + l.name + (ex ? '  (+' + money(ex) + ')' : '') + '\n   ↳ ' + x.r); left -= q; });
         if (left > 0) units.push('• ' + l.name + (left > 1 ? ' × ' + left : ''));
       });
-      const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + '\n\n' + money(o.total_millimes / 1000 + xTot) + (xTot ? '  (' + money(xTot) + ' زيادات)' : '');
+      const lu = (o.loyalty_used_millimes || 0) / 1000;
+      const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + (lu ? '\n🎁 رصيد الوفاء: -' + money(lu) : '') + '\n\n' + money(o.total_millimes / 1000 + xTot - lu) + (xTot ? '  (' + money(xTot) + ' زيادات)' : '');
       let d;
       for (;;) {
         d = await dlg({ title: '📲 ' + tl(o.table_no), msg: txt, buttons: [{ t: 'قبول وزيد للطاولة', cls: 'gold', v: 'ok' }, { t: 'رفض', v: 'no' }, { t: 'بعد', v: null }] });
@@ -351,6 +352,7 @@
           sp.rems.filter(x => x.name === l.name).forEach(x => { const q = Math.min(x.q, left); if (q > 0) { add(x.r.replace(/ ، /g, '، '), q, supPrice(catOf(l), x.r)); left -= q; } });
           if (left > 0) add('', left);
         });
+        if (o.loyalty_used_millimes > 0) t.items.push({ pid: null, name: '🎁 رصيد الوفاء', price: -o.loyalty_used_millimes / 1000, q: 1, loy: true });   // remise choisie par le client, déjà déduite côté serveur
         persist();
       }
     }
