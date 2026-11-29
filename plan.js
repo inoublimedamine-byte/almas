@@ -32,8 +32,21 @@
     if (n === null) return;
     const v = n.trim().slice(0, 24);
     if (v) t.label = v; else delete t.label;
-    persist(); if (activeTable === id) renderTableDetail(); toast('✅ تبدّل الاسم');
+    persist(); pushLabel(id, v); if (activeTable === id) renderTableDetail(); toast('✅ تبدّل الاسم');
   }
+  // noms des tables → Supabase (pour que Telegram / Push écrivent « VIP » au lieu de « طاولة 5 »)
+  async function pushLabel(id, v) {
+    const sb = window.almasSb; if (!sb || id >= 100) return;
+    try { if (v) await sb.from('table_labels').upsert({ no: id, label: v }); else await sb.from('table_labels').delete().eq('no', id); } catch (_) {}
+  }
+  window.almasSyncLabels = async () => {
+    const sb = window.almasSb; if (!sb || !db || !db.tables) return;
+    try {
+      const yes = db.tables.filter(t => t.label && t.id < 100).map(t => ({ no: t.id, label: t.label })), no = db.tables.filter(t => !t.label && t.id < 100).map(t => t.id);
+      if (yes.length) await sb.from('table_labels').upsert(yes);
+      if (no.length) await sb.from('table_labels').delete().in('no', no);
+    } catch (_) {}
+  };
   const rd0 = renderTableDetail;
   renderTableDetail = function () {
     rd0.apply(this, arguments);

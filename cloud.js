@@ -38,6 +38,7 @@
   };
 
   const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storage: store, lock: (n, t, fn) => fn() } }); // lock : évite le blocage au démarrage si l'ancienne page a gardé le verrou
+  window.almasSb = sb;   // utilisé par plan.js (noms de tables → Supabase)
   const $ = id => document.getElementById(id);
   let user = null, ch = null, lastSig = '', timer = null, ac;
 
@@ -142,7 +143,7 @@
     $('clRs').classList.toggle('hide', !u);
     $('clPn').classList.toggle('hide', !u);
     $('clInfo').textContent = u ? 'متصل: ' + u.email + ' (cloud v2)' : 'موش متصل (cloud v2)';
-    if (u) { listen(); refreshPending(); enablePush(true); syncMenu(true); setTimeout(() => cloudBackup(false), 8000); }
+    if (u) { listen(); refreshPending(); enablePush(true); syncMenu(true); if (window.almasSyncLabels) window.almasSyncLabels(); setTimeout(() => cloudBackup(false), 8000); }
     else if (ch) { sb.removeChannel(ch); ch = null; }
   }
   sb.auth.onAuthStateChange((_e, s) => { onUser(s && s.user); if (_e === 'SIGNED_OUT' && !manualOut) setTimeout(() => autoRelogin(), 500); });
@@ -340,6 +341,8 @@
       const n = p.new || {};
       if (n.completed_at && !n.reward_sent) { beep(); toast('🎁 حريف كمّل 10 كوموندات — شوف الوفاء في الإعدادات'); }
       if (typeof lyRefresh === 'function') lyRefresh();
+    }).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'waiter_calls' }, p => {
+      const n = p.new || {}; ring(); toast('🔔 ' + tl(n.table_no) + ' تنادي السيرفور');
     }).subscribe();
   }
   // Remarques du client : lignes « ※ article ×qté : r1 ، r2 » dans la note de la commande
