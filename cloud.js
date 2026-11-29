@@ -264,11 +264,31 @@
   // --- Livraison aux bureaux : la note « 🏢 lieu | nom » devient le nom du ticket (ex. « 🏢 Ahmed — RDC — مكاتب الاستخلاص ») ---
   let LAB = {};
   try { LAB = JSON.parse(localStorage.getItem('almas_labels') || '{}') || {}; } catch (_) {}
-  const parseDeliv = note => { const m = /^🏢 (.+?) \| (.+?)(?:\n([\s\S]*))?$/.exec(note || ''); return m ? { place: m[1], name: m[2], rest: (m[3] || '').trim() } : null; };
+  // 🏢 bureau · 🛵 livraison · 🚶 « نجي نهزها » : même format de note « icône lieu | nom », puis lignes 📍 adresse / 📞 téléphone
+  const parseDeliv = note => { const m = /^(🏢|🛵|🚶) (.+?) \| (.+?)(?:\n([\s\S]*))?$/.exec(note || ''); return m ? { ic: m[1], place: m[2], name: m[3], rest: (m[4] || '').trim() } : null; };
+  // 🛵 Frais de livraison : ajoutés au total du ticket (le client les paie) mais PAS comptés dans la caisse (ils reviennent au livreur)
+  let lastFee = 0; try { lastFee = Number(localStorage.getItem('almas_lastfee')) || 0; } catch (_) {}
+  async function askFee(title, cur) {   // renvoie un montant (0 = sans frais) ou null si annulé
+    const r = await dlg({ title: '🛵 ' + title, msg: 'Frais de livraison (بالدينار)\nيتزادو على مجموع الحريف، أما ما يدخلوش في مداخيل الكاسة (متاع الليفريور)', input: { type: 'number', value: cur || lastFee }, buttons: [{ t: 'تأكيد', cls: 'gold', v: 'ok' }, { t: 'بلا frais', v: 'no' }, { t: 'إلغاء', v: null }] });
+    if (!r || r.v == null) return null;
+    if (r.v === 'no') return 0;
+    const f = Math.max(0, Math.round((Number(r.text) || 0) * 1000) / 1000);
+    if (f) { lastFee = f; try { localStorage.setItem('almas_lastfee', String(f)); } catch (_) {} }
+    return f;
+  }
+  const setFee = (t, f) => { t.items = t.items.filter(i => !i.fee); if (f > 0) t.items.push({ pid: null, name: '🛵 Frais de livraison', price: f, q: 1, fee: true }); };
+  let INF = {};   // infos de contact (adresse, téléphone) par n° de ticket à emporter
+  try { INF = JSON.parse(localStorage.getItem('almas_info') || '{}') || {}; } catch (_) {}
+  const saveInf = () => { try { localStorage.setItem('almas_info', JSON.stringify(INF)); } catch (_) {} };
   function regLabel(o) {   // enregistre (ou efface) le nom du ticket à emporter n° o.table_no
     if (!o || !(o.table_no >= 100)) return null;
     const d = parseDeliv(o.note);
-    if (d) LAB[o.table_no] = '🏢 ' + d.name + ' — ' + d.place; else delete LAB[o.table_no];
+    if (d) {
+      LAB[o.table_no] = d.ic + ' ' + d.name + ' — ' + d.place;
+      if (d.ic !== '🏢') { const ph = /^📞 (.+)$/m.exec(d.rest), ad = /^📍 (.+)$/m.exec(d.rest); INF[o.table_no] = { ic: d.ic, name: d.name, phone: ph ? ph[1].trim() : '', addr: ad ? ad[1].trim() : '' }; }
+      else delete INF[o.table_no];
+    } else { delete LAB[o.table_no]; delete INF[o.table_no]; }
+    saveInf();
     try { localStorage.setItem('almas_labels', JSON.stringify(LAB)); } catch (_) {}
     return d;
   }
@@ -339,6 +359,7 @@
       if (d.v === 'ok') {
         let t = db.tables.find(x => x.id === o.table_no);
         if (!t && o.table_no >= 100) { t = { id: o.table_no, items: [], takeaway: true, label: LAB[o.table_no] }; db.tables.push(t); } // ticket à emporter
+        if (t && INF[o.table_no]) t.info = INF[o.table_no];   // livraison / pickup : adresse + téléphone affichés dans le détail du ticket
         if (!t) { toast('طاولة ' + o.table_no + ' موش موجودة في التطبيق'); continue; }
         if (!t.items.length) t.since = Date.now();
         o.order_lines.forEach(l => {
@@ -352,6 +373,7 @@
           sp.rems.filter(x => x.name === l.name).forEach(x => { const q = Math.min(x.q, left); if (q > 0) { add(x.r.replace(/ ، /g, '، '), q, supPrice(catOf(l), x.r)); left -= q; } });
           if (left > 0) add('', left);
         });
+        if (dv && dv.ic === '🛵' && !t.items.some(i => i.fee)) { const f = await askFee(tl(o.table_no)); if (f > 0) setFee(t, f); }   // frais de livraison demandés à l'acceptation
         if (o.loyalty_used_millimes > 0) t.items.push({ pid: null, name: '🎁 رصيد الوفاء', price: -o.loyalty_used_millimes / 1000, q: 1, loy: true });   // remise choisie par le client, déjà déduite côté serveur
         persist();
       }
@@ -365,6 +387,28 @@
     renderDetail0.apply(this, arguments);
     const t = db.tables.find(x => x.id === activeTable), box = $('tableDetail');
     const wrap = box && box.querySelector('.table-detail');
+    if (t && t.info && wrap) {   // 🛵 / 🚶 : coordonnées du client + appel + WhatsApp
+      const f = t.info, tel = telLink(f.phone), isL = f.ic === '🛵';
+      const wa = waLink(f.phone, isL ? 'السلام ' + f.name + '، كوموندك من Almas في الطريق 🛵' : 'السلام ' + f.name + '، كوموندك من Almas قريب تكون جاهزة. تنجم تجي تهزها 🚶');
+      const p = document.createElement('div'); p.className = 'panel';
+      p.innerHTML = '<strong>' + (isL ? '🛵 توصيل' : '🚶 باش يهزها') + ' — ' + safe(f.name) + '</strong>' +
+        (f.addr ? '<div style="margin:6px 0">📍 ' + safe(f.addr).replace(/(https:\/\/maps\.google\.com\/\S+)/, '<a href="$1" target="_blank" rel="noopener">🗺️ الخريطة</a>') + '</div>' : '') +
+        '<div style="margin:6px 0;direction:ltr;text-align:right">📞 ' + safe(f.phone) + '</div>' +
+        (tel ? '<a class="btn gold" style="display:block;text-align:center;text-decoration:none;line-height:50px" href="' + tel + '">📞 اتصل بالحريف</a>' : '') +
+        (wa ? '<a class="btn light" style="display:block;text-align:center;text-decoration:none;line-height:50px" target="_blank" rel="noopener" href="' + wa + '">' + (isL ? '💬 قولو الليفريور خرج' : '💬 قولو يجي يهزها') + '</a>' : '');
+      if (isL) {
+        const fi = t.items.find(i => i.fee), tn0 = t.id, fb = document.createElement('button');
+        fb.className = 'btn light'; fb.textContent = fi ? '🛵 Frais de livraison: ' + money(fi.price) + ' — بدّل' : '🛵 زيد frais de livraison';
+        fb.onclick = async () => {
+          const tt = db.tables.find(x => x.id === tn0); if (!tt) return;
+          const cur = tt.items.find(i => i.fee), f = await askFee(tl(tn0), cur && cur.price);
+          if (f == null) return;
+          setFee(tt, f); persist(); activeTable = tn0; renderTableDetail();
+        };
+        p.appendChild(fb);
+      }
+      wrap.insertBefore(p, wrap.firstChild);
+    }
     if (!user || !t || !t.items.length || !wrap) return;
     const b = document.createElement('button');
     b.className = 'btn gold hide'; b.id = 'clServed';
@@ -435,10 +479,39 @@
   quantity = function (j) { if (cart[j] && cart[j].loy) return toast('الخصم تسجّل. كمّل الكوموند'); return quantity0.apply(this, arguments); };
 
   // --- Paiement : quand une table est soldée, ses commandes cloud passent à "payée" ---
+  // Au paiement : les frais sont affichés dans le total à payer, mais retirés de la commande enregistrée (donc hors caisse / stats)
+  let feeNow = 0;
+  const askPayment0 = askPayment;
+  askPayment = async function (total, title) {
+    const F = feeNow;
+    if (!F) return askPayment0.apply(this, arguments);
+    const r = await askPayment0.call(this, total + F, title + ' — 🛵 ' + money(F) + ' livraison');
+    if (!r) return r;
+    const p = Math.max(0, r.paid - F);   // le client paie d'abord les frais
+    return { paid: p, credit: !!r.credit && p < total };
+  };
+  const orderTicket0 = orderTicket;
+  orderTicket = function (id) {   // le tickets imprimé / WhatsApp montre la ligne frais de livraison et le total complet
+    const T = orderTicket0.apply(this, arguments), o = T && db.orders.find(x => x.id === id);
+    if (o && o.fee > 0) { T.items = T.items.concat([{ name: '🛵 Frais de livraison', q: 1, price: o.fee }]); T.total += o.fee; T.paid += o.fee; }
+    return T;
+  };
   const closeTable0 = closeTable;
   closeTable = async function (id) {
-    await closeTable0.apply(this, arguments);
+    const t0 = db.tables.find(x => x.id === id), fees = t0 ? t0.items.filter(i => i.fee) : [];
+    const strip = fees.length > 0 && t0.items.length > fees.length, before = db.orders[0] && db.orders[0].id;
+    const F = strip ? fees.reduce((s, i) => s + i.price * i.q, 0) : 0;
+    if (strip) { t0.items = t0.items.filter(i => !i.fee); feeNow = F; }
+    try { await closeTable0.apply(this, arguments); }
+    finally {
+      feeNow = 0;
+      if (strip) {
+        if (t0.items.length && db.tables.includes(t0)) t0.items.push(...fees);   // paiement annulé : on remet les frais
+        else { const o = db.orders[0]; if (o && o.id !== before) { o.fee = F; persist(); } }
+      }
+    }
     const t = db.tables.find(x => x.id === id);
+    if (!t || !t.items.length) { delete INF[id]; saveInf(); }
     if (user && (!t || !t.items.length))
       sb.from('orders').update({ status: 'payee' }).eq('table_no', id).in('status', ['acceptee', 'servie']).then(refreshPending);
   };
@@ -491,6 +564,7 @@
   const LIMIT = 60 * 60 * 1000;
   let staff = [];
   const alerted = new Set();
+  const telLink = ph => { let d = String(ph || '').replace(/\D/g, ''); if (d.length === 8) d = '216' + d; return d ? 'tel:+' + d : ''; };
   const waLink = (ph, msg) => { let d = String(ph || '').replace(/\D/g, ''); if (d.length === 8) d = '216' + d; return d ? 'https://wa.me/' + d + '?text=' + encodeURIComponent(msg) : ''; };
   if (sec) sec.insertAdjacentHTML('beforeend',
     '<div class="panel hide" id="stP"><strong>👥 السيرفورات</strong><div id="stList" style="margin:6px 0"></div>' +
