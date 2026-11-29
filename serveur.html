@@ -42,7 +42,11 @@ main{max-width:640px;margin:auto;padding:12px}
 .hide{display:none!important}
 .toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--dark);color:#ffe5b7;padding:11px 16px;border-radius:12px;z-index:9;font-weight:700}
 </style>
-<style>html,body{overscroll-behavior-y:none}</style></head>
+<style>html,body{overscroll-behavior-y:none}
+.amw{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:22px;background:rgba(36,22,12,.7);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.amw .amc{width:100%;max-width:340px;background:var(--card);border:2px solid var(--gold);border-radius:22px;padding:20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.amw h3{margin:0 0 6px;font-size:21px;color:var(--dark)}.amw p{margin:0 0 8px;line-height:1.7;font-weight:600}.amw .field{text-align:center;font-size:22px;font-weight:800}
+</style></head>
 <body>
 <header><div><b>☕ Almas</b><small id="who">السيرفور</small></div><button id="out" class="hide" style="background:none;border:1px solid #ddc9ad;color:#ddc9ad;border-radius:10px;padding:7px 12px;font:inherit">خروج</button></header>
 <main>
@@ -73,6 +77,7 @@ const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const money=n=>(n/1000).toFixed(3)+' د.ت';
 const H={apikey:SB_KEY,'Content-Type':'application/json'};
 if(SB_KEY.startsWith('eyJ'))H.Authorization='Bearer '+SB_KEY;
+const askAmt=due=>new Promise(res=>{const w=document.createElement('div');w.className='amw';w.innerHTML='<div class="amc" role="dialog" aria-modal="true"><h3>💰 خلاص الحريف</h3><p>قداش خلّص الحريف؟<br><span class="mute">المتبقي '+money(due)+'</span></p><input class="field" type="text" inputmode="decimal" value="'+(due/1000).toFixed(3)+'"><button class="btn gold" data-y>تأكيد</button><button class="btn light" data-n>إلغاء</button></div>';const inp=w.querySelector('input'),done=r=>{w.remove();res(r)};w.querySelector('[data-y]').onclick=()=>done(inp.value);w.querySelector('[data-n]').onclick=()=>done(null);w.onclick=e=>{if(e.target===w)done(null)};inp.onkeydown=e=>{if(e.key==='Enter')done(inp.value);if(e.key==='Escape')done(null)};document.body.appendChild(w);setTimeout(()=>{inp.focus();inp.select()},60)});
 const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2800)};
 let me=null,menu=[],cat='',table=null,cart={},timer=null;
 
@@ -136,7 +141,7 @@ async function refresh(){
     const age=Math.floor((Date.now()-new Date(o.created_at))/6e4),late=o.status==='open'&&age*6e4>LIMIT,due=o.total_millimes-o.paid_millimes;
     return `<div class="card"><div class="row"><b class="grow">${safe(o.table_label)}</b><span class="mute ${late?'red':''}">${o.status==='open'?(late?'⏰ ':'')+age+' دق':'خالصة ✅'}</span></div><div class="mute">${o.items.map(i=>safe(i.name)+' × '+i.q).join('، ')}</div><div class="tot"><span>${money(o.total_millimes)}</span><span>${due>0?'الباقي '+money(due):''}</span></div>${due>0?`<button class="btn gold" data-p="${o.id}" data-d="${due}">💰 خلّص</button>`:''}</div>`}).join(''):'<div class="card mute">ما عندك حتى كوموند</div>';
   $('mine').querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{
-    const due=Number(b.dataset.d),v=prompt('قداش خلّص الحريف؟ (المتبقي '+money(due)+')',(due/1000).toFixed(3));
+    const due=Number(b.dataset.d),v=await askAmt(due);
     if(v==null)return;const mm=Math.round(parseFloat(String(v).replace(',','.'))*1000);
     if(!(mm>0))return toast('مبلغ غالط');
     try{await rpc('staff_pay_order',{p_name:me.name,p_pin:me.pin,p_order:b.dataset.p,p_paid:Math.min(due,mm)+(rows.find(o=>o.id===b.dataset.p).paid_millimes)});toast('تسجّل الخلاص ✅');refresh()}catch(e){toast('ما تسجّلش')}

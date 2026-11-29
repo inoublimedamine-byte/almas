@@ -94,6 +94,22 @@ html[dir=ltr] .cl .p{text-align:right}
 .chip{min-height:46px;padding:0 16px;border:2px solid var(--line);border-radius:23px;background:#fff;font:inherit;font-weight:700;color:var(--brown)}
 .chip.on{background:var(--green);border-color:var(--green);color:#fff}
 .balbtn{width:100%;margin:8px 0 4px;padding:10px;border-radius:12px;border:1.5px dashed var(--green);background:#e8f3ec;color:var(--green);font:inherit;font-weight:800;cursor:pointer}.balbtn.on{background:var(--green);color:#fff;border-style:solid}
+
+/* ===== Messages Almas (remplacent les fenêtres du navigateur) ===== */
+#am{position:fixed;inset:0;z-index:100001;display:grid;place-items:center;padding:22px;background:rgba(4,21,58,.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:amF .2s ease-out}
+#am .amc{width:100%;max-width:340px;max-height:100%;overflow:auto;background:linear-gradient(180deg,#0d2656,#07193a);border:2px solid #e7bd62;border-radius:26px;padding:6px 20px 20px;text-align:center;color:#fff3d6;font-family:Cairo,system-ui,sans-serif;box-shadow:0 22px 60px rgba(0,0,0,.55),0 0 0 6px rgba(231,189,98,.13);animation:amP .3s cubic-bezier(.2,.9,.3,1.15)}
+#am .amlogo{display:block;width:60%;max-width:180px;margin:10px auto 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+#am .amor{display:flex;align-items:center;gap:8px;margin:4px 8px 10px;color:#e7bd62;font-size:11px}#am .amor i{flex:1;height:1px;background:linear-gradient(90deg,transparent,#e7bd62,transparent)}
+#am .amic{width:62px;height:62px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;font-size:30px;background:radial-gradient(circle,rgba(255,255,255,.1),rgba(255,255,255,0) 70%);border:2px solid var(--c,#e7bd62);box-shadow:0 0 18px -2px var(--c,#e7bd62)}
+#am h2{margin:0 0 8px;font:800 21px/1.35 Cairo,system-ui,sans-serif;color:#ffe6a6}
+#am p{margin:0 0 18px;font:600 15.5px/1.75 Cairo,system-ui,sans-serif;color:#fff3d6;white-space:pre-line;overflow-wrap:anywhere}
+#am .amb{display:grid;gap:9px}
+#am button{min-height:50px;border-radius:16px;font:800 16px Cairo,system-ui,sans-serif;cursor:pointer;border:2px solid #e7bd62}
+#am .amy{background:linear-gradient(#ffe6a6,#dcaa49);color:#07193a;border-color:#fff1c4}
+#am .amn{background:transparent;color:#ffe6a6}
+#am button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@keyframes amF{from{opacity:0}to{opacity:1}}@keyframes amP{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#am,#am .amc{animation:none}}
 </style>
 <style>html,body{overscroll-behavior-y:none}
 /* ===== Fidélité : compte client + fiche 10 cases ===== */
@@ -360,6 +376,39 @@ let tableNo = parseInt(new URLSearchParams(location.search).get('table'), 10);
 const qs = new URLSearchParams(location.search);
 const qkey = qs.get('k') || '';   // clé secrète du QR (vérifiée côté serveur)
 const appMode = qs.get('app') === '1';   // ouvert depuis l'icône installée
+
+// ===== Messages Almas : remplacent les fenêtres natives du navigateur (qui affichaient l'adresse du site) =====
+const AM_K = {
+  info: {e: '✨', c: '#e7bd62', ar: 'معلومة صغيرة', fr: 'Bon à savoir'},
+  ok:   {e: '🎉', c: '#4cae78', ar: 'مبروك', fr: 'Félicitations'},
+  sorry:{e: '🙏', c: '#e48a7f', ar: 'نأسف', fr: 'Toutes nos excuses'},
+  loc:  {e: '📍', c: '#e7bd62', ar: 'فعّل الموقع', fr: 'Activez la localisation'},
+  ask:  {e: '💎', c: '#e7bd62', ar: 'ألماس', fr: 'Almas'}
+};
+function amsg(o) {
+  return new Promise(res => {
+    const old = document.getElementById('am'); if (old) old.remove();
+    const k = AM_K[o.kind] || AM_K.info, fr = lang === 'fr', lg = document.querySelector('header .logo'), prev = document.activeElement;
+    const w = document.createElement('div'); w.id = 'am';
+    w.innerHTML = '<div class="amc" role="alertdialog" aria-modal="true" aria-labelledby="amT" aria-describedby="amM"><div class="amor"><i></i><span>◆</span><i></i></div>'
+      + '<div class="amic" style="--c:' + k.c + '">' + (o.icon || k.e) + '</div><h2 id="amT"></h2><p id="amM"></p><div class="amb"><button type="button" class="amy"></button>' + (o.no ? '<button type="button" class="amn"></button>' : '') + '</div></div>';
+    if (lg) { const im = new Image(); im.className = 'amlogo'; im.alt = ''; im.src = lg.src; w.firstChild.insertBefore(im, w.firstChild.firstChild); }
+    w.querySelector('#amT').textContent = o.title || (fr ? k.fr : k.ar);
+    w.querySelector('#amM').textContent = o.msg || '';
+    w.querySelector('.amy').textContent = o.yes || (fr ? 'OK' : 'موافق');
+    if (o.no) w.querySelector('.amn').textContent = o.no;
+    const prevOv = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    const done = v => { document.removeEventListener('keydown', kd, true); w.remove(); document.body.style.overflow = prevOv; try { prev && prev.focus && prev.focus(); } catch (_) {} res(v); };
+    const kd = e => { if (e.key === 'Escape') { e.preventDefault(); done(false); } else if (e.key === 'Tab') { const b = [...w.querySelectorAll('button')], i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); } };
+    document.addEventListener('keydown', kd, true);
+    w.querySelector('.amy').onclick = () => done(true);
+    if (o.no) w.querySelector('.amn').onclick = () => done(false);
+    w.addEventListener('click', e => { if (e.target === w) done(false); });
+    document.body.appendChild(w); w.querySelector('.amy').focus();
+  });
+}
+// message de refus de commande (distance / GPS) : « نأسف… » devient le titre, le reste le texte
+const farBox = m => amsg(/^(نأسف|Désolé)/.test(m) ? {kind: 'sorry', msg: m.replace(/^(نأسف|Désolé)\s*[،,]\s*/, '')} : {kind: 'loc', msg: m});
 // ===== Distance : commandes refusées à plus de RAYON mètres du café =====
 const CAFE = {lat: 36.4913891, lng: 8.7847911}, RAYON = 20;   // position du café, rayon en mètres
 function checkPlace() {
@@ -371,7 +420,7 @@ function checkPlace() {
     const ok = ({coords: c}) => {
       const r = Math.PI / 180, a = Math.sin((c.latitude - CAFE.lat) * r / 2) ** 2 + Math.cos(CAFE.lat * r) * Math.cos(c.latitude * r) * Math.sin((c.longitude - CAFE.lng) * r / 2) ** 2;
       const d = 12742000 * Math.asin(Math.sqrt(a)) - Math.min(c.accuracy || 0, 20);   // marge : imprécision du GPS à l'intérieur
-      done(d <= RAYON ? '' : fr ? 'Désolé, vous êtes trop loin du café : la commande n’est possible que sur place. À très bientôt chez Almas !' : 'نأسف، ما تنجمش تعدي الكوموند على خاطرك بعيد على القهوة. مرحبا بيك كي ترجعلنا!');
+      done(d <= RAYON ? '' : fr ? 'Désolé, vous êtes trop loin du café : la commande n’est possible que sur place. Almas vous accueille avec plaisir ! 💎' : 'نأسف، الكوموند تتعدّى كان من داخل القهوة وإنت توّا بعيد عليها. ألماس ترحب بيك كي ترجعلنا! 💎');
     };
     const weak = fr ? 'Position introuvable. Réessayez dans quelques secondes.' : 'ما لقيناش بلاصتك. ثبّت اللي الـ GPS محلول وعاود جرّب.';
     navigator.geolocation.getCurrentPosition(ok, e => e.code === 1 ? done(noGps)
@@ -394,14 +443,14 @@ function instBtn() {
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
 addEventListener('appinstalled', () => {
   $('bInstall').classList.add('hide');
-  alert(lang === 'fr' ? 'Installation lancée ✅ Ouvrez l’icône Almas sur votre téléphone.' : 'المينيو قاعد يتثبّت ✅ حلّو من أيقونة Almas في تليفونك.');
+  amsg({kind: 'ok', icon: '📲', title: lang === 'fr' ? 'Installation réussie !' : 'تثبّت المينيو !', msg: lang === 'fr' ? 'Ouvrez l’icône Almas sur votre téléphone.' : 'حلّو من أيقونة Almas في تليفونك.'});
 });
 document.addEventListener('click', e => {
   if (!e.target.closest('#bInstall')) return;
   if (installEv) { installEv.prompt(); installEv = null; return; }   // fenêtre d'installation du téléphone
   const fr = lang === 'fr', ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  alert(ios ? (fr ? 'Dans Safari : Partager, puis « Sur l’écran d’accueil ».' : 'في Safari: انزل على Partager وبعد « Sur l’écran d’accueil ».')
-    : (fr ? 'Dans Chrome : menu ⋮ puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».' : 'في Chrome: انزل على ⋮ الفوق وبعد « Installer l’application » ولا « Ajouter à l’écran d’accueil ».'));
+  amsg({kind: 'info', icon: '📲', title: fr ? 'Installer le menu' : 'ثبّت المينيو', msg: ios ? (fr ? 'Dans Safari : Partager, puis « Sur l’écran d’accueil ».' : 'في Safari: انزل على Partager وبعد « Sur l’écran d’accueil ».')
+    : (fr ? 'Dans Chrome : menu ⋮ puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».' : 'في Chrome: انزل على ⋮ الفوق وبعد « Installer l’application » ولا « Ajouter à l’écran d’accueil ».')});
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});                              // clé secrète du QR (vérifiée côté serveur)
 const bureau = qs.get('bureau') ? (BUREAUX[qs.get('bureau')] || {name: '', places: []}) : null;   // QR « bureaux » : livraison, sans fidélité
@@ -745,13 +794,13 @@ $('bSend').onclick = async () => {
     if (!getTok()) { setGuest(false); auTab = 'login'; showAuth(); return; }
     if (!(cust && cust.me)) await loadMe();   // le nom du client sert à nommer la commande
     if (!getTok()) { auTab = 'login'; showAuth(); return; }
-    if (!(cust && cust.me)) { alert(lang === 'fr' ? 'Connexion faible, réessayez.' : 'الكونيكسيون ضعيفة، عاود جرّب.'); return; }
+    if (!(cust && cust.me)) { amsg({kind: 'sorry', icon: '📶', msg: lang === 'fr' ? 'Connexion faible, réessayez dans un instant.' : 'الكونيكسيون ضعيفة، عاود جرّب بعد شوية.'}); return; }
   }
   $('bSend').disabled = true;
   $('bSend').textContent = lang === 'fr' ? '⏳ Envoi en cours…' : '⏳ قاعدين نبعثو…';
   const far = await placeOK();
   $('bSend').disabled = false;
-  if (far) { refresh(); $('err').textContent = far; alert(far); return; }
+  if (far) { refresh(); $('err').textContent = far; farBox(far); return; }
   const ents = Object.values(cart).filter(c => itemOf(c.id));
   const nf = noteFor();
   if (nf && nf.length > 1500) { $('err').textContent = t('noteLong'); return; }
@@ -776,7 +825,7 @@ $('bSend').onclick = async () => {
         if (!appMode) { await rpc('customer_link_order', {p_token: getTok(), p_order: o.id}); o.linked = true; }
         const u = await rpc('customer_use_balance', {p_token: getTok(), p_order: o.id});
         o.disc = Number(u && u.used) || 0;
-      } catch (e) { setTimeout(() => alert(lang === 'fr' ? 'Commande envoyée, mais le solde n’a pas pu être utilisé. Dites-le au serveur.' : 'الكوموند تبعثت، أما الرصيد ما تخصمش. قولّ للنادل.'), 300); }
+      } catch (e) { setTimeout(() => amsg({kind: 'info', icon: '🎁', title: lang === 'fr' ? 'Commande envoyée ✅' : 'الكوموند تبعثت ✅', msg: lang === 'fr' ? 'Votre solde cadeau n’a pas pu être utilisé. Dites-le au serveur.' : 'أما الرصيد ما تخصمش. قولّ للنادل.'}), 300); }
       useBal = false; loadMe().then(paintCard);
     }
     saveOrders(); cart = {}; $('note').value = ''; linkOrders();
@@ -788,7 +837,7 @@ $('bSend').onclick = async () => {
         ? (takeaway ? t('tooManyTk') : t('tooMany'))
         : t('sendFail') + ' (' + e.message + ')';
     renderMenu();
-    alert($('err').textContent);   // le panier est en haut : l'erreur doit être visible
+    amsg({kind: 'sorry', msg: $('err').textContent.replace(/\s*\([^)]*\)\s*$/, '')});   // le panier est en haut : l'erreur doit être visible
   }
 };
 
@@ -871,7 +920,7 @@ $('bBill').onclick = async () => {
   try { await Promise.all(open.map(o => rpc('request_bill', {p_id: o.id}))); open.forEach(o => o.bill = true); saveOrders(); paint(); }
   catch (_) { $('err2').textContent = t('billFail'); }
 };
-$('bNew').onclick = () => { if (orders.some(o => o.status !== 'payee' && o.status !== 'annulee') && !confirm(t('confirmNew'))) return; orders = []; saveOrders(); if (takeaway) { try { localStorage.removeItem(TK); } catch (_) {} } location.reload(); };
+$('bNew').onclick = async () => { if (orders.some(o => o.status !== 'payee' && o.status !== 'annulee') && !(await amsg({kind: 'ask', msg: t('confirmNew'), yes: lang === 'fr' ? 'Oui, recommencer' : 'إيه، كوموند جديدة', no: lang === 'fr' ? 'Non, garder' : 'لا، خليها'}))) return; orders = []; saveOrders(); if (takeaway) { try { localStorage.removeItem(TK); } catch (_) {} } location.reload(); };
 
 // ===== Livraison aux bureaux : nom + emplacement (mémorisés sur le téléphone du client) =====
 function paintDv() {
