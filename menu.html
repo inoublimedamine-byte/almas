@@ -714,6 +714,128 @@ async function linkOrders() {
 }
 const saveOrders = () => { try { orders.length ? localStorage.setItem(LS, JSON.stringify(orders)) : localStorage.removeItem(LS); } catch (_) {} };
 const loadOrders = () => { try { const v = JSON.parse(localStorage.getItem(LS)); return Array.isArray(v) ? v : (v ? [v] : []); } catch (_) { return []; } };
+// ===== 🎁 Cadeaux & bons : boîte de réception du client, réclamation d'un bon, notifications push =====
+(function () {
+  const gt = (ar, fr) => lang === 'fr' ? fr : ar;
+  const fd = d => d ? new Date(d).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'ar-TN', {day: '2-digit', month: '2-digit', year: 'numeric'}) : '';
+  const valid = (f, u) => f && u ? gt('صالح من ' + fd(f) + ' إلى ' + fd(u), 'Valable du ' + fd(f) + ' au ' + fd(u))
+    : u ? gt('صالح إلى ' + fd(u), 'Valable jusqu’au ' + fd(u)) : f ? gt('صالح من ' + fd(f), 'Valable à partir du ' + fd(f)) : '';
+  const VAPID = 'BMg9PFxVTZ0BJ2uD1ots1KnXyxKPvSyrTdxkGM82kc3PUqsPu97We5VC56CtZNc4WmhmNz13VtT8SZhsWaLVeqA';   // clé PUBLIQUE (la même que la caisse)
+  const b64u = s => { const r = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.gx{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}' +
+    '.gcr{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;background:#e8f3ec;color:var(--green);font-weight:800;font-size:13px;margin-top:6px}' +
+    '.gcr small{display:block;font-weight:500;color:var(--muted)}.gcr.up{background:#fdf3dc;color:#8a6420}' +
+    '.gbtn{width:100%;margin-top:8px;padding:10px;border-radius:12px;border:1.5px solid var(--gold);background:#fff;color:var(--dark);font:inherit;font-weight:800;cursor:pointer}' +
+    '.gbtn b{background:var(--red);color:#fff;border-radius:99px;padding:1px 8px;margin-inline-start:6px;font-size:12px}' +
+    '#gi{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}' +
+    '#gi .gp{background:var(--bg);width:min(100%,520px);max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:14px}' +
+    '#gi .gh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}#gi .gh b{font-size:18px;color:var(--dark)}' +
+    '#gi .gh button{border:0;background:#0001;border-radius:50%;width:34px;height:34px;font-size:18px;cursor:pointer}' +
+    '.gc{background:var(--card);border:1.5px solid var(--gold);border-radius:16px;padding:14px;margin-bottom:10px;text-align:start}' +
+    '.gc.rd{border-color:var(--line)}.gc h4{margin:0 0 6px;color:var(--dark);font-size:17px}.gc p{white-space:pre-line;margin:4px 0;line-height:1.7}' +
+    '.gamt{font-size:22px;font-weight:900;color:var(--green);margin:8px 0 2px}.gok{color:var(--green);font-weight:800;margin-top:8px}.gno{color:var(--muted);font-weight:700;margin-top:8px}' +
+    '.gc .btn{margin-top:10px}</style>');
+
+  // --- carte de fidélité : soldes avec dates + bouton boîte de réception ---
+  const paintCard0 = paintCard;
+  paintCard = function () {
+    paintCard0.apply(this, arguments);
+    const me = !bureau && cust && cust.me; if (!me) return;
+    const un = Number(me.unread) || 0, now = Date.now();
+    const rows = (me.credits || []).filter(c => c.left > 0 && (!c.until || new Date(c.until) >= now)).map(c => {
+      const up = c.from && new Date(c.from) > now;
+      return '<div class="gcr' + (up ? ' up' : '') + '"><span>' + (up ? '⏳ ' : '🎁 ') + money(c.left) + '<small>' + safe(valid(c.from, c.until)) + '</small></span></div>';
+    }).join('');
+    const push = ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission !== 'granted' && Notification.permission !== 'denied')
+      ? '<button type="button" class="gbtn" data-gpush>🔔 ' + gt('فعّل الإشعارات باش توصلك الهدايا', 'Activer les notifications pour recevoir les cadeaux') + '</button>' : '';
+    const html = '<div class="gx">' + rows + '<button type="button" class="gbtn" data-inbox>🔔 ' + gt('الإشعارات والهدايا', 'Notifications et cadeaux') + (un ? '<b>' + un + '</b>' : '') + '</button>' + push + '</div>';
+    ['lcM', 'lcO'].forEach(id => { const e = $(id), b = e && e.querySelector('.lcard'); if (b) b.insertAdjacentHTML('beforeend', html); });
+  };
+
+  // --- boîte de réception ---
+  let inboxOpen = false;
+  async function openInbox() {
+    const tk = getTok(); if (!tk || inboxOpen) return;
+    let list;
+    try { list = await rpc('customer_inbox', {p_token: tk}); }
+    catch (e) { return amsg({kind: 'info', msg: gt('ما تحمّلتش الإشعارات. عاود جرّب', 'Impossible de charger. Réessayez.')}); }
+    inboxOpen = true;
+    const w = document.createElement('div'); w.id = 'gi';
+    const close = () => { w.remove(); inboxOpen = false; document.body.style.overflow = ''; };
+    const paint = l => {
+      w.innerHTML = '<div class="gp"><div class="gh"><b>🔔 ' + gt('الإشعارات والهدايا', 'Notifications et cadeaux') + '</b><button type="button" data-x>✕</button></div>' +
+        (l.length ? l.map(card).join('') : '<div class="mute" style="text-align:center;padding:24px">' + gt('ما فما حتى إشعار', 'Aucune notification') + '</div>') + '</div>';
+    };
+    const card = n => {
+      const g = n.gift;
+      let h = '<div class="gc' + (n.read ? ' rd' : '') + '"><h4>' + safe(n.title) + '</h4>' + (n.body ? '<p>' + safe(n.body) + '</p>' : '');
+      if (g) {
+        h += '<div class="gamt">' + money(g.amount) + '</div>';
+        const v = valid(g.from, g.until); if (v) h += '<div class="mute">📅 ' + safe(v) + '</div>';
+        if (g.kind === 'bon') {
+          if (g.mine) h += '<div class="gok">✅ ' + gt('تقبّض وتزاد لرصيدك', 'Récupéré — ajouté à votre solde') + '</div>';
+          else if (g.expired) h += '<div class="gno">⌛ ' + gt('فات الوقت متاعو', 'Offre expirée') + '</div>';
+          else if (g.left === 0) h += '<div class="gno">😔 ' + gt('الـ bons ساليين — الأوائل خذاوهم', 'Plus de bons disponibles — les premiers les ont pris') + '</div>';
+          else h += '<div class="mute">🎟️ ' + gt('باقي ' + g.left + ' من ' + g.max + ' فقط — الأوائل يربحوه!', 'Il reste ' + g.left + ' sur ' + g.max + ' — premiers arrivés, premiers servis !') + '</div>' +
+            '<button type="button" class="btn gold" data-claim="' + g.id + '">🎟️ ' + gt('إقبض الـ bon توّا', 'Récupérer mon bon') + '</button>';
+        } else h += '<div class="gok">✅ ' + gt('تزاد لرصيدك — تنجم تستعملو في الكوموند', 'Ajouté à votre solde — utilisable sur votre commande') + '</div>';
+      }
+      return h + '<div class="mute" style="margin-top:6px;font-size:11px">' + fd(n.created_at) + '</div></div>';
+    };
+    paint(list);
+    document.body.style.overflow = 'hidden'; document.body.appendChild(w);
+    w.addEventListener('click', async e => {
+      if (e.target === w || e.target.closest('[data-x]')) return close();
+      const b = e.target.closest('[data-claim]'); if (!b) return;
+      b.disabled = true;
+      try {
+        const r = await rpc('customer_claim_gift', {p_token: tk, p_gift: b.dataset.claim});
+        await amsg({kind: 'ok', icon: '🎁', title: gt('مبروك! 🎉', 'Félicitations ! 🎉'), msg: gt('تزادلك ' + money(r.amount) + ' في رصيدك. تنجم تستعملو في الكوموند الجاية.', money(r.amount) + ' ajoutés à votre solde. Utilisable sur votre prochaine commande.')});
+      } catch (er) {
+        const m = String(er.message || '');
+        await amsg({kind: 'info', icon: '🎟️', msg: /epuise/.test(m) ? gt('نأسف، الـ bons ساليين. الأوائل خذاوهم 😔', 'Désolé, il n’y a plus de bons 😔') : /expire/.test(m) ? gt('فات الوقت متاعو', 'Cette offre a expiré') : /deja_pris/.test(m) ? gt('إنت قبضتو من قبل', 'Vous l’avez déjà récupéré') : gt('ما تقبّضش. عاود جرّب', 'Échec. Réessayez.')});
+      }
+      try { paint(await rpc('customer_inbox', {p_token: tk})); } catch (_) {}
+      loadMe().then(paintCard);
+    });
+    try { await rpc('customer_mark_read', {p_token: tk, p_ids: null}); if (cust && cust.me) { cust.me.unread = 0; paintCard(); } } catch (_) {}
+  }
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-inbox]')) { e.preventDefault(); openInbox(); }
+    else if (e.target.closest('[data-gpush]')) { e.preventDefault(); custPush(true).then(ok => { paintCard(); amsg({kind: ok ? 'ok' : 'info', icon: '🔔', msg: ok ? gt('الإشعارات تفعّلت ✅', 'Notifications activées ✅') : gt('ما تفعّلتش. فعّل الإشعارات من إعدادات المتصفح', 'Non activées. Autorisez-les dans les réglages du navigateur')}); }); }
+  });
+
+  // --- notifications push du client (même service worker que la caisse) ---
+  async function custPush(gesture) {
+    const tk = getTok();
+    if (!tk || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return false;
+    try {
+      if (Notification.permission === 'denied') return false;
+      if (Notification.permission !== 'granted') { if (!gesture || await Notification.requestPermission() !== 'granted') return false; }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(VAPID)});
+      const j = sub.toJSON();
+      await rpc('customer_push_subscribe', {p_token: tk, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth});
+      return true;
+    } catch (_) { return false; }
+  }
+
+  // --- à chaque chargement du compte : ré-abonnement silencieux + ouverture auto s'il y a du nouveau ---
+  let shown = false;
+  const loadMe0 = loadMe;
+  loadMe = async function () {
+    const me = await loadMe0.apply(this, arguments);
+    if (me) {
+      custPush(false);
+      if (!shown && (me.unread > 0 || qs.get('inbox') === '1')) { shown = true; setTimeout(openInbox, 700); }
+    }
+    return me;
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && getTok() && !inboxOpen) loadMe().then(paintCard); });
+})();
+
 
 const EMO = [[/caf|expr|capp|nes/i,'☕'],[/th[eé]|tea|ma3|menth/i,'🍵'],[/froid|glac|cold|smooth|milk/i,'🧊'],[/jus|juice|orange/i,'🍊'],[/dess|g[aâ]t|cake|crep|pat/i,'🍰'],[/sand|burger|pizza|snack|tacos/i,'🥪']];
 const emo = c => (EMO.find(([r]) => r.test(c)) || [0,'🍽️'])[1];

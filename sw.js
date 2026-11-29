@@ -1,4 +1,4 @@
-const CACHE='almas-v6';
+const CACHE='almas-v7';
 const SHELL=['./','./index.html','./serveur.html','./manifest.webmanifest','./manifest-serveur.webmanifest','./icon-192.png','./icon-512.png','./bell.mp3'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
@@ -17,21 +17,27 @@ self.addEventListener('fetch',e=>{
   }
 });
 
-// ===== Notifications Push (commande QR / addition demandée), même app fermée =====
+// ===== Notifications Push : caisse (commande QR / addition) + clients (cadeaux, bons), même app fermée =====
 self.addEventListener('push',e=>{
   let d={};try{d=e.data?e.data.json():{}}catch(_){d={body:e.data&&e.data.text()}}
+  const gift=d.kind==='gift'||/menu\.html/.test(d.url||'');   // client (cadeau / bon) : on affiche toujours la notification
+  if(gift&&d.url&&!/inbox=/.test(d.url))d.url+=(d.url.indexOf('?')<0?'?':'&')+'inbox=1';
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
-    if(cs.some(c=>c.visibilityState==='visible'))return; // l'app est ouverte à l'écran : la cloche in-app sonne déjà
-    return self.registration.showNotification(d.title||'📲 كوموند جديدة',{
-    body:d.body||'',tag:d.tag||'almas-order',renotify:true,requireInteraction:true,
-    vibrate:[300,150,300,150,300],icon:'./icon-192.png',badge:'./icon-192.png',data:{url:'./index.html'}
-  });
+    if(!gift&&cs.some(c=>c.visibilityState==='visible'))return; // caisse ouverte à l'écran : la cloche in-app sonne déjà
+    return self.registration.showNotification(d.title||(gift?'🎁 Almas':'📲 كوموند جديدة'),{
+      body:d.body||'',tag:d.tag||(gift?'almas-gift':'almas-order'),renotify:true,requireInteraction:!gift,
+      vibrate:gift?[200,100,200]:[300,150,300,150,300],icon:'./icon-192.png',badge:'./icon-192.png',
+      data:{url:d.url||(gift?'./menu.html?app=1&inbox=1':'./index.html')}
+    });
   }));
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
+  const url=(e.notification.data&&e.notification.data.url)||'./index.html';
+  const page=new URL(url,self.location.href).pathname.split('/').pop()||'index.html';
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
-    const c=cs.find(x=>x.url.includes('index.html')||x.url.endsWith('/'))||cs[0];
-    return c?c.focus():self.clients.openWindow((e.notification.data&&e.notification.data.url)||'./index.html');
+    const c=cs.find(x=>new URL(x.url).pathname.endsWith(page))||(page==='index.html'?cs.find(x=>x.url.endsWith('/'))||cs[0]:null);
+    if(c){ if(page==='menu.html'&&'navigate' in c)return c.navigate(url).then(n=>(n||c).focus()).catch(()=>c.focus()); return c.focus(); }
+    return self.clients.openWindow(url);
   }));
 });

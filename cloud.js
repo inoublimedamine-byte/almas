@@ -714,7 +714,7 @@
     const x = l[d.v].c, w = waLink(x.phone, 'عيد ميلاد سعيد ' + x.first_name + ' 🎂🎉\nكل عام وانت بخير. فريق Almas يستناك باش نحتفلو معاك ☕');
     w ? window.open(w, '_blank') : toast('ما عندوش رقم تلفون');
   };
-  const lyShow = u => { $('lyP').classList.toggle('hide', !u); if (u) lyRefresh(); };
+  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); if (u) lyRefresh(); };
   sb.auth.onAuthStateChange((_e, s) => lyShow(s && s.user));
   sb.auth.getSession().then(r => lyShow(r.data.session && r.data.session.user));
   $('lyRw').onclick = async () => {
@@ -740,50 +740,190 @@
     const d = await dlg({ title: '👥 الحرفاء (' + (r.count || r.data.length) + ')', msg: 'اضغط على حريف: كاشيات، رصيد، WhatsApp', buttons: r.data.map((x, i) => ({ t: x.first_name + ' ' + x.last_name + ' · ' + x.phone, v: i })).concat([{ t: 'سكّر', v: null }]) });
     if (d && d.v != null) clientActions(r.data[d.v]);
   };
+  // ===== 🎁 Cadeaux / bons : outils communs =====
+  const fD = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  const dIso = (v, end) => v ? new Date(v + (end ? 'T23:59:59' : 'T00:00:00')).toISOString() : null;
+  const vTxt = (f, u) => f && u ? 'من ' + fD(f) + ' إلى ' + fD(u) : u ? 'إلى ' + fD(u) : f ? 'من ' + fD(f) : 'بلا تاريخ (ما ينتهيش)';
+  const ST = { general: 'عادي', active: 'صالح', upcoming: 'يبدا لاحقا', expired: 'انتهى' };
+  const DEF_TITLE = '🎁 هدية من الماس', DEF_MSG = 'مرحبا بيك في الماس 💎\nفرحنا بيك وزدناك رصيد تستعملو عندنا';
+  const giftErr = m => /date_invalide/.test(m) ? 'التواريخ غالطة (تاريخ النهاية فات ولا قبل البداية)' : /montant_invalide/.test(m) ? 'المبلغ غالط' : /nombre_invalide/.test(m) ? 'عدد الـ bons غالط' : /titre_vide/.test(m) ? 'اكتب عنوان' : /aucun_client/.test(m) ? 'ما فما حتى حريف' : /deja_utilise/.test(m) ? 'هالرصيد تستعمل جزء منو، ما ينجمش يتنحى' : 'ما تمّتش العملية. تأكد أنك دخلت cadeaux SQL في Supabase';
+  const stampsHtml = n => '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0;direction:rtl">' +
+    Array.from({ length: 10 }, (_, i) => '<span style="aspect-ratio:1/1;border-radius:50%;display:grid;place-items:center;font-weight:800;' +
+      (i < n ? 'background:#28784c;color:#fff;border:2px solid #28784c;font-size:18px' : 'border:2px dashed #d7ad70;color:#8b7b68') + '">' + (i < n ? '✓' : i + 1) + '</span>').join('') + '</div>';
+  const remOf = c => c.state === 'general' ? c.amount : c.amount - c.used;   // reste d'un crédit
+
+  // ===== Fiche client : carte de fidélité + solde + crédits + actions =====
   async function clientActions(x) {
-    const i = await sb.rpc('owner_customer_info', { p_customer: x.id }), inf = i.data || {};
-    const d = await dlg({ title: x.first_name + ' ' + x.last_name, msg: '📞 ' + x.phone + '\nالكاشيات: ' + (inf.stamps == null ? '?' : inf.stamps) + '/10\n🎁 الرصيد: ' + fmtM(inf.balance || 0),
-      buttons: [{ t: '➕ زيد كاشي', cls: 'gold', v: 'add' }, { t: '➖ نحّي آخر كاشي', v: 'rm' }, { t: '🎁 زيد رصيد هدية', v: 'bal' }, { t: '🎁 استعمل الرصيد', v: 'use' }, { t: '💬 WhatsApp', v: 'wa' }, { t: 'سكّر', v: null }] });
+    const [i, cr, ck] = await Promise.all([
+      sb.rpc('owner_customer_info', { p_customer: x.id }),
+      sb.rpc('owner_credits', { p_customer: x.id }),
+      sb.from('loyalty_cards').select('completed_at,total_millimes,reward_millimes,reward_sent').eq('customer_id', x.id).not('completed_at', 'is', null).order('completed_at', { ascending: false }).limit(3)
+    ]);
+    const inf = i.data || {}, credits = cr.data || [], done = ck.data || [], n = Math.min(10, Number(inf.stamps) || 0);
+    const live = credits.filter(c => (c.state === 'active' || c.state === 'upcoming') && remOf(c) > 0 || (c.state === 'general' && c.amount > 0));
+    const html =
+      '<div style="background:#fffdf9;border:1.5px solid #d7ad70;border-radius:14px;padding:10px;margin:8px 0">' +
+      '<div style="display:flex;justify-content:space-between;font-weight:800"><span>🎁 بطاقة الوفاء</span><span>' + n + '/10</span></div>' + stampsHtml(n) +
+      '<div class="mini">كي تكمّل 10 كوموندات يربح 10% من المبلغ الكل</div>' +
+      (done.length ? '<div class="mini" style="margin-top:6px">' + done.map(k => '🏆 ' + fD(k.completed_at) + ' — ' + fmtM(k.reward_millimes) + (k.reward_sent ? ' ✅ تبعثت' : ' ⏳ تستنى')).join('<br>') + '</div>' : '') +
+      '</div>' +
+      '<div style="background:#e8f3ec;color:#28784c;border-radius:12px;padding:9px 11px;font-weight:800;margin:6px 0">🎁 الرصيد المتاح توّا: ' + fmtM(inf.balance || 0) + '</div>' +
+      (credits.length ? '<div style="margin:6px 0;font-size:12px;line-height:1.8"><strong>🎁 أرصدة الهدية</strong>' + credits.slice(0, 8).map(c =>
+        '<div style="border-top:1px solid #e9dfd1;padding:4px 0;' + (c.state === 'expired' ? 'opacity:.5' : '') + '">' + fmtM(c.amount) + (c.state === 'general' ? '' : ' (الباقي ' + fmtM(remOf(c)) + ')') +
+        ' · ' + safe(c.gift || c.note || 'هدية') + '<br><span style="color:#8b7b68">' + ST[c.state] + ' — ' + (c.state === 'general' ? 'بلا تاريخ' : vTxt(c.valid_from, c.valid_until)) + '</span></div>').join('') + '</div>' : '');
+    const d = await dlg({
+      title: x.first_name + ' ' + x.last_name, msg: '📞 ' + x.phone, html,
+      buttons: [{ t: '➕ زيد كاشي', cls: 'gold', v: 'add' }, { t: '➖ نحّي آخر كاشي', v: 'rm' }, { t: '🎁 زيد رصيد هدية', v: 'bal' }]
+        .concat(live.length ? [{ t: '🗑️ نحّي رصيد هدية', v: 'del' }] : [])
+        .concat([{ t: '🎁 استعمل الرصيد', v: 'use' }, { t: '💬 WhatsApp', v: 'wa' }, { t: 'سكّر', v: null }])
+    });
     if (!d || !d.v) return;
     if (d.v === 'wa') { const l = waLink(x.phone, 'السلام ' + x.first_name); return l && window.open(l, '_blank'); }
-    if (d.v === 'bal') {
-      const a = await dlg({ title: '🎁 رصيد هدية لـ ' + x.first_name, msg: 'قدّاش تزيد من رصيد هدية؟ (بالدينار)\nالرصيد الحالي: ' + fmtM(inf.balance || 0), input: { type: 'number', value: 0 }, buttons: [{ t: 'زيد', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }] });
-      if (!a || a.v !== 'ok') return;
-      const mm = Math.max(0, Math.round((Number(a.text) || 0) * 1000));
-      if (mm <= 0) return toast('المبلغ غالط');
-      const r = await sb.rpc('owner_add_balance', { p_customer: x.id, p_amount: mm, p_note: null });
-      if (r.error) return toast('ما تزادش الرصيد. عاود جرّب');
-      toast('🎁 تزاد ' + fmtM(mm) + ' — الرصيد: ' + fmtM((r.data && r.data.balance) || 0));
-      lyRefresh(); return;
-    }
-    if (d.v === 'use') {
-      if (!(inf.balance > 0)) return toast('ما عندوش رصيد هدية');
-      const open = (db.tables || []).filter(t => t.items && t.items.length);
-      const cartTot = cart.reduce((s, c) => s + c.price * c.q, 0);
-      const opts = [];
-      if (cart.length && cartTot > 0) opts.push({ t: '🛒 السلة الحالية (بلا طاولة) — ' + money(cartTot), cls: 'gold', k: 'cart' });
-      open.forEach(t => opts.push({ t: tl(t.id) + ' — ' + money(t.items.reduce((s, c) => s + c.price * c.q, 0)), k: t.id }));
-      if (!opts.length) return toast('زيد الحاجة للسلة (بيع) ولا لطاولة الأول، وبعد اخصم الرصيد');
-      const p = await dlg({ title: '🎁 استعمل الرصيد — ' + x.first_name, msg: 'الرصيد: ' + fmtM(inf.balance) + '\nاختار وين يتخصّم', buttons: opts.map((o, i) => ({ t: o.t, cls: o.cls, v: i })).concat([{ t: 'إلغاء', v: null }]) });
-      if (!p || p.v == null) return;
-      if (opts[p.v].k === 'cart') await redeemOnCart(x.id, inf);
-      else await redeemOnTable(opts[p.v].k, x.id, inf);
-      lyRefresh(); return;
-    }
-    if (d.v === 'add') {
+    if (d.v === 'bal') await addBalanceDlg(x, inf);
+    else if (d.v === 'del') await removeCreditDlg(x, live);
+    else if (d.v === 'use') {
+      if (!(inf.balance > 0)) toast('ما عندوش رصيد هدية');
+      else {
+        const open = (db.tables || []).filter(t => t.items && t.items.length);
+        const cartTot = cart.reduce((s, c) => s + c.price * c.q, 0);
+        const opts = [];
+        if (cart.length && cartTot > 0) opts.push({ t: '🛒 السلة الحالية (بلا طاولة) — ' + money(cartTot), cls: 'gold', k: 'cart' });
+        open.forEach(t => opts.push({ t: tl(t.id) + ' — ' + money(t.items.reduce((s, c) => s + c.price * c.q, 0)), k: t.id }));
+        if (!opts.length) toast('زيد الحاجة للسلة (بيع) ولا لطاولة الأول، وبعد اخصم الرصيد');
+        else {
+          const p = await dlg({ title: '🎁 استعمل الرصيد — ' + x.first_name, msg: 'الرصيد: ' + fmtM(inf.balance) + '\nاختار وين يتخصّم', buttons: opts.map((o, j) => ({ t: o.t, cls: o.cls, v: j })).concat([{ t: 'إلغاء', v: null }]) });
+          if (p && p.v != null) { if (opts[p.v].k === 'cart') await redeemOnCart(x.id, inf); else await redeemOnTable(opts[p.v].k, x.id, inf); }
+        }
+      }
+    } else if (d.v === 'add') {
       const a = await dlg({ title: '➕ كاشي لـ ' + x.first_name, msg: 'مبلغ الكوموند بالدينار (يدخل في حساب الـ10%). اكتب 0 كان ما تحبش', input: { type: 'number', value: 0 }, buttons: [{ t: 'زيد', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }] });
-      if (!a || a.v !== 'ok') return;
-      const mm = Math.max(0, Math.round((Number(a.text) || 0) * 1000));
-      const r = await sb.rpc('owner_add_stamp', { p_customer: x.id, p_amount: mm });
-      if (r.error) return toast('ما تزادتش. عاود جرّب');
-      toast(r.data.completed ? '🎉 تكمّلت الفيش! الرصيد: ' + fmtM(r.data.info.balance) : '✅ تزاد كاشي (' + r.data.info.stamps + '/10)');
+      if (a && a.v === 'ok') {
+        const mm = Math.max(0, Math.round((Number(a.text) || 0) * 1000));
+        const r = await sb.rpc('owner_add_stamp', { p_customer: x.id, p_amount: mm });
+        toast(r.error ? 'ما تزادتش. عاود جرّب' : r.data.completed ? '🎉 تكمّلت الفيش! الرصيد: ' + fmtM(r.data.info.balance) : '✅ تزاد كاشي (' + r.data.info.stamps + '/10)');
+      }
     } else if (d.v === 'rm') {
-      if (!(await askConfirm('نحّي كاشي', 'نحّي آخر كاشي من فيش ' + x.first_name + '؟', 'نحّي'))) return;
-      const r = await sb.rpc('owner_remove_stamp', { p_customer: x.id });
-      if (r.error) return toast(/aucune_case/.test(r.error.message) ? 'ما فما حتى كاشي في الفيش الحالية' : 'ما تنحّاش. عاود جرّب');
-      toast('تنحّى كاشي (' + r.data.info.stamps + '/10)');
+      if (await askConfirm('نحّي كاشي', 'نحّي آخر كاشي من فيش ' + x.first_name + '؟', 'نحّي')) {
+        const r = await sb.rpc('owner_remove_stamp', { p_customer: x.id });
+        toast(r.error ? (/aucune_case/.test(r.error.message) ? 'ما فما حتى كاشي في الفيش الحالية' : 'ما تنحّاش. عاود جرّب') : 'تنحّى كاشي (' + r.data.info.stamps + '/10)');
+      }
     }
     lyRefresh();
+    return clientActions(x);   // on rouvre la carte mise à jour
+  }
+
+  // 🔔 Web Push aux clients abonnés (Edge Function « notify-customers », réservée au patron connecté)
+  async function pushGift(title, body, ids) {
+    try {
+      const r = await sb.functions.invoke('notify-customers', { body: { title, body: body || '', customer_ids: ids || null } });
+      return r.error ? null : (r.data && r.data.sent) || 0;
+    } catch (_) { return null; }
+  }
+
+  // ➕ Solde cadeau : montant + message + dates de validité (facultatives) + notification au client
+  async function addBalanceDlg(x, inf) {
+    let f = {};
+    const r = await dlg({
+      title: '🎁 رصيد هدية لـ ' + x.first_name, msg: 'الرصيد الحالي: ' + fmtM(inf.balance || 0),
+      html: '<input class="field" id="gA" type="number" inputmode="decimal" step="any" placeholder="المبلغ بالدينار">' +
+        '<input class="field" id="gT" placeholder="العنوان" value="' + DEF_TITLE + '">' +
+        '<textarea class="field" id="gM" rows="3">' + DEF_MSG + '</textarea>' +
+        '<div class="mini">صالح من (اختياري)</div><input class="field" id="gF" type="date">' +
+        '<div class="mini">صالح إلى (اختياري — بعدها الرصيد يتلغى)</div><input class="field" id="gU" type="date">' +
+        '<label class="yrow"><input type="checkbox" id="gN" checked style="width:auto"> ابعثلو إشعار</label>',
+      buttons: [{ t: 'زيد', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }],
+      onMount: w => { f = { a: w.querySelector('#gA'), t: w.querySelector('#gT'), m: w.querySelector('#gM'), f: w.querySelector('#gF'), u: w.querySelector('#gU'), n: w.querySelector('#gN') }; }
+    });
+    if (!r || r.v !== 'ok') return;
+    const mm = Math.round((Number(f.a.value) || 0) * 1000);
+    if (mm <= 0) return toast('المبلغ غالط');
+    const from = dIso(f.f.value), until = dIso(f.u.value, true);
+    const q = f.n.checked
+      ? await sb.rpc('owner_send_gift', { p_kind: 'grant', p_title: f.t.value.trim() || DEF_TITLE, p_message: f.m.value.trim(), p_amount: mm, p_from: from, p_until: until, p_max: null, p_customers: [x.id] })
+      : await sb.rpc('owner_add_balance', { p_customer: x.id, p_amount: mm, p_note: f.t.value.trim() || null, p_from: from, p_until: until });
+    if (q.error) return toast(giftErr(q.error.message));
+    const ps = f.n.checked ? await pushGift(f.t.value.trim() || DEF_TITLE, f.m.value.trim() + '\n' + fmtM(mm) + ' — ' + vTxt(from, until), [x.id]) : null;
+    toast('🎁 تزاد ' + fmtM(mm) + (f.n.checked ? ' + إشعار في تطبيقو' + (ps ? ' + 🔔 push' : '') : '') + (until ? ' — صالح ' + vTxt(from, until) : ''));
+  }
+
+  // 🗑️ Retirer un solde cadeau (la partie déjà utilisée reste utilisée)
+  async function removeCreditDlg(x, live) {
+    const d = await dlg({
+      title: '🗑️ نحّي رصيد هدية', msg: 'اختار الرصيد الي تحب تنحيه من ' + x.first_name,
+      buttons: live.map((c, j) => ({ t: fmtM(remOf(c)) + ' · ' + (c.gift || c.note || 'هدية') + ' · ' + (c.state === 'general' ? 'بلا تاريخ' : vTxt(c.valid_from, c.valid_until)), v: j })).concat([{ t: 'رجوع', v: null }])
+    });
+    if (!d || d.v == null) return;
+    const c = live[d.v];
+    if (!(await askConfirm('نحّي الرصيد', 'نحّي ' + fmtM(remOf(c)) + ' من رصيد ' + x.first_name + '؟' + (c.state !== 'general' && c.used > 0 ? '\n(الجزء الي تستعمل يبقى مستعمل)' : ''), 'نحّي'))) return;
+    const r = await sb.rpc('owner_remove_credit', { p_credit: c.id });
+    toast(r.error ? giftErr(r.error.message) : '🗑️ تنحّى الرصيد — الرصيد توّا: ' + fmtM((r.data && r.data.balance) || 0));
+  }
+
+  // ===== 🎁 Panneau « هدايا و Bons » : envoi à tous ou à une sélection, valable sur une période =====
+  if (sec) sec.insertAdjacentHTML('beforeend',
+    '<div class="panel hide" id="gfP"><strong>🎁 هدايا و Bons للحرفاء</strong><div class="mini" style="margin:6px 0">ابعث رصيد هدية (لكل حريف) ولا Bon (عدد محدود، الأوائل يستعملوه) مع إشعار يوصل للحريف</div>' +
+    '<button class="btn gold" id="gfNew">🎁 ابعث هدية / Bon</button><button class="btn light" id="gfList">📊 الهدايا المبعوثة</button></div>');
+  $('gfNew').onclick = giftNew;
+  $('gfList').onclick = giftList;
+  async function giftNew() {
+    const cs = await sb.from('customers').select('id,first_name,last_name,phone').order('first_name').limit(1000);
+    if (cs.error) return toast('ما تحمّلتش الحرفاء');
+    if (!cs.data.length) return toast('ما فما حتى حريف مسجّل');
+    let f = {};
+    const r = await dlg({
+      title: '🎁 هدية جديدة', msg: 'الحرفاء المسجلين: ' + cs.data.length,
+      html: '<div class="mini">النوع</div><select class="field" id="gK"><option value="grant">💰 رصيد مباشر (يتزاد لكل حريف)</option><option value="bon">🎟️ Bon (الأوائل يقبضوه)</option></select>' +
+        '<input class="field" id="gT" placeholder="العنوان" value="' + DEF_TITLE + '">' +
+        '<textarea class="field" id="gM" rows="3">' + DEF_MSG + '</textarea>' +
+        '<input class="field" id="gA" type="number" inputmode="decimal" step="any" placeholder="قيمة الرصيد لكل حريف (بالدينار)">' +
+        '<div id="gXW" class="hide"><input class="field" id="gX" type="number" inputmode="numeric" placeholder="عدد الـ bons (مثلا 20) — كي يوفى ما يزيدش يتقبّض"></div>' +
+        '<div class="mini">صالح من (اختياري)</div><input class="field" id="gF" type="date">' +
+        '<div class="mini">صالح إلى (اختياري)</div><input class="field" id="gU" type="date">' +
+        '<div class="mini">لمن؟</div><select class="field" id="gW"><option value="all">كل الحرفاء (' + cs.data.length + ')</option><option value="sel">نختار منهم</option></select>' +
+        '<div id="gLW" class="hide"><input class="field" id="gS" placeholder="🔍 ابحث بالإسم ولا الرقم">' +
+        '<div id="gL" style="max-height:30vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px">' +
+        cs.data.map(c => '<label class="yrow" style="padding:5px 6px;margin:0" data-s="' + safe((c.first_name + ' ' + c.last_name + ' ' + c.phone).toLowerCase()) + '"><input type="checkbox" value="' + c.id + '" style="width:auto"> ' + safe(c.first_name + ' ' + c.last_name) + ' · ' + safe(c.phone) + '</label>').join('') +
+        '</div><div class="mini" id="gC"></div></div>',
+      buttons: [{ t: '📤 ابعث', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }],
+      onMount: w => {
+        const q = s => w.querySelector(s);
+        f = { k: q('#gK'), t: q('#gT'), m: q('#gM'), a: q('#gA'), x: q('#gX'), f: q('#gF'), u: q('#gU'), w: q('#gW'), l: q('#gL') };
+        const cnt = () => { q('#gC').textContent = 'المختارين: ' + f.l.querySelectorAll('input:checked').length; };
+        f.k.onchange = () => { q('#gXW').classList.toggle('hide', f.k.value !== 'bon'); q('#gA').placeholder = f.k.value === 'bon' ? 'قيمة الـ bon الواحد (بالدينار)' : 'قيمة الرصيد لكل حريف (بالدينار)'; };
+        f.w.onchange = () => { q('#gLW').classList.toggle('hide', f.w.value !== 'sel'); cnt(); };
+        f.l.onchange = cnt;
+        q('#gS').oninput = e => { const v = e.target.value.trim().toLowerCase(); f.l.querySelectorAll('label').forEach(l => l.classList.toggle('hide', !!v && l.dataset.s.indexOf(v) < 0)); };
+      }
+    });
+    if (!r || r.v !== 'ok') return;
+    const kind = f.k.value, mm = Math.round((Number(f.a.value) || 0) * 1000), max = kind === 'bon' ? parseInt(f.x.value, 10) : null;
+    const ids = f.w.value === 'sel' ? [...f.l.querySelectorAll('input:checked')].map(i => i.value) : null;
+    if (mm <= 0) return toast('اكتب المبلغ');
+    if (kind === 'bon' && !(max > 0)) return toast('اكتب عدد الـ bons');
+    if (ids && !ids.length) return toast('اختار حريف على الأقل');
+    const from = dIso(f.f.value), until = dIso(f.u.value, true), nb = ids ? ids.length : cs.data.length;
+    const sum = (kind === 'bon' ? '🎟️ ' + max + ' bon × ' + fmtM(mm) + '\nالأوائل الي يقبضوه يربحوه' : '💰 ' + fmtM(mm) + ' لكل حريف (' + fmtM(mm * nb) + ' مجموع)') + '\n📅 ' + vTxt(from, until) + '\n👥 إشعار لـ ' + nb + ' حريف';
+    if (!(await askConfirm('تأكيد الإرسال', sum, 'ابعث'))) return;
+    const g = await sb.rpc('owner_send_gift', { p_kind: kind, p_title: f.t.value.trim() || DEF_TITLE, p_message: f.m.value.trim(), p_amount: mm, p_from: from, p_until: until, p_max: max, p_customers: ids });
+    if (g.error) return toast(giftErr(g.error.message));
+    const ps = await pushGift(f.t.value.trim() || DEF_TITLE, f.m.value.trim() + '\n' + (kind === 'bon' ? '🎟️ ' + max + ' bon × ' : '💰 ') + fmtM(mm) + ' — ' + vTxt(from, until), g.data.customer_ids);
+    toast('✅ تبعثت لـ ' + g.data.sent + ' حريف' + (ps ? ' · 🔔 ' + ps + ' إشعار push' : ps === 0 ? ' (ما فما حتى حريف مفعّل الإشعارات، يشوفوها كي يحلو التطبيق)' : ''));
+  }
+  async function giftList() {
+    const r = await sb.rpc('owner_gifts');
+    if (r.error) return toast('ما تحمّلتش. تأكد أنك دخلت cadeaux SQL في Supabase');
+    if (!r.data.length) return toast('ما بعثت حتى هدية بعد');
+    await dlg({
+      title: '📊 الهدايا المبعوثة',
+      html: '<div style="max-height:55vh;overflow:auto">' + r.data.map(g => {
+        const now = Date.now(), ended = g.valid_until && new Date(g.valid_until) < now, full = g.kind === 'bon' && g.claimed >= g.max_claims;
+        return '<div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin:6px 0">' +
+          '<strong>' + (g.kind === 'bon' ? '🎟️ ' : '💰 ') + safe(g.title) + '</strong> — ' + fmtM(g.amount) +
+          '<div class="mini">' + vTxt(g.valid_from, g.valid_until) + ' · ' + fD(g.created_at) + '</div>' +
+          '<div class="mini">' + (g.kind === 'bon' ? '🎟️ تقبّضوا: ' + g.claimed + '/' + g.max_claims + (full ? ' — ساليت ✅' : ended ? ' — فات الوقت' : '') : '💰 تزاد لـ ' + g.claimed + ' حريف') + ' · وصل الإشعار لـ ' + g.sent + '</div></div>';
+      }).join('') + '</div>',
+      buttons: [{ t: 'سكّر', v: null }]
+    });
   }
 
   $('clO').onclick = showPending;
