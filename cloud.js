@@ -415,6 +415,23 @@
     persist(); activeTable = tn; renderTableDetail(); toast('🎁 تخصم ' + fmtM(mm));
   }
 
+  // 🎁 Remise sans table : le solde est déduit de la SALE en cours (panier de vente), le client paie le reste
+  async function redeemOnCart(cid, info) {
+    const tot = cart.reduce((s, c) => s + c.price * c.q, 0);
+    const max = Math.min(info.balance / 1000, tot);
+    if (!(max > 0)) return toast('السلة فارغة');
+    const r = await dlg({ title: '🎁 خصم رصيد الوفاء', msg: info.first + ' ' + info.last + '\nالرصيد: ' + fmtM(info.balance) + '\nمجموع السلة: ' + money(tot) + '\nقدّاش تخصم؟', input: { type: 'number', value: max }, buttons: [{ t: 'خصم', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }] });
+    if (!r || r.v !== 'ok') return;
+    const mm = Math.round(Math.min(Number(r.text) || 0, max) * 1000);
+    if (mm <= 0) return;
+    const u = await sb.rpc('owner_redeem', { p_customer: cid, p_amount: mm, p_table: null });
+    if (u.error) return toast(/solde/.test(u.error.message) ? 'الرصيد ما يكفيش' : 'ما تخصمش. عاود جرّب');
+    cart.push({ pid: null, name: '🎁 رصيد الوفاء — ' + info.first, price: -mm / 1000, q: 1, loy: true });
+    renderCart(); toast('🎁 تخصم ' + fmtM(mm) + ' — الباقي للدفع: ' + money(tot - mm / 1000));
+  }
+  const quantity0 = quantity;
+  quantity = function (j) { if (cart[j] && cart[j].loy) return toast('الخصم تسجّل. كمّل الكوموند'); return quantity0.apply(this, arguments); };
+
   // --- Paiement : quand une table est soldée, ses commandes cloud passent à "payée" ---
   const closeTable0 = closeTable;
   closeTable = async function (id) {
@@ -534,7 +551,7 @@
     if (fresh.length) { fresh.forEach(x => alerted.add(x.k)); beep(); toast('⏰ ' + fresh.length + ' فوق الساعة: ' + fresh[0].txt); }
   }, 5 * 60 * 1000);
 
-  // --- Fidélité : 10 commandes payées = 5 % du total. Le client reçoit le message sur WhatsApp (tu appuies sur envoyer). ---
+  // --- Fidélité : 10 commandes payées = 10 % du total. Le client reçoit le message sur WhatsApp (tu appuies sur envoyer). ---
   if (sec) sec.insertAdjacentHTML('beforeend',
     '<div class="panel hide" id="lyP"><strong>🎁 الوفاء (Fidélité)</strong><div class="mini" id="lyInfo" style="margin:6px 0"></div>' +
     '<button class="btn gold" id="lyRw">🎁 مكافآت تستنى</button><button class="btn light" id="lyCl">👥 الحرفاء المسجلين</button><button class="btn light" id="lyBd">🎂 أعياد ميلاد (7 أيام)</button></div>');
@@ -583,7 +600,7 @@
     const r = await dlg({ title: '🎁 مكافآت الوفاء', msg: 'اختار حريف باش تبعثلو رسالة WhatsApp', buttons: d.map((x, i) => ({ t: x.customers.first_name + ' ' + x.customers.last_name + ' — ' + fmtM(x.reward_millimes), cls: i ? '' : 'gold', v: i })).concat([{ t: 'سكّر', v: null }]) });
     if (!r || r.v == null) return;
     const x = d[r.v], c = x.customers;
-    const msg = 'مبروك ' + c.first_name + ' 🎉\nكمّلت 10 كوموندات في Almas وربحت ' + fmtM(x.reward_millimes) + ' (5% من ' + fmtM(x.total_millimes) + ').\nتنجم تستعملها في زيارتك الجاية. وتحلّتلك بطاقة جديدة 🎁';
+    const msg = 'مبروك ' + c.first_name + ' 🎉\nكمّلت 10 كوموندات في Almas وربحت ' + fmtM(x.reward_millimes) + ' (10% من ' + fmtM(x.total_millimes) + ').\nتنجم تستعملها في زيارتك الجاية. وتحلّتلك بطاقة جديدة 🎁';
     const l = waLink(c.phone, msg);
     if (!l) return toast('ما عندوش رقم تلفون');
     window.open(l, '_blank');
@@ -602,11 +619,35 @@
   async function clientActions(x) {
     const i = await sb.rpc('owner_customer_info', { p_customer: x.id }), inf = i.data || {};
     const d = await dlg({ title: x.first_name + ' ' + x.last_name, msg: '📞 ' + x.phone + '\nالكاشيات: ' + (inf.stamps == null ? '?' : inf.stamps) + '/10\n🎁 الرصيد: ' + fmtM(inf.balance || 0),
-      buttons: [{ t: '➕ زيد كاشي', cls: 'gold', v: 'add' }, { t: '➖ نحّي آخر كاشي', v: 'rm' }, { t: '💬 WhatsApp', v: 'wa' }, { t: 'سكّر', v: null }] });
+      buttons: [{ t: '➕ زيد كاشي', cls: 'gold', v: 'add' }, { t: '➖ نحّي آخر كاشي', v: 'rm' }, { t: '🎁 زيد رصيد هدية', v: 'bal' }, { t: '🎁 استعمل الرصيد', v: 'use' }, { t: '💬 WhatsApp', v: 'wa' }, { t: 'سكّر', v: null }] });
     if (!d || !d.v) return;
     if (d.v === 'wa') { const l = waLink(x.phone, 'السلام ' + x.first_name); return l && window.open(l, '_blank'); }
+    if (d.v === 'bal') {
+      const a = await dlg({ title: '🎁 رصيد هدية لـ ' + x.first_name, msg: 'قدّاش تزيد من رصيد هدية؟ (بالدينار)\nالرصيد الحالي: ' + fmtM(inf.balance || 0), input: { type: 'number', value: 0 }, buttons: [{ t: 'زيد', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }] });
+      if (!a || a.v !== 'ok') return;
+      const mm = Math.max(0, Math.round((Number(a.text) || 0) * 1000));
+      if (mm <= 0) return toast('المبلغ غالط');
+      const r = await sb.rpc('owner_add_balance', { p_customer: x.id, p_amount: mm, p_note: null });
+      if (r.error) return toast('ما تزادش الرصيد. عاود جرّب');
+      toast('🎁 تزاد ' + fmtM(mm) + ' — الرصيد: ' + fmtM((r.data && r.data.balance) || 0));
+      lyRefresh(); return;
+    }
+    if (d.v === 'use') {
+      if (!(inf.balance > 0)) return toast('ما عندوش رصيد هدية');
+      const open = (db.tables || []).filter(t => t.items && t.items.length);
+      const cartTot = cart.reduce((s, c) => s + c.price * c.q, 0);
+      const opts = [];
+      if (cart.length && cartTot > 0) opts.push({ t: '🛒 السلة الحالية (بلا طاولة) — ' + money(cartTot), cls: 'gold', k: 'cart' });
+      open.forEach(t => opts.push({ t: tl(t.id) + ' — ' + money(t.items.reduce((s, c) => s + c.price * c.q, 0)), k: t.id }));
+      if (!opts.length) return toast('زيد الحاجة للسلة (بيع) ولا لطاولة الأول، وبعد اخصم الرصيد');
+      const p = await dlg({ title: '🎁 استعمل الرصيد — ' + x.first_name, msg: 'الرصيد: ' + fmtM(inf.balance) + '\nاختار وين يتخصّم', buttons: opts.map((o, i) => ({ t: o.t, cls: o.cls, v: i })).concat([{ t: 'إلغاء', v: null }]) });
+      if (!p || p.v == null) return;
+      if (opts[p.v].k === 'cart') await redeemOnCart(x.id, inf);
+      else await redeemOnTable(opts[p.v].k, x.id, inf);
+      lyRefresh(); return;
+    }
     if (d.v === 'add') {
-      const a = await dlg({ title: '➕ كاشي لـ ' + x.first_name, msg: 'مبلغ الكوموند بالدينار (يدخل في حساب الـ5%). اكتب 0 كان ما تحبش', input: { type: 'number', value: 0 }, buttons: [{ t: 'زيد', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }] });
+      const a = await dlg({ title: '➕ كاشي لـ ' + x.first_name, msg: 'مبلغ الكوموند بالدينار (يدخل في حساب الـ10%). اكتب 0 كان ما تحبش', input: { type: 'number', value: 0 }, buttons: [{ t: 'زيد', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }] });
       if (!a || a.v !== 'ok') return;
       const mm = Math.max(0, Math.round((Number(a.text) || 0) * 1000));
       const r = await sb.rpc('owner_add_stamp', { p_customer: x.id, p_amount: mm });
