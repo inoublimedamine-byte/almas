@@ -791,3 +791,32 @@
   $('clS').onclick = scan;
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshPending(); });
 })();
+
+// ===== Bouton « retour » du téléphone : ferme la fenêtre / la table ouverte ou revient à la page précédente, au lieu de quitter l'app =====
+(function () {
+  const nav0 = window.navigate;
+  if (typeof nav0 !== 'function') return;
+  const stack = [];
+  let cur = (document.querySelector('.page.active') || {}).id || 'start';
+  window.navigate = function (id) {
+    if (id !== cur) { stack.push(cur); cur = id; if (stack.length > 30) stack.shift(); }
+    return nav0.apply(this, arguments);
+  };
+  function goBack() {
+    const ws = document.querySelectorAll('.mwrap');
+    if (ws.length) { ws[ws.length - 1].click(); return true; }   // fenêtre (paiement, ticket…) : fermée comme un clic à côté
+    const vid = document.querySelector('body > div video');
+    if (vid) { const b = vid.parentElement.querySelector('button'); if (b) { b.click(); return true; } }   // scanner QR
+    if (typeof activeTable !== 'undefined' && activeTable != null) { activeTable = null; renderTableDetail(); return true; }
+    if (stack.length) { cur = stack.pop(); nav0(cur); return true; }
+    return false;
+  }
+  try {
+    history.replaceState({al: 0}, ''); history.pushState({al: 1}, '');
+    addEventListener('popstate', () => {
+      if (goBack()) { history.pushState({al: 1}, ''); return; }
+      toast('اضغط على الرجوع مرة أخرى باش تخرج');
+      setTimeout(() => { try { history.pushState({al: 1}, ''); } catch (_) {} }, 2000);
+    });
+  } catch (_) {}
+})();

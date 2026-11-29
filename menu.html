@@ -1132,9 +1132,9 @@ function paintTrack() {
   const n = activeN(), b = $('bTrack');
   b.innerHTML = (lang === 'fr' ? '🧾 Suivre ma commande' : '🧾 تبّع الكوموند') + '<span class="cn' + (n ? '' : ' hide') + '">' + n + '</span>';
 }
-function sentToast() {
+function sentToast(m) {
   const old = $('toastOk'); if (old) old.remove();
-  const d = document.createElement('div'); d.id = 'toastOk'; d.textContent = STATUS.sent; document.body.appendChild(d);
+  const d = document.createElement('div'); d.id = 'toastOk'; d.textContent = m || STATUS.sent; document.body.appendChild(d);
   setTimeout(() => d.remove(), 4500);
 }
 let mpoll = null;
@@ -1168,6 +1168,30 @@ function applyLang() {
   if (!$('vOrder').classList.contains('hide')) { $('oTable').textContent = tableLabel(); paint(); }
 }
 $('lang').onclick = () => { lang = lang === 'fr' ? 'ar' : 'fr'; try { localStorage.setItem('almas_lang', lang); } catch (_) {} applyLang(); };
+
+// ===== Bouton « retour » du téléphone : revient à l'écran précédent au lieu de quitter l'app =====
+(function () {
+  const vis = id => { const e = $(id); return e && !e.classList.contains('hide'); };
+  function goBack() {   // renvoie true si on a pu revenir en arrière dans l'app
+    const am = $('am'); if (am) { (am.querySelector('.amn') || am.querySelector('.amy')).click(); return true; }
+    const sv = $('served'); if (sv) { sv.remove(); return true; }
+    if (vis('sheet')) { closeSheet(); return true; }
+    if (cartOpen) { cartOpen = false; refresh(); return true; }
+    if (vis('vAuth')) { $('vAuth').classList.add('hide'); openMenu(); return true; }
+    if (vis('vSvc')) { $('svNo').click(); return true; }
+    if (vis('vDeliv')) { if (dv) { $('vDeliv').classList.add('hide'); openMenu(); } return true; }
+    if (vis('vOrder')) { clearInterval(timer); openMenu(); startMenuPoll(); return true; }
+    return false;   // déjà sur le menu : le prochain retour quitte l'app
+  }
+  try {
+    history.replaceState({al: 0}, ''); history.pushState({al: 1}, '');
+    addEventListener('popstate', () => {
+      if (goBack()) { history.pushState({al: 1}, ''); return; }
+      sentToast(lang === 'fr' ? 'Appuyez encore sur retour pour quitter' : 'اضغط على الرجوع مرة أخرى باش تخرج');
+      setTimeout(() => { try { history.pushState({al: 1}, ''); } catch (_) {} }, 2000);
+    });
+  } catch (_) {}
+})();
 
 (async function init() {
   applyLang();
