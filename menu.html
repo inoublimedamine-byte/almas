@@ -513,7 +513,12 @@ const SV = {
     iL: a => '🛵 Livraison à : ' + a, iP: () => '🚶 Vous venez la chercher', edit: '✏️ Modifier', off: '✖ Retirer', close: '✕ Fermer', send: '➤ Envoyer la commande'}
 };
 const sw = k => SV[lang][k];
-const regPh = () => { const x = cust && cust.me; const p = digits8(x && x.phone); return p.length === 8 ? p : ''; };
+const regPh = () => {   // téléphone du compte : renvoyé par customer_me, sinon mémorisé à la connexion / inscription
+  if (!getTok()) return '';
+  const x = cust && cust.me; let p = digits8(x && (x.phone || x.tel));
+  if (p.length !== 8) { try { p = digits8(localStorage.getItem('almas_cust_ph')); } catch (_) { p = ''; } }
+  return p.length === 8 ? p : '';
+};
 const hdTxt = () => scanMode ? t('scan') : (takeaway || tableNo) ? tableLabel() : t('menu');
 function paintSvc() {
   const can = SVC_OK, n = Object.values(cart).filter(c => itemOf(c.id)).reduce((s, c) => s + c.qty, 0);
@@ -527,9 +532,14 @@ function paintSvc() {
   if (svc) inf.innerHTML = safe(svc === 'liv' ? sw('iL')(sv.a) : sw('iP')()) + '<br>👤 ' + safe(sv.n) + ' · 📞 ' + safe(sv.ph) + '<br><a href="#" data-svedit>' + sw('edit') + '</a> &nbsp; <a href="#" data-svoff>' + sw('off') + '</a>';
   if (!scanMode) $('hd').textContent = hdTxt();
 }
-async function showSvc(mode) {
-  svPend = mode; clearInterval(timer);
+async function showSvc(mode, force) {
+  svPend = mode;
   if (getTok() && !(cust && cust.me)) { try { await loadMe(); } catch (_) {} }
+  const me0 = cust && cust.me, n0 = sv.n || (me0 ? [me0.first, me0.last].filter(Boolean).join(' ') : ''), p0 = sv.ph || regPh();
+  if (mode === 'pick' && !force && n0.length >= 2 && p0.length === 8) {   // « نجي نهزها » : nom + téléphone du compte déjà connus, pas de formulaire
+    sv = {n: n0.replace(/[|\n]/g, ' '), ph: p0, a: sv.a || ''}; svc = 'pick'; saveSvc(); $('vSvc').classList.add('hide'); openMenu(); return;
+  }
+  clearInterval(timer);
   ['vMenu', 'vOrder', 'vAuth', 'vDeliv', 'bar'].forEach(id => $(id).classList.add('hide'));
   $('vSvc').classList.remove('hide');
   const liv = mode === 'liv', rp = regPh();
@@ -538,14 +548,14 @@ async function showSvc(mode) {
   $('svGo').textContent = sw('go'); $('svNo').textContent = sw('no');
   const me = cust && cust.me;
   $('svN2').value = sv.n || (me ? [me.first, me.last].filter(Boolean).join(' ') : '');
-  $('svPh').value = sv.ph || ''; $('svA').value = sv.a || '';
-  $('svPhW').classList.toggle('hide', !!rp); $('svPhK').classList.toggle('hide', !rp); if (rp) $('svPhK').textContent = sw('regPh')(rp);
+  $('svPh').value = sv.ph || rp || ''; $('svA').value = sv.a || '';
+  $('svPhW').classList.remove('hide'); $('svPhK').classList.add('hide');
   $('svAW').classList.toggle('hide', !liv); $('svErr').textContent = '';
 }
 $('svLiv').onclick = () => svc === 'liv' ? (svc = null, saveSvc(), paintSvc()) : showSvc('liv');
 $('svPick').onclick = () => svc === 'pick' ? (svc = null, saveSvc(), paintSvc()) : showSvc('pick');
 $('svInfo').onclick = e => {
-  if (e.target.closest('[data-svedit]')) { e.preventDefault(); showSvc(svc); }
+  if (e.target.closest('[data-svedit]')) { e.preventDefault(); showSvc(svc, true); }
   else if (e.target.closest('[data-svoff]')) { e.preventDefault(); svc = null; saveSvc(); paintSvc(); }
 };
 $('svNo').onclick = () => { $('vSvc').classList.add('hide'); openMenu(); };
@@ -557,10 +567,11 @@ $('svGps').onclick = () => {
   }, () => { $('svErr').textContent = sw('gpsKo'); }, {enableHighAccuracy: true, timeout: 8000});
 };
 $('svGo').onclick = () => {
-  const n = $('svN2').value.trim(), ph = regPh() || digits8($('svPh').value), a = $('svA').value.trim().replace(/[|\n]+/g, ' '), liv = svPend === 'liv';
+  const n = $('svN2').value.trim(), ph = digits8($('svPh').value), a = $('svA').value.trim().replace(/[|\n]+/g, ' '), liv = svPend === 'liv';
   if (n.length < 2 || ph.length !== 8) return $('svErr').textContent = sw('need');
   if (liv && a.length < 5) return $('svErr').textContent = sw('needA');
   sv = {n: n.replace(/[|\n]/g, ' '), ph, a: liv ? a : (sv.a || '')}; svc = svPend; saveSvc();
+  try { if (getTok() && !localStorage.getItem('almas_cust_ph')) localStorage.setItem('almas_cust_ph', ph); } catch (_) {}
   $('vSvc').classList.add('hide'); openMenu();
 };
 // 🛒 السلة : ouvre le détail de ce que le client a choisi
@@ -634,7 +645,7 @@ document.addEventListener('click', async e => {
   if (!e.target.closest('[data-lo]')) return;
   e.preventDefault();
   const tk = getTok(); try { if (tk) await rpc('customer_logout', {p_token: tk}); } catch (_) {}
-  setTok(''); cust = null; location.reload();
+  setTok(''); cust = null; try { localStorage.removeItem('almas_cust_ph'); } catch (_) {} location.reload();
 });
 function paintAuth() {
   $('auTitle').textContent = '🎁 ' + t('loyalTitle'); $('auSub').textContent = t('auSub');
@@ -662,7 +673,7 @@ $('auLoginGo').onclick = async () => {
   $('auLoginGo').disabled = true;
   try {
     const r = await rpc('customer_login', {p_phone: ph, p_pass: pw});
-    if (r && r.ok) { $('alW').value = ''; await authDone(r.token); return; }
+    if (r && r.ok) { $('alW').value = ''; try { localStorage.setItem('almas_cust_ph', ph); } catch (_) {} if (!sv.ph) { sv.ph = ph; saveSvc(); } await authDone(r.token); return; }
     er.textContent = r && r.err === 'locked' ? t('locked') : t('badLogin');
   } catch (e) { er.textContent = t('sendFail'); }
   finally { $('auLoginGo').disabled = false; }
@@ -676,7 +687,7 @@ $('auRegGo').onclick = async () => {
   $('auRegGo').disabled = true;
   try {
     const r = await rpc('customer_register', {p_first: f, p_last: l, p_phone: ph, p_cin: cin || null, p_dob: dob, p_pass: pw});
-    if (r && r.ok) { $('arW').value = ''; $('arW2').value = ''; await authDone(r.token); return; }
+    if (r && r.ok) { $('arW').value = ''; $('arW2').value = ''; try { localStorage.setItem('almas_cust_ph', ph); } catch (_) {} if (!sv.ph) { sv.ph = ph; saveSvc(); } await authDone(r.token); return; }
     er.textContent = t('badData');
   } catch (e) {
     er.textContent = /telephone_existe|duplicate|unique/i.test(e.message) ? t('phoneUsed') : /donnees_invalides/.test(e.message) ? t('badData') : t('sendFail');
@@ -901,7 +912,7 @@ const remBlock = () => {
 const noteFor = () => {
   const nt = [$('note').value.trim(), remBlock()].filter(Boolean).join('\n');
   if (svc) {   // livraison / pickup : « 🛵 توصيل | nom » + 📍 adresse + 📞 téléphone (lus par la caisse)
-    const ph = regPh() || sv.ph;
+    const ph = sv.ph;
     return (svc === 'liv' ? '🛵 توصيل' : '🚶 نجي نهزها') + ' | ' + sv.n.replace(/[|\n]/g, ' ') + (svc === 'liv' ? '\n📍 ' + sv.a : '') + '\n📞 ' + ph + (nt ? '\n' + nt : '');
   }
   if (appMode) { const m = (cust && cust.me) || {}, who = [m.first, m.last].filter(Boolean).join(' ').replace(/[|\n]/g, ' ');   // la caisse affiche « 🏢 nom — في القهوة »
@@ -911,7 +922,7 @@ const noteFor = () => {
 };
 $('bSend').onclick = async () => {
   $('err').textContent = '';
-  if (svc && (sv.n.length < 2 || (regPh() || sv.ph).length !== 8 || (svc === 'liv' && sv.a.length < 5))) { showSvc(svc); return; }
+  if (svc && (sv.n.length < 2 || sv.ph.length !== 8 || (svc === 'liv' && sv.a.length < 5))) { showSvc(svc, true); return; }
   if (appMode) {   // icône installée : compte obligatoire, puis choix de la table
     if (!getTok()) { setGuest(false); auTab = 'login'; showAuth(); return; }
     if (!(cust && cust.me)) await loadMe();   // le nom du client sert à nommer la commande
@@ -1090,7 +1101,7 @@ function showMenuView() {
 }
 async function openMenu() {
   if (bureau && !dv) { showDeliv(); return; }
-  if (svc && (sv.n.length < 2 || sv.ph.length !== 8 || (svc === 'liv' && sv.a.length < 5))) { showSvc(svc); return; }
+  if (svc && (sv.n.length < 2 || sv.ph.length !== 8 || (svc === 'liv' && sv.a.length < 5))) { showSvc(svc, true); return; }
   if (!items.length) try { const c = JSON.parse(localStorage.getItem(MK)); if (c) { items = c.items || []; cfg = c.cfg || {}; } } catch (_) {}
   showMenuView();
   if (!bureau && getTok() && !(cust && cust.me)) loadMe().then(paintCard);   // en arrière-plan

@@ -496,6 +496,26 @@
     if (o && o.fee > 0) { T.items = T.items.concat([{ name: '🛵 Frais de livraison', q: 1, price: o.fee }]); T.total += o.fee; T.paid += o.fee; }
     return T;
   };
+  // Annulation à la caisse : si on vide un ticket (articles retirés un par un), les commandes cloud passent à « annulée » → le client le voit tout de suite
+  const changeTableQty0 = changeTableQty;
+  changeTableQty = function (id) {
+    changeTableQty0.apply(this, arguments);
+    const t = db.tables.find(x => x.id === id);
+    if (user && t && !t.items.some(i => !i.fee && !i.loy)) {
+      if (t.items.length) { t.items = t.items.filter(i => i.loy); persist(); }   // frais de livraison orphelins retirés
+      sb.from('orders').update({ status: 'annulee' }).eq('table_no', id).in('status', ['acceptee', 'servie']).then(refreshPending);
+    }
+  };
+  // Déplacement / fusion de table : les commandes cloud suivent le ticket (sinon elles restent « acceptées » sur une table vide)
+  const moveTable0 = moveTable;
+  moveTable = async function (id) {
+    const qty = t => (t.items || []).reduce((s, c) => s + c.q, 0), before = new Map(db.tables.map(t => [t.id, qty(t)]));
+    await moveTable0.apply(this, arguments);
+    const src = db.tables.find(x => x.id === id);
+    if (!user || (src && src.items.length)) return;
+    const to = db.tables.find(t => t.id !== id && qty(t) > (before.get(t.id) || 0));
+    if (to) sb.from('orders').update({ table_no: to.id }).eq('table_no', id).in('status', ['acceptee', 'servie']).then(refreshPending);
+  };
   const closeTable0 = closeTable;
   closeTable = async function (id) {
     const t0 = db.tables.find(x => x.id === id), fees = t0 ? t0.items.filter(i => i.fee) : [];
