@@ -360,7 +360,7 @@ const qs = new URLSearchParams(location.search);
 const qkey = qs.get('k') || '';   // clé secrète du QR (vérifiée côté serveur)
 const appMode = qs.get('app') === '1';   // ouvert depuis l'icône installée
 // ===== Distance : commandes refusées à plus de RAYON mètres du café =====
-const CAFE = {lat: 36.4913891, lng: 8.7847911}, RAYON = 100;   // position du café, rayon en mètres
+const CAFE = {lat: 36.4913891, lng: 8.7847911}, RAYON = 20;   // position du café, rayon en mètres
 function checkPlace() {
   if (bureau || !CAFE.lat) return Promise.resolve('');
   const fr = lang === 'fr';
@@ -369,7 +369,7 @@ function checkPlace() {
     if (!navigator.geolocation) return done(noGps);
     const ok = ({coords: c}) => {
       const r = Math.PI / 180, a = Math.sin((c.latitude - CAFE.lat) * r / 2) ** 2 + Math.cos(CAFE.lat * r) * Math.cos(c.latitude * r) * Math.sin((c.longitude - CAFE.lng) * r / 2) ** 2;
-      const d = 12742000 * Math.asin(Math.sqrt(a)) - Math.min(c.accuracy || 0, 100);   // marge : imprécision du GPS à l'intérieur
+      const d = 12742000 * Math.asin(Math.sqrt(a)) - Math.min(c.accuracy || 0, 20);   // marge : imprécision du GPS à l'intérieur
       done(d <= RAYON ? '' : fr ? 'Désolé, vous êtes trop loin du café : la commande n’est possible que sur place. À très bientôt chez Almas !' : 'نأسف، ما تنجمش تعدي الكوموند على خاطرك بعيد على القهوة. مرحبا بيك كي ترجعلنا!');
     };
     const weak = fr ? 'Position introuvable. Réessayez dans quelques secondes.' : 'ما لقيناش بلاصتك. ثبّت اللي الـ GPS محلول وعاود جرّب.';
