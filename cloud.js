@@ -543,6 +543,17 @@
     const to = db.tables.find(t => t.id !== id && qty(t) > (before.get(t.id) || 0));
     if (to) sb.from('orders').update({ table_no: to.id }).eq('table_no', id).in('status', ['acceptee', 'servie']).then(refreshPending);
   };
+  // ⏳ Quand une commande « غير خالصة » est enfin payée : les commandes cloud de ce ticket passent à « payée » (la case de fidélité se coche)
+  const paid0 = paid;
+  paid = async function (id) {
+    const r = await paid0.apply(this, arguments);
+    const o = db.orders.find(x => x.id === id);
+    if (user && o && o.cloudTable != null && o.paid >= o.total) {
+      const tn = o.cloudTable; delete o.cloudTable; persist();
+      sb.from('orders').update({ status: 'payee' }).eq('table_no', tn).eq('status', 'servie').lte('created_at', o.date).then(refreshPending);
+    }
+    return r;
+  };
   const closeTable0 = closeTable;
   closeTable = async function (id) {
     const isLiv = !!(INF[id] && INF[id].ic === '🛵');   // livraison : le client ne passe « payé » qu'au retour du livreur
@@ -560,8 +571,10 @@
     }
     const t = db.tables.find(x => x.id === id);
     if (!t || !t.items.length) { delete INF[id]; saveInf(); }
+    const no = db.orders[0], unpaid = !!(no && no.id !== before && no.paid < no.total && !no.credit);   // ⏳ commande « غير خالصة » : la fidélité ne compte qu'une fois payée
+    if (unpaid) { no.cloudTable = id; persist(); }
     if (user && (!t || !t.items.length))
-      sb.from('orders').update({ status: isLiv ? 'servie' : 'payee' }).eq('table_no', id).in('status', ['acceptee', 'servie']).then(refreshPending);
+      sb.from('orders').update({ status: (isLiv || unpaid) ? 'servie' : 'payee' }).eq('table_no', id).in('status', ['acceptee', 'servie']).then(refreshPending);
   };
 
   // --- Scan du QR de l'addition (téléphone du client) ---
