@@ -616,6 +616,7 @@ let wCool = false;
 $('fabWaiter').onclick = async () => {   // 🔔 appeler le serveur (client sur place avec QR de table)
   const fr = lang === 'fr';
   if (wCool) return amsg({kind: 'info', icon: '🔔', msg: fr ? 'Le serveur arrive, merci de patienter 🙏' : 'السيرفور جاي لعندك، استنى شوية 🙏'});
+  if (!(await amsg({kind: 'ask', icon: '🔔', msg: fr ? 'Voulez-vous appeler un serveur à votre table ?' : 'تحب نناديلك سيرفور للطاولة ؟', yes: fr ? 'Oui' : 'نعم', no: fr ? 'Non' : 'لا'}))) return;
   try { await rpc('call_waiter', {p_table: tableNo, p_key: qkey}); wCool = true; setTimeout(() => { wCool = false; }, 60000); amsg({kind: 'info', icon: '🔔', msg: fr ? 'Le serveur arrive, un instant 🙏' : 'السيرفور جاي لعندك توّا 🙏'}); }
   catch (_) { amsg({kind: 'sorry', icon: '😔', msg: fr ? 'Impossible d\'appeler le serveur pour le moment.' : 'ما نجمناش نعيّطو للسيرفور توّا. عاود جرّب.'}); }
 };
