@@ -202,8 +202,9 @@ header .logo{display:block;width:70%;max-width:390px;margin:0 auto;-webkit-mask-
 .sign{text-align:center;color:#8a5c12;font:italic 700 16px "Playfair Display",Cairo,serif;margin:14px 0 4px}
 .bar{background:#07193a;border-top:2px solid var(--gold)}
 .bar .in{display:flex;gap:7px;align-items:stretch}
-.bar .side{flex:0 0 82px;border:2px solid var(--gold);border-radius:16px;background:#07193a;color:#fff;font:700 11.5px/1.35 Cairo,sans-serif;padding:4px}
+.bar .side{position:relative;flex:0 0 82px;border:2px solid var(--gold);border-radius:16px;background:#07193a;color:#fff;font:700 11.5px/1.35 Cairo,sans-serif;padding:4px}
 .bar #bSend{flex:1;min-width:0;background:linear-gradient(#ffe6a6,#dcaa49);color:var(--ink);white-space:pre-line;line-height:1.4;font-size:15px;padding:4px 8px}
+#bTrack .cn{position:absolute;top:-8px;inset-inline-start:-6px;min-width:22px;height:22px;border-radius:11px;background:#d9534f;color:#fff;font:800 12px/22px Cairo,sans-serif;text-align:center;padding:0 5px;box-shadow:0 2px 6px #0006}#bTrack .cn.hide{display:none}#toastOk{position:fixed;inset:auto 14px calc(92px + env(safe-area-inset-bottom)) 14px;z-index:99998;background:#07193a;color:#ffe6a6;border:2px solid #e7bd62;border-radius:16px;padding:12px 14px;text-align:center;font:700 14px/1.5 Cairo,sans-serif;box-shadow:0 8px 24px #0007}.rcv{margin-top:8px}
 @media(max-width:350px){#list{grid-template-columns:repeat(2,minmax(0,1fr))}.bar .side{flex-basis:68px}}
 </style>
 <style>
@@ -386,7 +387,7 @@ const L = {
     badKey:'الكود موش صالح. امسح الـQR الموجود على الطاولة.', tooManyTk:'فما برشة كوموندات للخارج في الانتظار. كلّم النادل.',
     tooMany:'فما برشة كوموندات في الانتظار على هالطاولة. نادي النادل.', sendFail:'ما تبعثتش الكوموند. عاود جرّب.', billFail:'ما تبعثش الطلب. عاود جرّب.',
     menuFail:'المنيو ما تحمّلش. عاود جرّب.', menuFail2:'المنيو ما تحمّلش. حدّث الصفحة.', confirmNew:'تخلّي هالكوموند وتبدا وحدة جديدة؟', cur:' د.ت', other:'FR',
-    st:{nouvelle:'الكوموند وصلت، في الانتظار', acceptee:'قيد التحضير', servie:'تخدمت، بالصحة', payee:'خالصة، يعيشك', annulee:'الكوموند تلغات'}},
+    st:{nouvelle:'الكوموند وصلت، في الانتظار', acceptee:'قيد التحضير', servie:'تخدمت، بالصحة', payee:'خالصة، يعيشك', annulee:'الكوموند تلغات', livGo:'🛵 الكوموند تخدمت والليفريور جايك', livOk:'✅ وصلتني الكوموند', sent:'✅ الكوموند تبعثت. تنجم تتبّعها من «تبّع الكوموند»', trackH:'كوموندات في الطريق'}},
   fr: {remT:'Remarques (facultatif)', next:'Suivant', ingQ:'Que voulez-vous dedans ? Touchez la photo', supQ:'Un supplément ? (facultatif)', allB:'✓ Tout sélectionner', noneB:'✕ Tout effacer', back2:'Retour', spiceQ:'Quel niveau de piquant ?', spicePick:'Choisissez le niveau de piquant 👆', addTo:'Ajouter à la commande', cancel:'Annuler', subAll:'Tout', subOther:'Autres', noteLong:'Trop de remarques. Réduisez un peu.',
     dvTitle:'🏢 Infos de livraison', dvSub:'Pour vous livrer à votre bureau', dvName:'Nom et prénom', dvPick:'Choisissez votre étage / service', dvDetail:'N° de bureau ou précisions (facultatif)', dvGo:'Continuer vers le menu', dvNeed:'Saisissez votre nom et choisissez votre emplacement', dvEdit:'✏️ Modifier mes infos', dvOrders:'Commandes à livrer',
     loyalTitle:'Carte de fidélité', loyalInfo:'À la 10e commande payée, vous gagnez 10 % du total dépensé', hello:'Bonjour ', logout:'Déconnexion', lastReward:'🏆 Dernière récompense : ', balance:'🎁 Votre solde cadeau : ', balanceHint:"déduit de l'addition, demandez en caisse",
@@ -400,7 +401,7 @@ const L = {
     badKey:"Code invalide. Scannez le QR code qui est sur la table.", tooManyTk:"Trop de commandes à emporter en attente. Voyez le serveur.",
     tooMany:'Trop de commandes en attente sur cette table. Appelez le serveur.', sendFail:"La commande n'a pas été envoyée. Réessayez.", billFail:"La demande n'a pas été envoyée. Réessayez.",
     menuFail:'Le menu ne se charge pas. Réessayez.', menuFail2:'Le menu ne se charge pas. Rechargez la page.', confirmNew:'Abandonner cette commande et en commencer une nouvelle ?', cur:' DT', other:'عربي',
-    st:{nouvelle:'Commande reçue, en attente', acceptee:'En préparation', servie:'Servie, bon appétit', payee:'Payée, merci', annulee:'Commande annulée'}}
+    st:{nouvelle:'Commande reçue, en attente', acceptee:'En préparation', servie:'Servie, bon appétit', payee:'Payée, merci', annulee:'Commande annulée', livGo:'🛵 Commande prête, le livreur arrive', livOk:'✅ J’ai bien reçu ma commande', sent:'✅ Commande envoyée. Suivez-la avec « Suivre ma commande »', trackH:'Commandes en cours'}}
 };
 let lang = 'ar'; try { lang = localStorage.getItem('almas_lang') === 'fr' ? 'fr' : 'ar'; } catch (_) {}
 const t = k => (L[lang] || L.ar)[k];
@@ -590,6 +591,11 @@ const LS = new URLSearchParams(location.search).get('app') === '1' ? 'almas_orde
 const H = {apikey: SB_KEY, 'Content-Type': 'application/json'};
 if (SB_KEY.startsWith('eyJ')) H.Authorization = 'Bearer ' + SB_KEY; // ancienne clé JWT seulement
 const STATUS = new Proxy({}, {get: (_, k) => t('st')[k]});
+// 🛵 Livraison : quand la caisse encaisse / imprime le ticket (statut « payee »), le client voit « tout est prêt, le livreur arrive », pas « payée »
+const fin = o => o.status === 'annulee' || o.status === 'payee';   // terminée (livraison : « payee » = la caisse a encaissé le livreur)
+const stTxt = o => (o.status === 'servie' && o.svc === 'liv') ? STATUS.livGo : (STATUS[o.status] || o.status);
+const kindLab = o => o.lab || '';
+const activeN = () => orders.filter(o => !fin(o)).length;
 let items = [], cart = {}, cat = null, orders = [], timer = null, cfg = {}, sub = '*', shItem = null, shRem = new Set();
 
 async function api(path, opt) {
@@ -951,7 +957,7 @@ $('bSend').onclick = async () => {
     });
     if (appMode) tableNo = res[0].o_table;
     if (takeaway) { tableNo = res[0].o_table; try { localStorage.setItem(TK, tableNo); } catch (_) {} }
-    orders.push({table: tableNo, id: res[0].o_id, total: res[0].o_total, ex: ents.reduce((s, c) => s + (c.ex || 0) * c.qty, 0), lines, status: 'nouvelle', bill: false, t: Date.now()});
+    orders.push({svc: svc || null, lab: svc ? (svc === 'liv' ? '🛵 توصيل' : '🚶 نجي نهزها') : (bureau ? '🏢 ' + (dv ? dv.p : bureau.name) : (tableNo >= 100 ? '🥡 ' + (lang === 'fr' ? 'À emporter' : 'للخارج') + ' ' + tableNo : '🪑 ' + t('table') + tableNo)), table: tableNo, id: res[0].o_id, total: res[0].o_total, ex: ents.reduce((s, c) => s + (c.ex || 0) * c.qty, 0), lines, status: 'nouvelle', bill: false, t: Date.now()});
     if (useBal && balAvail()) {
       const o = orders[orders.length - 1];
       try {
@@ -962,7 +968,7 @@ $('bSend').onclick = async () => {
       useBal = false; loadMe().then(paintCard);
     }
     saveOrders(); cart = {}; $('note').value = ''; linkOrders();
-    showOrder();
+    renderMenu(); showMenuView(); window.scrollTo({top: 0, behavior: 'smooth'}); sentToast(); startMenuPoll();
   } catch (e) {
     $('err').textContent = /cle_invalide/.test(e.message)
       ? t('badKey')
@@ -982,12 +988,13 @@ function showOrder() {
 
 function paint() {
   const live = orders.filter(o => o.status !== 'annulee');
-  const open = live.filter(o => o.status !== 'payee');
+  const open = live.filter(o => !fin(o));
   const done = !open.length;
+  const livWay = open.length > 0 && open.every(o => o.status === 'servie' && o.svc === 'liv');
   const asked = open.length > 0 && open.every(o => o.bill);
-  $('oStatus').textContent = done ? (live.length ? STATUS.payee : STATUS.annulee) : (asked ? t('billReady') : bureau ? t('dvOrders') : t('tableOrders'));
+  $('oStatus').textContent = done ? (live.length ? STATUS.payee : STATUS.annulee) : (asked ? t('billReady') : livWay ? STATUS.livGo : bureau ? t('dvOrders') : t('tableOrders'));
   $('oLines').innerHTML = orders.map((o, i) =>
-    `<div class="mute" style="margin:12px 4px 6px">${t('orderN')}${i + 1} — ${safe(STATUS[o.status] || o.status)}</div>` +
+    `<div class="mute" style="margin:12px 4px 6px"><b>${t('orderN')}${i + 1}</b>${o.lab ? ' · ' + safe(o.lab) : ''} — <b${o.status === 'servie' && o.svc === 'liv' ? ' style="color:var(--green)"' : ''}>${safe(stTxt(o))}</b></div>` +
     o.lines.map(l => `<div class="line"${o.status === 'annulee' ? ' style="opacity:.45"' : ''}>${(itemOf(l.id) || {}).image_url ? `<img src="${safe(itemOf(l.id).image_url)}" alt="">` : ''}<div class="nm"><b>${safe(lang === 'fr' && l.nameFr ? l.nameFr : l.name)}</b>${l.rem && l.rem.length ? `<span class="rm">${l.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}<small>${money(l.price + (l.ex || 0))}</small></div><b>× ${l.qty}</b></div>`).join('') + (o.disc && o.status !== 'annulee' ? `<div class="line" style="color:var(--green);font-weight:800"><div class="nm"><b>🎁 ${lang === 'fr' ? 'Solde cadeau utilisé' : 'رصيد الهدية'}</b></div><b>-${money(o.disc)}</b></div>` : '')
   ).join('');
   $('oTotal').textContent = money(live.reduce((s, o) => s + o.total + (o.ex || 0) - (o.disc || 0), 0));
@@ -1019,17 +1026,17 @@ async function syncStatuses() {
     try {
       const r = (await rpc('order_status', {p_id: o.id}))[0];
       if (!r) { o.status = 'annulee'; return; }
-      if (r.s_status === 'servie' && o.status !== 'servie') served();
+      if (r.s_status === 'servie' && o.status !== 'servie') served(o.svc === 'liv');
       o.status = r.s_status; o.total = r.s_total; o.bill = r.s_bill;
     } catch (_) {}
   }));
   saveOrders();
 }
 const EXPMS = 12 * 36e5;
-function served() {
+function served(liv) {
   if ($('served')) return;
   const d = document.createElement('div'); d.id = 'served';
-  d.innerHTML = '<div><span>✅</span><b>' + (lang === 'fr' ? 'C’est servi, bon appétit !' : 'تخدمت، صحة وبالشفاء!') + '</b><button type="button" class="btn gold">OK</button></div>';
+  d.innerHTML = '<div><span>✅</span><b>' + (liv ? STATUS.livGo : lang === 'fr' ? 'C’est servi, bon appétit !' : 'تخدمت، صحة وبالشفاء!') + '</b><button type="button" class="btn gold">OK</button></div>';
   d.querySelector('button').onclick = () => d.remove();
   document.body.appendChild(d); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
 }
@@ -1053,7 +1060,7 @@ $('bBill').onclick = async () => {
   try { await Promise.all(open.map(o => rpc('request_bill', {p_id: o.id}))); open.forEach(o => o.bill = true); saveOrders(); paint(); }
   catch (_) { $('err2').textContent = t('billFail'); }
 };
-$('bNew').onclick = async () => { if (orders.some(o => o.status !== 'payee' && o.status !== 'annulee') && !(await amsg({kind: 'ask', msg: t('confirmNew'), yes: lang === 'fr' ? 'Oui, recommencer' : 'إيه، كوموند جديدة', no: lang === 'fr' ? 'Non, garder' : 'لا، خليها'}))) return; orders = []; saveOrders(); if (takeaway) { try { localStorage.removeItem(TK); } catch (_) {} } location.reload(); };
+$('bNew').onclick = async () => { if (orders.some(o => !fin(o)) && !(await amsg({kind: 'ask', msg: t('confirmNew'), yes: lang === 'fr' ? 'Oui, recommencer' : 'إيه، كوموند جديدة', no: lang === 'fr' ? 'Non, garder' : 'لا، خليها'}))) return; orders = []; saveOrders(); if (takeaway) { try { localStorage.removeItem(TK); } catch (_) {} } location.reload(); };
 
 // ===== Livraison aux bureaux : nom + emplacement (mémorisés sur le téléphone du client) =====
 function paintDv() {
@@ -1096,7 +1103,7 @@ async function fetchMenu() {
 function showMenuView() {
   $('vOrder').classList.add('hide'); $('vMenu').classList.remove('hide'); $('bar').classList.remove('hide');
   $('bBack').classList.toggle('hide', !orders.length);
-  paintCard(); paintDv(); paintSvc();
+  paintCard(); paintDv(); paintSvc(); paintTrack();
   if (items.length) renderMenu();
 }
 async function openMenu() {
@@ -1121,6 +1128,24 @@ $('bLoy').onclick = async () => {
   if (getTok()) { if (!(cust && cust.me)) { await loadMe(); paintCard(); } if (getTok()) { $('lcM').scrollIntoView({block: 'center'}); return; } }
   setGuest(false); auTab = 'login'; showAuth();
 };
+function paintTrack() {
+  const n = activeN(), b = $('bTrack');
+  b.innerHTML = (lang === 'fr' ? '🧾 Suivre ma commande' : '🧾 تبّع الكوموند') + '<span class="cn' + (n ? '' : ' hide') + '">' + n + '</span>';
+}
+function sentToast() {
+  const old = $('toastOk'); if (old) old.remove();
+  const d = document.createElement('div'); d.id = 'toastOk'; d.textContent = STATUS.sent; document.body.appendChild(d);
+  setTimeout(() => d.remove(), 4500);
+}
+let mpoll = null;
+function startMenuPoll() {   // le client reste sur le menu : le compteur et l'alerte « تخدمت » restent à jour
+  paintTrack(); clearInterval(mpoll);
+  mpoll = setInterval(async () => {
+    if (document.hidden || !orders.length) return;
+    if ($('vMenu').classList.contains('hide')) return;   // la vue commandes a déjà son propre poll
+    await syncStatuses(); paintTrack();
+  }, 8000);
+}
 $('bTrack').onclick = () => { if (orders.length) showOrder(); else { $('err').textContent = lang === 'fr' ? 'Aucune commande à suivre pour le moment.' : 'ما عندك حتى كوموند تتبّعها توا.'; $('err').scrollIntoView({block: 'center'}); } };
 function applyLang() {
   const fr = lang === 'fr';
@@ -1130,7 +1155,7 @@ function applyLang() {
   $('slogan').classList.toggle('hide', !steg && !welcome);   // STEG : slogan ; tables et à emporter : bienvenue
   $('sign').textContent = fr ? 'Almas… Le goût du bonheur' : 'ألماس… بنّة الفرحة';
   $('bLoy').textContent = fr ? '🎁 Ma carte fidélité' : '🎁 كارت الوفاء';
-  $('bTrack').textContent = fr ? '🧾 Suivre ma commande' : '🧾 تبّع الكوموند';
+  paintTrack();
   $('bLoy').classList.toggle('hide', !!bureau);
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'fr' ? 'ltr' : 'rtl';
   $('lang').textContent = t('other'); $('hint').textContent = t('hint'); $('note').placeholder = t('note');
@@ -1149,7 +1174,7 @@ $('lang').onclick = () => { lang = lang === 'fr' ? 'ar' : 'fr'; try { localStora
   if (appMode) {   // icône : menu + compte, et suivi de la commande en cours
     orders = loadOrders().filter(o => o.t && Date.now() - o.t < EXPMS);
     if (orders.length) { tableNo = orders[orders.length - 1].table; await Promise.race([syncStatuses(), new Promise(r => setTimeout(r, 2500))]); }
-    if (orders.every(o => o.status === 'payee' || o.status === 'annulee')) { orders = []; saveOrders(); svReset(); tableNo = NaN; openMenu(); return; }
+    if (orders.every(fin)) { orders = []; saveOrders(); svReset(); tableNo = NaN; openMenu(); return; }
     $('hd').textContent = tableLabel(); showOrder(); loadMe().then(() => { paintCard(); $('hd').textContent = $('oTable').textContent = tableLabel(); }); fetchMenu().then(paint).catch(() => {}); return;
   }
   if ((!takeaway && !tableNo) || (!qkey && !loadOrders().length)) {
@@ -1158,12 +1183,13 @@ $('lang').onclick = () => { lang = lang === 'fr' ? 'ar' : 'fr'; try { localStora
   }
   orders = loadOrders().filter(o => o.t && Date.now() - o.t < 12 * 36e5);   // commandes de plus de 12 h : effacées (avec ou sans compte)
   if (orders.length) await Promise.race([syncStatuses(), new Promise(r => setTimeout(r, 2500))]);                                   // statut à jour avant d'afficher
-  if (orders.every(o => o.status === 'payee' || o.status === 'annulee')) {   // tout est payé : nouveau client
+  if (orders.every(fin)) {   // tout est terminé : nouveau client
     orders = []; saveOrders(); svReset();
     if (takeaway) { tableNo = 0; try { localStorage.removeItem(TK); } catch (_) {} }
   }
   $('hd').textContent = tableLabel();
   if (orders.length) { showOrder(); if (!bureau && getTok()) loadMe().then(paintCard); fetchMenu().then(paint).catch(() => {}); } else openMenu();
+  startMenuPoll();
 })();
 </script>
 <script>

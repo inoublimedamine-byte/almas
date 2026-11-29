@@ -66,6 +66,7 @@
   document.querySelector('header .hact').insertAdjacentHTML('beforeend',
     '<div id="cl" class="hide" style="display:contents">' +
     '<button id="clO" class="hbtn"><i>📲</i><em>كوموند QR</em><b id="clN" class="cnt zero">0</b></button>' +
+    '<button id="clD" class="hbtn"><i>🛵</i><em>ليفريزون</em><b id="clDN" class="cnt zero">0</b></button>' +
     '<button id="clS" class="hbtn"><i>📷</i><em>مسح QR</em></button></div>');
   const sec = $('settings');
   if (sec) sec.insertAdjacentHTML('beforeend',
@@ -301,6 +302,32 @@
     const r = await sb.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'nouvelle');
     $('clN').textContent = r.count || 0;
     $('clN').classList.toggle('zero', !r.count);
+    const dl = await delivering();
+    $('clDN').textContent = dl.length; $('clDN').classList.toggle('zero', !dl.length);
+  }
+  // 🛵 Livraisons « en route » : ticket imprimé / caisse faite (statut « servie ») mais le livreur n'a pas encore rapporté l'argent.
+  // Le client est « payé » (donc fidélité comptée) seulement quand on clique « خلصت من الليفريور ».
+  async function delivering() {
+    const r = await sb.from('orders').select('id,table_no,note,total_millimes,created_at').eq('status', 'servie').like('note', '🛵%').order('created_at');
+    if (r.error) return [];
+    return (r.data || []).filter(o => { const t = db.tables.find(x => x.id === o.table_no); return !(t && t.items && t.items.length); });   // ticket encore ouvert à la caisse : pas encore en route
+  }
+  async function showDelivering() {
+    const list = await delivering();
+    if (!list.length) return toast('ما فما حتى ليفريزون في الطريق');
+    for (const o of list) {
+      const d = parseDeliv(o.note) || {}, rest = d.rest || '';
+      const ph = /^📞 (.+)$/m.exec(rest), ad = /^📍 (.+)$/m.exec(rest);
+      const mins = Math.max(0, Math.round((Date.now() - new Date(o.created_at)) / 6e4));
+      const r = await dlg({ title: '🛵 ' + (d.name || tl(o.table_no)), msg: (ad ? '📍 ' + ad[1].replace(/https:\/\/maps\.google\.com\/\S+/, '').trim() + '\n' : '') + (ph ? '📞 ' + ph[1] + '\n' : '') + money(o.total_millimes / 1000) + ' — من ' + mins + ' دق\n\nكان الليفريور رجّع الفلوس، اضغط تأكيد. الحريف توّا تتحسبلو بطاقة الوفاء.',
+        buttons: [{ t: '✅ خلصت من الليفريور', cls: 'gold', v: 'ok' }, { t: 'بعد', v: 'skip' }, { t: 'سكّر', v: null }] });
+      if (!r || r.v == null) break;
+      if (r.v !== 'ok') continue;
+      const u = await sb.from('orders').update({ status: 'payee' }).eq('id', o.id).eq('status', 'servie').select('id');
+      if (u.error || !u.data.length) { toast('ما تبدلتش الحالة. عاود جرّب'); continue; }
+      toast('✅ خلصت — الوفاء تحسب');
+    }
+    refreshPending();
   }
   function listen() {
     if (ch) return;
@@ -518,6 +545,7 @@
   };
   const closeTable0 = closeTable;
   closeTable = async function (id) {
+    const isLiv = !!(INF[id] && INF[id].ic === '🛵');   // livraison : le client ne passe « payé » qu'au retour du livreur
     const t0 = db.tables.find(x => x.id === id), fees = t0 ? t0.items.filter(i => i.fee) : [];
     const strip = fees.length > 0 && t0.items.length > fees.length, before = db.orders[0] && db.orders[0].id;
     const F = strip ? fees.reduce((s, i) => s + i.price * i.q, 0) : 0;
@@ -533,7 +561,7 @@
     const t = db.tables.find(x => x.id === id);
     if (!t || !t.items.length) { delete INF[id]; saveInf(); }
     if (user && (!t || !t.items.length))
-      sb.from('orders').update({ status: 'payee' }).eq('table_no', id).in('status', ['acceptee', 'servie']).then(refreshPending);
+      sb.from('orders').update({ status: isLiv ? 'servie' : 'payee' }).eq('table_no', id).in('status', ['acceptee', 'servie']).then(refreshPending);
   };
 
   // --- Scan du QR de l'addition (téléphone du client) ---
@@ -759,6 +787,7 @@
   }
 
   $('clO').onclick = showPending;
+  $('clD').onclick = showDelivering;
   $('clS').onclick = scan;
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshPending(); });
 })();
