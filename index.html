@@ -317,12 +317,12 @@ function togglePid(id,pid){let x=db.stock.find(v=>v.id===id);x.pids=x.pids.inclu
 function addStock(){let name=document.getElementById('stName').value.trim();if(!name)return alert('اكتب اسم المادة');let y=Number(document.getElementById('stYield').value)||0;db.stock.push({id:uid(),name,unit:document.getElementById('stUnit').value,qty:Number(document.getElementById('stQty').value)||0,yield:y,portion:document.getElementById('stPortion').value.trim()||'حصة',pids:[...newPids],min:document.getElementById('stMin').value===''?db.settings.defMin:Number(document.getElementById('stMin').value),sup:document.getElementById('stSup').value});['stName','stQty','stMin','stYield','stPortion'].forEach(i=>document.getElementById(i).value='');newPids=[];persist();if(!y||!db.stock[db.stock.length-1].pids.length)alert('تزادت. ما تنساش تحدد كم يعمل وتختار المنتجات باش ينقص أوتوماتيك')}
 async function stockIn(id){let x=db.stock.find(v=>v.id===id),cost;let r=await dlg({title:'دخول سلعة — '+x.name,msg:'الكمية ('+x.unit+')',input:{type:'number',value:'',ph:'الكمية'},html:'<label class="filelabel">قداش خلّصت؟ (اختياري — يتسجّل في المصاريف)</label><input class="field" id="dlgCost" type="number" inputmode="decimal" step="any">',buttons:[{t:'✅ تأكيد (خلّصت من الكاسة)',cls:'gold',v:'caisse'},{t:'تأكيد (من برّا الكاسة)',v:'poche'},{t:'إلغاء',v:null}],onMount:w=>cost=w.querySelector('#dlgCost')});if(!r||r.v===null)return;let n=Number(r.text);if(!(n>0))return;x.qty=Math.round((x.qty+n)*1e6)/1e6;let c=Number(cost&&cost.value)||0;if(c>0)addOut(c,'سلعة','دخول '+x.name+' '+n+' '+x.unit,r.v,x.sup);persist()}
 async function stockSet(id){let x=db.stock.find(v=>v.id===id),n=await askNum('تعديل الكمية','الكمية الجديدة ('+x.unit+')؟',x.qty);if(n===null)return;x.qty=Math.max(0,Number(n));persist()}
-function stockEdit(id,k,v){let x=db.stock.find(v=>v.id===id);x[k]=v;persist()}
+function stockEdit(id,k,v){let x=db.stock.find(v=>v.id===id);x[k]=v;if(x.qty>x.min)x.alerted=false;persist()}
 async function delStock(id){if(await askConfirm('حذف','تحذف المادة؟','حذف')){db.stock=db.stock.filter(v=>v.id!==id);persist()}}
 function addLink(id){let x=db.stock.find(v=>v.id===id),pid=document.getElementById('lkP_'+id).value,y=Number(document.getElementById('lkY_'+id).value);if(!pid||!(y>0))return alert('اكتب كم منتج يعمل 1 '+x.unit);x.links=(x.links||[]).filter(l=>l.pid!==pid);x.links.push({pid,yield:y});openStock[id]=true;persist()}
 function unlink(id,j){let x=db.stock.find(v=>v.id===id);x.links.splice(j,1);openStock[id]=true;persist()}
 function consumeStock(items){if(!db.settings.autoStock)return;let hit=new Set();items.forEach(c=>{let p=db.items.find(p=>p.id===c.pid)||db.items.find(p=>p.name===c.name);if(!p)return;db.stock.forEach(x=>{if(x.yield>0&&x.pids.includes(p.id)){x.qty=Math.max(0,Math.round((x.qty-c.q/x.yield)*1e6)/1e6);hit.add(x.id)}})});
-let low=db.stock.filter(x=>hit.has(x.id)&&x.qty<=x.min);if(low.length&&db.settings.stockAlert)setTimeout(()=>toast('⚠️ المخزون قليل:\n'+low.map(x=>x.name+' — '+fmt(x.qty)+' '+x.unit+(x.yield>0?' (~'+Math.floor(x.qty*x.yield+0.001)+' '+(x.portion||'')+')':'')).join('\n')),150)}
+let low=db.stock.filter(x=>hit.has(x.id)&&x.qty<=x.min);db.stock.forEach(x=>{if(hit.has(x.id)&&x.qty>x.min)x.alerted=false});let nl=low.filter(x=>!x.alerted);low.forEach(x=>x.alerted=true);if(nl.length&&db.settings.stockAlert&&window.almasTg)window.almasTg('📦 '+(db.settings.name||'')+'\n'+nl.map(x=>(x.qty<=0?'❌ منتهية: ':'⚠️ قليلة: ')+x.name+' — '+fmt(x.qty)+' '+x.unit).join('\n'));if(low.length&&db.settings.stockAlert)setTimeout(()=>toast('⚠️ المخزون قليل:\n'+low.map(x=>x.name+' — '+fmt(x.qty)+' '+x.unit+(x.yield>0?' (~'+Math.floor(x.qty*x.yield+0.001)+' '+(x.portion||'')+')':'')).join('\n')),150)}
 /* ===== Suppliers ===== */
 let spEdit=null;
 function renderSuppliers(){let q=(document.getElementById('spSearch').value||'').trim().toLowerCase();
@@ -435,17 +435,19 @@ function closeText(Z){
 }
 async function showClose(Z,saved){
  let btns=[];if(!saved)btns.push({t:'✅ سكّر النهار وسجّل التذكرة',cls:'gold',v:'save'});
- btns.push({t:'🖨️ طباعة',cls:saved?'gold':'light',v:'print'},{t:'📲 WhatsApp',v:'wa'},{t:'📤 مشاركة / نسخ',v:'share'},{t:'إغلاق',v:null});
+ btns.push({t:'🖨️ طباعة',cls:saved?'gold':'light',v:'print'},{t:'📲 WhatsApp',v:'wa'},{t:'✈️ Telegram',v:'tg'},{t:'📤 مشاركة / نسخ',v:'share'},{t:'إغلاق',v:null});
  let r=await dlg({title:saved?'🧾 تذكرة الإغلاق':'📋 Recette اليوم',html:'<div class="tk" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0;max-height:55vh;overflow:auto">'+closeBody(Z)+'</div>',buttons:btns});
  if(!r||!r.v)return;
  if(r.v==='save'){
   if(db.tables&&db.tables.some(t=>t.items&&t.items.length)&&!(await askConfirm('طواول محلولة','مازال فما طواول فيها كوموندات ما تخلّصتش. تسكّر النهار كيما هو؟','سكّر')))return;
-  db.closures=db.closures||[];Z.date=new Date().toISOString();Z.seq=db.closures.filter(z=>z.day===Z.day).length+1;db.closures.push(Z);persist();toast('تسجّلت تذكرة الإغلاق ✅ — النهار رجع لـ0 (الكريدي باقي)');return showClose(Z,true);
+  db.closures=db.closures||[];Z.date=new Date().toISOString();Z.seq=db.closures.filter(z=>z.day===Z.day).length+1;db.closures.push(Z);persist();toast('تسجّلت تذكرة الإغلاق ✅ — النهار رجع لـ0 (الكريدي باقي)');tgReport(Z);return showClose(Z,true);
  }
- if(r.v==='print')printHtml(closeBody(Z));
+ if(r.v==='tg')tgReport(Z);else if(r.v==='print')printHtml(closeBody(Z));
  else if(r.v==='wa')window.open('https://wa.me/?text='+encodeURIComponent(closeText(Z)),'_blank');
  else{try{if(navigator.share)await navigator.share({text:closeText(Z)});else{await navigator.clipboard.writeText(closeText(Z));toast('تنسخت التذكرة')}}catch(e){}}
 }
+function tgText(Z){let top=Z.items.slice(0,3).map(i=>i.q+' × '+i.name).join('، ');return '🧾 '+closeText(Z)+(top?'\n\n🏆 الأكثر مبيعا: '+top:'')}
+function tgReport(Z){if(!window.almasTg)return toast('Telegram: السحاب موش مفعّل');window.almasTg(tgText(Z)).then(ok=>toast(ok?'✈️ التقرير تبعث لـ Telegram':'ما تبعثش لـ Telegram. تأكد أنك متصل بالسحاب'))}
 function openClosing(){showClose(buildClose(),false)}
 async function listClosings(){
  let L=(db.closures||[]).slice(-30).reverse();if(!L.length)return toast('ما فماش تذاكر مسجّلة بعد');

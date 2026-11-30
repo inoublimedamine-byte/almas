@@ -892,7 +892,7 @@ const parseCfg = x => {
 const remsOf = i => (cfg[i.category] && cfg[i.category].remarks) || [];
 const tileHtml = i => `<button type="button" class="tile" data-id="${i.id}">
       <div class="ph">${i.image_url ? `<img loading="lazy" src="${safe(i.image_url)}" alt="${safe(i.name)}" onerror="this.replaceWith('${emo(i.category)}')">` : emo(i.category)}<span class="bd hide"></span></div>
-      <b>${safe(nm(i))}</b><span class="row"><small>${money(i.price_millimes)}</small><span class="plus" aria-hidden="true">+</span></span></button>`;
+      <b>${safe(nm(i))}</b><span class="row"><small>${i.po > i.price_millimes ? `<s style="opacity:.55;margin-inline-end:4px">${money(i.po)}</s><b style="color:var(--red)">${money(i.price_millimes)}</b>` : money(i.price_millimes)}</small><span class="plus" aria-hidden="true">+</span></span></button>`;
 function renderMenu() {
   const cats = [...new Set(items.map(i => i.category))];
   if (!cat || !cats.includes(cat)) cat = cats[0];
@@ -1104,6 +1104,7 @@ $('bSend').onclick = async () => {
   const far = await placeOK();
   $('bSend').disabled = false;
   if (far) { refresh(); $('err').textContent = far; farBox(far); return; }
+  if (await loadHH()) { renderMenu(); refresh(); return amsg({kind: 'info', icon: '🎉', msg: lang === 'fr' ? 'Les prix ont changé (Happy Hour). Vérifiez votre commande avant d\'envoyer.' : 'الأسعار تبدّلت (Happy Hour). شوف الكوموند متاعك قبل ما تبعث.'}); }
   const ents = Object.values(cart).filter(c => itemOf(c.id));
   const nf = noteFor();
   if (nf && nf.length > 1500) { $('err').textContent = t('noteLong'); return; }
@@ -1251,6 +1252,42 @@ $('dvGo').onclick = () => {
 };
 
 const MK = 'almas_menu_v1';
+// ===== 🎉 Happy Hour : l'état vient du serveur (rpc happy_hour_get) ; le serveur applique lui-même le prix à la commande =====
+let hh = {active: false};
+let hhEnd = 0, hhTm = null;
+const hhSig = () => { const {secs, ...r} = hh || {}; return JSON.stringify(r); };   // sans le temps restant (il change à chaque appel)
+function applyHH() {
+  items.forEach(i => {
+    if (i.po == null) i.po = i.price_millimes; else i.price_millimes = i.po;
+    if (!hh.active) return;
+    let np = i.po;
+    const k = Math.round(i.po * (100 - (hh.percent || 0)) / 100 / 10) * 10;
+    if (hh.mode === 'all') np = k;
+    else if (hh.mode === 'cats') { if ((hh.cats || []).includes(i.category)) np = k; }
+    else if (hh.mode === 'items') { const v = hh.items && hh.items[String(i.id)]; if (v != null) np = Number(v); }
+    i.price_millimes = Math.max(0, Math.min(np, i.po));
+  });
+}
+function paintHH() {
+  let b = document.getElementById('hhBar');
+  if (!hh.active) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'hhBar'; b.style.cssText = 'margin:8px 12px;padding:10px 14px;border-radius:14px;background:linear-gradient(135deg,var(--dark),var(--brown));color:var(--gold);text-align:center;font-weight:700;line-height:1.5'; $('list').before(b); }
+  const fr = lang === 'fr';
+  const sub = hh.mode === 'items' ? (fr ? 'Prix spéciaux sur une sélection' : 'أسعار خاصة على منتوجات مختارة')
+    : hh.mode === 'cats' ? (fr ? 'Réduction ' + hh.percent + '% sur : ' : 'خصم ' + hh.percent + '% على : ') + (hh.cats || []).join(' · ')
+    : (fr ? 'Réduction ' + hh.percent + '% sur tout le menu' : 'خصم ' + hh.percent + '% على كل المينيو');
+  const until = hhEnd ? (fr ? ' · jusqu\'à ' : ' · ينتهي على ') + new Date(hhEnd).toLocaleTimeString(fr ? 'fr-FR' : 'ar-TN', {hour: '2-digit', minute: '2-digit'}) : '';
+  b.innerHTML = '🎉 Happy Hour<div style="font-weight:400;font-size:13px;color:#fff">' + safe(sub + until) + '</div>';
+}
+async function loadHH() {
+  const before = hhSig();
+  try { const r = await rpc('happy_hour_get', {}); hh = (r && typeof r === 'object') ? r : {active: false}; } catch (_) { return false; }
+  clearTimeout(hhTm); hhEnd = 0;
+  if (hh.active && hh.secs) { hhEnd = Date.now() + hh.secs * 1000; hhTm = setTimeout(() => loadHH().then(c => { if (c) { renderMenu(); refresh(); } }), hh.secs * 1000 + 1500); }
+  applyHH(); paintHH();
+  return hhSig() !== before;
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && fresh) loadHH().then(ch => { if (ch) { renderMenu(); refresh(); } }); });
 let fresh = false;
 async function fetchMenu() {
   const cols = ['id,name,name_fr,price_millimes,category,subcategory,image_url,description', 'id,name,name_fr,price_millimes,category,image_url,description',
@@ -1263,6 +1300,7 @@ async function fetchMenu() {
   items = list; if (cs) cs.forEach(x => { cfg[x.name] = parseCfg(x); });
   fresh = true;
   try { localStorage.setItem(MK, JSON.stringify({items, cfg})); } catch (_) {}
+  await loadHH();
 }
 function showMenuView() {
   $('vOrder').classList.add('hide'); $('vMenu').classList.remove('hide'); $('bar').classList.remove('hide');

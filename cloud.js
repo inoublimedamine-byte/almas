@@ -730,7 +730,7 @@
     const x = l[d.v].c, w = waLink(x.phone, 'عيد ميلاد سعيد ' + x.first_name + ' 🎂🎉\nكل عام وانت بخير. فريق Almas يستناك باش نحتفلو معاك ☕');
     w ? window.open(w, '_blank') : toast('ما عندوش رقم تلفون');
   };
-  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); if (u) lyRefresh(); };
+  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasHH) window.almasHH(); } };
   sb.auth.onAuthStateChange((_e, s) => lyShow(s && s.user));
   sb.auth.getSession().then(r => lyShow(r.data.session && r.data.session.user));
   $('lyRw').onclick = async () => {
@@ -881,6 +881,81 @@
     '<button class="btn gold" id="gfNew">🎁 ابعث هدية / Bon</button><button class="btn light" id="gfList">📊 الهدايا المبعوثة</button></div>');
   $('gfNew').onclick = giftNew;
   $('gfList').onclick = giftList;
+
+  // ===== 🎉 Happy Hour : activé / coupé à la main depuis la caisse ; le serveur applique le prix aux commandes QR =====
+  if (sec) sec.insertAdjacentHTML('beforeend',
+    '<div class="panel hide" id="hhP"><strong>🎉 Happy Hour</strong><div class="mini" style="margin:6px 0">خصم ولا أسعار خاصة في مينيو الحرفاء (QR). تشغّلو وتطفيه بيدك</div>' +
+    '<div class="mini" id="hhSt" style="margin:6px 0;font-weight:700">…</div>' +
+    '<button class="btn gold" id="hhGo">⚙️ إعداد / شغّل / طفّي</button></div>');
+  const hhEndTxt = h => h && h.ends_at ? ' · ينتهي على ' + new Date(h.ends_at).toLocaleTimeString('ar-TN', { hour: '2-digit', minute: '2-digit' }) : ' · بلا حد (حتى تطفيه)';
+  const hhMsg = h => !h || !h.active ? '⚪ مطفي' : (h.ends_at && new Date(h.ends_at) <= new Date()) ? '⚪ انتهى' : '🟢 شغّال' + hhEndTxt(h) + ' — ' + (h.mode === 'items' ? 'أسعار خاصة لـ ' + Object.keys(h.items || {}).length + ' منتوج' : 'خصم ' + h.percent + '%' + (h.mode === 'cats' ? ' على ' + (h.cats || []).join('، ') : ' على كل المينيو'));
+  async function hhRefresh() {
+    const r = await sb.from('happy_hour').select('*').eq('id', 1).maybeSingle();
+    const el = $('hhSt'); if (el) el.textContent = r.error ? 'ما تحمّلتش الحالة' : hhMsg(r.data);
+    return r.data;
+  }
+  window.almasHH = hhRefresh;
+  // envoi d'un message Telegram (rapport de fin de journée, alerte stock) : le token reste côté serveur
+  window.almasTg = async text => { if (!user) return false; try { const r = await sb.rpc('owner_telegram', { p_text: String(text || '') }); return !r.error && r.data === true; } catch (_) { return false; } };
+  async function hhOpen() {
+    const cur = (await hhRefresh()) || {};
+    const mi = await sb.from('menu_items').select('id,name,category,price_millimes').eq('available', true).order('category').order('sort');
+    if (mi.error || !mi.data.length) return toast('ما تحمّلتش المينيو');
+    const cats = [...new Set(mi.data.map(x => x.category))], curItems = cur.items || {}, curCats = cur.cats || [];
+    let f = {};
+    const r = await dlg({
+      title: '🎉 Happy Hour', msg: hhMsg(cur),
+      html: '<div class="mini">المدة</div><select class="field" id="hD"><option value="30">30 دقيقة</option><option value="60" selected>ساعة</option><option value="120">ساعتين</option><option value="180">3 ساعات</option><option value="c">مدة نختارها (بالدقائق)</option><option value="0">بلا حد (نطفيه بيدي)</option></select><div id="hDW" class="hide"><input class="field" id="hDC" type="number" inputmode="numeric" min="1" max="1440" placeholder="عدد الدقائق (مثلا 90)"></div>' +
+        '<div class="mini">نوع العرض</div><select class="field" id="hM"><option value="all">خصم % على كل المينيو</option><option value="cats">خصم % على أقسام نختارها</option><option value="items">سعر خاص لمنتوجات نختارها</option></select>' +
+        '<div id="hPW"><div class="mini">نسبة الخصم %</div><input class="field" id="hP" type="number" inputmode="numeric" min="1" max="90" value="' + (cur.percent || 20) + '"></div>' +
+        '<div id="hCW" class="hide"><div class="mini">الأقسام</div><div id="hC" style="max-height:28vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px">' +
+        cats.map(c => '<label class="yrow" style="padding:5px 6px;margin:0"><input type="checkbox" value="' + safe(c) + '" style="width:auto"' + (curCats.indexOf(c) >= 0 ? ' checked' : '') + '> ' + safe(c) + '</label>').join('') + '</div></div>' +
+        '<div id="hIW" class="hide"><div class="mini">المنتوجات + السعر الجديد (بالدينار)</div><div id="hI" style="max-height:36vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px">' +
+        mi.data.map(x => '<div class="yrow" style="padding:5px 6px;margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-id="' + x.id + '" style="width:auto"' + (curItems[x.id] != null ? ' checked' : '') + '><span style="flex:1">' + safe(x.name) + ' <small>(' + fmtM(x.price_millimes) + ')</small></span><input class="field" type="number" inputmode="decimal" step="any" style="width:80px;margin:0" value="' + (curItems[x.id] != null ? curItems[x.id] / 1000 : '') + '"></div>').join('') + '</div></div>',
+      buttons: [{ t: '🟢 شغّل', cls: 'gold', v: 'on' }, { t: '🔴 طفّي', v: 'off' }, { t: 'إلغاء', v: null }],
+      onMount: w => {
+        const q = s => w.querySelector(s);
+        f = { m: q('#hM'), p: q('#hP'), c: q('#hC'), i: q('#hI'), d: q('#hD'), dc: q('#hDC') };
+        f.d.onchange = () => q('#hDW').classList.toggle('hide', f.d.value !== 'c');
+        f.m.value = cur.mode || 'all';
+        const sh = () => { q('#hPW').classList.toggle('hide', f.m.value === 'items'); q('#hCW').classList.toggle('hide', f.m.value !== 'cats'); q('#hIW').classList.toggle('hide', f.m.value !== 'items'); };
+        f.m.onchange = sh; sh();
+      }
+    });
+    if (!r || !r.v) return;
+    if (r.v === 'off') {
+      const u = await sb.from('happy_hour').update({ active: false, ends_at: null, updated_at: new Date().toISOString() }).eq('id', 1);
+      toast(u.error ? 'ما تطفاش: ' + u.error.message : '🔴 Happy Hour تطفّى');
+      return hhRefresh();
+    }
+    const mode = f.m.value, row = { mode };
+    let mins = f.d.value === 'c' ? parseInt(f.dc.value, 10) : parseInt(f.d.value, 10);
+    if (f.d.value === 'c' && !(mins >= 1 && mins <= 1440)) return toast('المدة من 1 لـ 1440 دقيقة');
+    if (mode !== 'items') {
+      const pc = parseInt(f.p.value, 10);
+      if (!(pc >= 1 && pc <= 90)) return toast('النسبة من 1 لـ 90');
+      row.percent = pc;
+    }
+    if (mode === 'cats') {
+      row.cats = [...f.c.querySelectorAll('input:checked')].map(i => i.value);
+      if (!row.cats.length) return toast('اختار قسم على الأقل');
+    }
+    if (mode === 'items') {
+      const it = {};
+      for (const d of f.i.querySelectorAll('.yrow')) {
+        const cb = d.querySelector('input[type=checkbox]'); if (!cb.checked) continue;
+        const mm = Math.round((Number(d.querySelector('input.field').value) || 0) * 1000), old = (mi.data.find(x => x.id === cb.dataset.id) || {}).price_millimes;
+        if (mm <= 0 || mm >= old) return toast('السعر الجديد لازم يكون أقل من القديم وأكبر من 0');
+        it[cb.dataset.id] = mm;
+      }
+      if (!Object.keys(it).length) return toast('اختار منتوج على الأقل');
+      row.items = it;
+    }
+    const u = await sb.rpc('owner_hh_on', { p_mode: mode, p_percent: row.percent == null ? null : row.percent, p_cats: row.cats || null, p_items: row.items || null, p_minutes: mins || 0 });
+    toast(u.error ? 'ما تشغّلش: ' + u.error.message : '🟢 Happy Hour شغّال' + (u.data ? ' حتى ' + new Date(u.data).toLocaleTimeString('ar-TN', { hour: '2-digit', minute: '2-digit' }) : ''));
+    hhRefresh();
+  }
+  $('hhGo').onclick = hhOpen;
   async function giftNew() {
     const cs = await sb.from('customers').select('id,first_name,last_name,phone').order('first_name').limit(1000);
     if (cs.error) return toast('ما تحمّلتش الحرفاء');
