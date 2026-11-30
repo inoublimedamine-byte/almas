@@ -1,0 +1,71 @@
+/* Almas — 🆕 نظام التحديثات (Mises à jour). يتحمّل بعد plan.js
+   ➜ باش تزيد تحديث جديد: زيد كتلة في أعلى قايمة UPDATES (id لازم يكون جديد وفريد، date بصيغة YYYY-MM-DD).
+   ➜ نافذة تطلع مرة وحدة بالجديد برك (كل حساب/جهاز يتذكّر شنوة شاف). الإعدادات فيها بوتون يورّي الكل بالتاريخ. */
+(function () {
+  const UPDATES = [
+    {
+      id: '2026-11-30-updates', date: '2026-11-30', title: 'نظام التحديثات',
+      items: [
+        { i: '🆕', t: 'كل ما نزيدو حاجة جديدة في الكاسة، تطلعلك نافذة مرة وحدة تقولك شنوة تبدّل.' },
+        { i: '⚙️', t: 'في الإعدادات تلقى بوتون «شنوة الجديد»: يورّيك التحديثات القديمة، كل وحدة بتاريخها.' }
+      ]
+    }
+  ];
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sk = () => 'almas_upd_seen_' + (typeof key === 'string' ? key : 'x');
+  const seen = () => { try { return JSON.parse(localStorage.getItem(sk()) || '[]'); } catch (_) { return []; } };
+  const mark = ids => { try { localStorage.setItem(sk(), JSON.stringify(Array.from(new Set(seen().concat(ids))))); } catch (_) {} };
+  const fmt = d => String(d).split('-').reverse().join('/');
+  const unseen = () => { const s = seen(); return UPDATES.filter(u => s.indexOf(u.id) < 0); };
+  const latest = () => UPDATES.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+
+  const block = (u, isNew) =>
+    '<div style="background:#fff;border-radius:14px;padding:12px;margin:10px 0;text-align:right">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">' +
+    '<strong>' + esc(u.title) + (isNew ? ' <span style="background:#c9962f;color:#fff;border-radius:8px;padding:1px 7px;font-size:11px">جديد</span>' : '') + '</strong>' +
+    '<small style="opacity:.7">📅 ' + esc(fmt(u.date)) + '</small></div>' +
+    u.items.map(x => '<div style="display:flex;gap:8px;padding:5px 0;line-height:1.5"><span>' + esc(x.i || '•') + '</span><span>' + esc(x.t) + '</span></div>').join('') +
+    '</div>';
+
+  async function show(list, title, newIds) {
+    const sorted = list.slice().sort((a, b) => b.date.localeCompare(a.date));
+    await dlg({
+      title,
+      html: '<div style="max-height:55vh;overflow:auto">' + sorted.map(u => block(u, newIds && newIds.indexOf(u.id) >= 0)).join('') + '</div>',
+      buttons: [{ t: 'تمام 👍', cls: 'gold', v: 'ok' }]
+    });
+    mark(UPDATES.map(u => u.id));
+    badge();
+  }
+
+  function auto() {
+    const n = unseen();
+    if (!n.length || document.querySelector('.mwrap')) return;
+    show(n, '🆕 تحديث جديد', n.map(u => u.id));
+  }
+  function history() { show(UPDATES, '🆕 شنوة الجديد', unseen().map(u => u.id)); }
+
+  function badge() {
+    const b = $('updBtnInfo'); if (!b) return;
+    const l = latest(), n = unseen().length;
+    b.textContent = 'آخر تحديث: ' + (l ? fmt(l.date) : '—') + (n ? ' • ' + n + ' جديد' : '');
+  }
+  function ui() {
+    const st = $('settings'); if (!st || $('updPanel')) return;
+    st.insertAdjacentHTML('beforeend',
+      '<div class="panel" id="updPanel"><strong>التحديثات</strong><div class="mini" id="updBtnInfo" style="margin:6px 0"></div>' +
+      '<button class="btn light" id="updBtn">🆕 شنوة الجديد</button></div>');
+    $('updBtn').onclick = history; badge();
+  }
+
+  ui();
+  const s0 = startSession;
+  startSession = function () {
+    const r = s0.apply(this, arguments);
+    ui(); badge(); setTimeout(auto, 900);
+    return r;
+  };
+  window.almasUpdates = { show: history, list: UPDATES };
+})();
