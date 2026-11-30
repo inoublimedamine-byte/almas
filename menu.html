@@ -278,6 +278,28 @@ header p{margin:2px 0 0;font-size:12px}
 .bar #fabCart.away{opacity:0;transform:scale(.6);pointer-events:none}
 .bar #fabCart b{position:absolute;top:-6px;right:-6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#d33;color:#fff;font:800 13px/24px Cairo,sans-serif;text-align:center;border:2px solid #fff}
 .bar #fabCart b.hide{display:none}
+.bar #fabPack{position:absolute;left:70px;bottom:calc(100% + 10px);width:50px;height:50px;border-radius:50%;border:2px solid var(--gold);background:#07193a;color:#fff;font-size:22px;line-height:1;display:grid;place-items:center;padding:0;box-shadow:0 4px 14px #0005;z-index:20;cursor:pointer;transition:opacity .2s,transform .2s}
+.bar #fabPack.hide{display:none}
+.bar #fabPack.away{opacity:0;transform:scale(.6);pointer-events:none}
+.bar #fabPack:active{transform:scale(.94)}
+.bar #fabPack b{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#146b2c;color:#fff;font:800 11px/20px Cairo,sans-serif;text-align:center;border:2px solid #fff}
+.bar #fabPack b.hide{display:none}
+#pkw{position:fixed;inset:0;z-index:60;background:#0008;display:flex;align-items:flex-end;justify-content:center}
+#pkw .pks{width:100%;max-width:640px;max-height:86vh;overflow:auto;background:#fffaf0;color:var(--ink);border-radius:22px 22px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px #0006;font-family:Cairo,system-ui,sans-serif}
+#pkw h3{margin:0 0 8px;font-size:19px}
+#pkw .pkc{background:#07193a;color:#ffe6a6;border:2px solid var(--gold);border-radius:16px;padding:12px;margin:8px 0}
+#pkw .pkn{font:800 34px/1 Cairo,sans-serif;color:#fff}
+#pkw .pkd{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+#pkw .pkd i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;border:2px dashed #e7bd62;color:#e7bd62}
+#pkw .pkd i.on{background:#e7bd62;color:#07193a;border:2px solid #e7bd62}
+#pkw .pko{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
+#pkw .pko b{font-size:17px}
+#pkw .pko small{display:block;color:var(--muted);font-size:12px}
+#pkw .pko .ok{color:var(--green);font-weight:800}
+#pkw .pkw2{background:#fff3d6;border:1.5px solid var(--gold);border-radius:14px;padding:10px 12px;margin:8px 0;font-weight:700}
+#pkw button.pb{min-height:42px;padding:0 16px;border-radius:12px;border:0;background:linear-gradient(#ffe6a6,#dcaa49);color:#07193a;font:800 15px Cairo,sans-serif;cursor:pointer}
+#pkw button.pl{width:100%;min-height:44px;margin-top:8px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:700 15px Cairo,sans-serif;cursor:pointer}
+.packbtn{width:100%;margin:8px 0 4px;padding:10px;border-radius:12px;border:1.5px dashed #b0752a;background:#fff3d6;color:#7a4a12;font:inherit;font-weight:800;cursor:pointer}.packbtn.on{background:#b0752a;color:#fff;border-style:solid}
 </style>
 </head>
 <body>
@@ -372,7 +394,7 @@ header p{margin:2px 0 0;font-size:12px}
   </section>
 </main>
 <div class="hide" id="cbBk"></div>
-<div class="bar" id="bar"><button type="button" id="fabWaiter" class="hide" aria-label="Serveur">🔔</button><button type="button" id="fabCart" aria-label="Panier">🛒<b class="hide" id="fabN">0</b></button><div class="in"><button type="button" class="side" id="bLoy"></button><button class="btn" id="bSend" disabled>ابعث الكوموند</button><button type="button" class="side" id="bTrack"></button></div></div>
+<div class="bar" id="bar"><button type="button" id="fabWaiter" class="hide" aria-label="Serveur">🔔</button><button type="button" id="fabCart" aria-label="Panier">🛒<b class="hide" id="fabN">0</b></button><button type="button" id="fabPack" class="hide" aria-label="Carte">🎟️<b class="hide" id="fabPackN">0</b></button><div class="in"><button type="button" class="side" id="bLoy"></button><button class="btn" id="bSend" disabled>ابعث الكوموند</button><button type="button" class="side" id="bTrack"></button></div></div>
 
 <div class="shbk hide" id="shBk"></div>
 <div class="sheet hide" id="sheet"><h3 id="shT"></h3><div class="mute" id="shP"></div><div class="dots" id="shD"></div><div class="hide" id="shO"></div><div class="chips" id="shC"></div><div class="hide" id="shG"></div><div class="splbl hide" id="shL"></div><button type="button" class="btn gold" id="shGo"></button><button type="button" class="btn light" id="shX" style="margin-top:8px"></button></div>
@@ -620,7 +642,7 @@ $('fabWaiter').onclick = async () => {   // 🔔 appeler le serveur (client sur 
   try { await rpc('call_waiter', {p_table: tableNo, p_key: qkey}); wCool = true; setTimeout(() => { wCool = false; }, 60000); amsg({kind: 'info', icon: '🔔', msg: fr ? 'Le serveur arrive, un instant 🙏' : 'السيرفور جاي لعندك توّا 🙏'}); }
   catch (_) { amsg({kind: 'sorry', icon: '😔', msg: fr ? 'Impossible d\'appeler le serveur pour le moment.' : 'ما نجمناش نعيّطو للسيرفور توّا. عاود جرّب.'}); }
 };
-{ let fabT; addEventListener('scroll', () => { const fs = document.querySelectorAll('#fabCart,#fabWaiter'); fs.forEach(f => f.classList.add('away')); clearTimeout(fabT); fabT = setTimeout(() => fs.forEach(f => f.classList.remove('away')), 450); }, {passive: true}); }   // caché pendant le défilement, revient à l'arrêt
+{ let fabT; addEventListener('scroll', () => { const fs = document.querySelectorAll('#fabCart,#fabWaiter,#fabPack'); fs.forEach(f => f.classList.add('away')); clearTimeout(fabT); fabT = setTimeout(() => fs.forEach(f => f.classList.remove('away')), 450); }, {passive: true}); }   // caché pendant le défilement, revient à l'arrêt
 const svReset = () => { if (qs.get('livraison') !== '1') { svc = null; saveSvc(); } };
 if (takeaway) {   // le numéro de ticket est attribué par le serveur à la 1re commande
   tableNo = 0; try { tableNo = parseInt(localStorage.getItem(TK), 10) || 0; } catch (_) {}
@@ -649,7 +671,7 @@ const rpc = (fn, body) => api('rpc/' + fn, {method: 'POST', body: JSON.stringify
 
 // ===== Fidélité : compte client (téléphone + mot de passe) + fiche de 10 cases =====
 const CK = 'almas_cust';
-let cust = null, auTab = 'login', lastPaid = 0, guest = false, useBal = false;
+let cust = null, auTab = 'login', lastPaid = 0, guest = false, useBal = false, usePack = false;
 // 🎁 solde cadeau : le client choisit de l'utiliser lui-même (le serveur valide et déduit : customer_use_balance)
 const balAvail = () => { const me = !bureau && cust && cust.me; return me && me.balance > 0 ? Number(me.balance) : 0; };
 const balDisc = sel => { if (!useBal) return 0; const b = balAvail(); return b ? Math.min(b, sel.reduce((s, x) => s + x.i.price_millimes * x.c.qty, 0)) : 0; };
@@ -661,6 +683,75 @@ const balRow = sel => {
 };   // guest = mode passager (sans compte), valable pour cette visite
 try { guest = sessionStorage.getItem('almas_guest') === '1'; } catch (_) {}
 const setGuest = v => { guest = v; try { v ? sessionStorage.setItem('almas_guest', '1') : sessionStorage.removeItem('almas_guest'); } catch (_) {} };
+
+// ===== ☕ Carte prépayée (5 / 10 / 20 cafés à prix réduit) : le client demande, la caisse encaisse et active ; le serveur déduit (customer_use_pack) =====
+const packCups = () => { const me = !bureau && cust && cust.me; return me && me.cups > 0 ? Number(me.cups) : 0; };
+const packDisc = sel => {
+  if (!usePack || !packCups()) return 0;
+  const v = Number(cust.me.cup_value) || 0, mx = sel.reduce((m, x) => Math.max(m, x.i.price_millimes), 0), tot = sel.reduce((a, x) => a + x.i.price_millimes * x.c.qty, 0);
+  return Math.max(0, Math.min(v, mx, tot));
+};
+const packRow = sel => {
+  const n = packCups(); if (!n) return '';
+  const d = packDisc(sel), fr = lang === 'fr';
+  return `<button type="button" data-pack class="packbtn${usePack ? ' on' : ''}">☕ ${usePack ? '✅ ' : ''}${fr ? 'Utiliser un café de ma carte' : 'استعمل قهوة من بطاقتي'} (${fr ? n + ' restant' + (n > 1 ? 's' : '') : 'باقي ' + n})</button>`
+    + (usePack && d ? `<div class="tot" style="color:var(--green)"><span>☕ ${fr ? 'Café offert' : 'قهوة من البطاقة'}</span><span>-${money(d)}</span></div>` : '');
+};
+function packFab() {
+  const b = $('fabPack'); if (!b) return;
+  b.classList.toggle('hide', !!bureau);
+  const n = packCups(); $('fabPackN').textContent = n; $('fabPackN').classList.toggle('hide', !n);
+}
+const packErr = m => {
+  const fr = lang === 'fr';
+  return /demande_existante/.test(m) ? (fr ? 'Vous avez déjà une demande en attente.' : 'عندك طلب معلّق ديجا.')
+    : /offre_introuvable/.test(m) ? (fr ? 'Cette offre n’est plus disponible.' : 'العرض هذا ما عادش موجود.')
+    : /session_invalide/.test(m) ? (fr ? 'Reconnectez-vous.' : 'دخّل كونتيك من جديد.')
+    : (fr ? 'Connexion faible, réessayez.' : 'فما مشكل في الكونيكسيون، عاود جرّب.');
+};
+async function openPack() {
+  const fr = lang === 'fr';
+  if (!getTok()) {
+    if (await amsg({kind: 'ask', icon: '🎟️', title: fr ? 'Carte prépayée' : 'بطاقة القهاوي', msg: fr ? 'Connectez-vous (ou créez un compte) pour acheter et utiliser votre carte de cafés.' : 'لازم تدخل بكونتيك (ولا تسجّل) باش تشري وتستعمل بطاقة القهاوي.', yes: fr ? 'Se connecter' : 'ادخل', no: fr ? 'Plus tard' : 'موش توّا'})) { setGuest(false); auTab = 'login'; showAuth(); }
+    return;
+  }
+  let offers, st;
+  try { [offers, st] = await Promise.all([rpc('customer_pack_offers', {}), rpc('customer_packs', {p_token: getTok()})]); }
+  catch (e) { return amsg({kind: 'sorry', msg: packErr(e.message || '')}); }
+  offers = offers || []; st = st || {};
+  const old = $('pkw'); if (old) old.remove();
+  const w = document.createElement('div'); w.id = 'pkw';
+  const cups = Number(st.cups) || 0, total = (st.packs || []).reduce((a, p) => a + p.total, 0), pend = st.pending;
+  const until = p => p.until ? (fr ? ' · jusqu’au ' : ' · حتى ') + new Date(p.until).toLocaleDateString(fr ? 'fr-FR' : 'ar-TN') : '';
+  let h = `<div class="pks" role="dialog" aria-modal="true"><h3>🎟️ ${fr ? 'Ma carte de cafés' : 'بطاقة القهاوي'}</h3>`;
+  if (cups > 0) {
+    h += `<div class="pkc"><div class="pkn">${cups} <span style="font-size:15px;font-weight:700">${fr ? 'café' + (cups > 1 ? 's' : '') + ' restant' + (cups > 1 ? 's' : '') : 'قهوة باقية'}</span></div>`
+      + `<div class="pkd">${Array.from({length: Math.min(total || cups, 40)}, (_, i) => `<i class="${i < cups ? 'on' : ''}">${i < cups ? '☕' : ''}</i>`).join('')}</div>`
+      + (st.packs || []).map(p => `<div style="font-size:13px">${p.left}/${p.total}${safe(until(p))}</div>`).join('')
+      + `<div style="font-size:12px;margin-top:6px;opacity:.85">${fr ? 'Dans le panier : « Utiliser un café de ma carte » (couvre jusqu’à ' + money(st.cup_value) + ' de la boisson la plus chère).' : 'في السلة اضغط «استعمل قهوة من بطاقتي»: القهوة تغطّي حتى ' + money(st.cup_value) + ' من أغلى مشروب في الكوموند.'}</div></div>`;
+  }
+  if (pend) h += `<div class="pkw2">⏳ ${fr ? 'Demande en attente : ' + pend.cups + ' cafés pour ' + money(pend.price) + '. Passez à la caisse pour payer, elle sera activée.' : 'طلبك معلّق: ' + pend.cups + ' قهاوي بـ ' + money(pend.price) + '. امشي للكاسة وخلّص، وتتفعّل البطاقة.'}</div><button type="button" class="pl" data-pcancel>${fr ? 'Annuler ma demande' : 'إلغاء الطلب'}</button>`;
+  else if (offers.length) {
+    h += `<h3 style="margin-top:14px">${cups > 0 ? (fr ? 'Recharger' : 'زيد بطاقة أخرى') : (fr ? 'Acheter une carte' : 'اشري بطاقة')}</h3>`
+      + offers.map(o => { const reg = o.cups * o.cup_value, save = reg - o.price; return `<div class="pko"><div><b>☕ ${o.cups} ${fr ? 'cafés' : 'قهاوي'}</b><small>${money(o.price)}${save > 0 ? ` · <span class="ok">${fr ? 'vous économisez ' : 'تربح '}${money(save)}</span>` : ''}</small></div><button type="button" class="pb" data-poffer="${o.id}">${fr ? 'Acheter' : 'اشري'}</button></div>`; }).join('')
+      + `<div class="mute" style="font-size:12px">${fr ? 'Le paiement se fait à la caisse : la carte est activée dès que vous payez.' : 'الخلاص يكون في الكاسة: البطاقة تتفعّل كي تخلّص.'}</div>`;
+  } else if (!cups) h += `<div class="pkw2">${fr ? 'Aucune carte disponible pour le moment.' : 'ما فما حتى بطاقة معروضة توّا.'}</div>`;
+  h += `<button type="button" class="pl" data-pclose>${fr ? 'Fermer' : 'سكّر'}</button></div>`;
+  w.innerHTML = h; document.body.appendChild(w);
+  const close = () => w.remove();
+  w.onclick = async e => {
+    if (e.target === w || e.target.closest('[data-pclose]')) return close();
+    const c = e.target.closest('[data-pcancel]');
+    if (c) { try { await rpc('customer_cancel_pack_request', {p_token: getTok()}); } catch (_) {} close(); return openPack(); }
+    const b = e.target.closest('[data-poffer]'); if (!b) return;
+    const o = offers.find(x => x.id === b.dataset.poffer); if (!o) return;
+    if (!(await amsg({kind: 'ask', icon: '☕', title: fr ? 'Confirmer' : 'تأكيد الطلب', msg: fr ? o.cups + ' cafés pour ' + money(o.price) + '.\nVous payez à la caisse.' : o.cups + ' قهاوي بـ ' + money(o.price) + '.\nتخلّص في الكاسة.', yes: fr ? 'Oui, je veux' : 'إيه نحبها', no: fr ? 'Non' : 'لا'}))) return;
+    try { await rpc('customer_request_pack', {p_token: getTok(), p_offer: o.id}); }
+    catch (er) { return amsg({kind: 'sorry', msg: packErr(er.message || '')}); }
+    close(); await amsg({kind: 'info', icon: '🎟️', msg: fr ? 'Demande envoyée ✅\nPassez à la caisse pour payer, votre carte sera activée.' : 'الطلب تبعث ✅\nامشي للكاسة وخلّص، وبطاقتك تتفعّل.'}); openPack();
+  };
+}
+$('fabPack').onclick = openPack;
 const getTok = () => { try { return localStorage.getItem(CK) || ''; } catch (_) { return ''; } };
 const setTok = v => { try { v ? localStorage.setItem(CK, v) : localStorage.removeItem(CK); } catch (_) {} };
 const digits8 = s => String(s || '').replace(/\D/g, '').slice(-8);
@@ -681,7 +772,7 @@ function paintCard() {
   }
   else if (!bureau && !getTok()) h = `<div class="box lcard"><div>${t('guestInvite')}</div><button type="button" class="btn gold" data-reg style="margin-top:8px">${t('guestInviteBtn')}</button></div>`;
   ['lcM', 'lcO'].forEach(id => { const e = $(id); if (e) e.innerHTML = h; });
-  instBtn();
+  instBtn(); packFab();
 }
 document.addEventListener('click', e => {
   if (!e.target.closest('[data-reg]')) return;
@@ -926,10 +1017,11 @@ function refresh() {
   if (!sel.length) cartOpen = false;
   cb.classList.toggle('hide', !sel.length || !cartOpen); cb.classList.toggle('pop', cartOpen); $('cbBk').classList.toggle('hide', !sel.length || !cartOpen);
   cb.innerHTML = sel.length ? '<div class="chead"><h3>' + t('yourOrder') + '</h3><span><button type="button" data-clear>🗑 ' + (lang === 'fr' ? 'Vider' : 'فسّخ الكل') + '</button> <button type="button" data-close>' + sw('close') + '</button></span></div>' + sel.map(({k, c, i}) => `<div class="cl">${i.image_url ? `<img src="${safe(i.image_url)}" alt="">` : ''}<span class="n">${safe(nm(i))}${c.rem.length ? `<span class="rm">${c.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}</span><button type="button" data-dec="${safe(k)}" aria-label="−">−</button><span class="q">${c.qty}</span><button type="button" data-inc="${safe(k)}" aria-label="+">+</button><span class="p">${money((i.price_millimes + (c.ex || 0)) * c.qty)}</span><button type="button" data-del="${safe(k)}" aria-label="×">✕</button></div>`).join('')
-    + balRow(sel) + `<div class="tot"><span>${t('total')}</span><span>${money(sel.reduce((s, x) => s + (x.i.price_millimes + (x.c.ex || 0)) * x.c.qty, 0) - balDisc(sel))}</span></div><button type="button" class="btn gold cgo" data-go>${sw('send')}</button>` : '';
-  const n = sel.reduce((s, x) => s + x.c.qty, 0), tot = sel.reduce((s, x) => s + (x.i.price_millimes + (x.c.ex || 0)) * x.c.qty, 0) - balDisc(sel);
+    + balRow(sel) + packRow(sel) + `<div class="tot"><span>${t('total')}</span><span>${money(sel.reduce((s, x) => s + (x.i.price_millimes + (x.c.ex || 0)) * x.c.qty, 0) - balDisc(sel) - packDisc(sel))}</span></div><button type="button" class="btn gold cgo" data-go>${sw('send')}</button>` : '';
+  const n = sel.reduce((s, x) => s + x.c.qty, 0), tot = sel.reduce((s, x) => s + (x.i.price_millimes + (x.c.ex || 0)) * x.c.qty, 0) - balDisc(sel) - packDisc(sel);
   $('svN').textContent = n; $('svN').classList.toggle('hide', !n);
   $('fabN').textContent = n; $('fabN').classList.toggle('hide', !n);
+  packFab();
   $('fabWaiter').classList.toggle('hide', !(!takeaway && !bureau && !svc && !appMode && qkey && tableNo > 0 && tableNo < 100));   // sur place uniquement
   $('bSend').disabled = !n;
   $('bSend').textContent = n ? `➤ ${t('send')}\n${n} · ${money(tot)}` : '➤ ' + t('send');
@@ -1062,7 +1154,8 @@ $('list').onclick = e => {
 $('cartBox').onclick = e => {
   if (e.target.closest('[data-close]')) { cartOpen = false; return refresh(); }
   if (e.target.closest('[data-go]')) { cartOpen = false; refresh(); return $('bSend').click(); }
-  if (e.target.closest('[data-bal]')) { useBal = !useBal; return refresh(); }
+  if (e.target.closest('[data-bal]')) { useBal = !useBal; if (useBal) usePack = false; return refresh(); }
+  if (e.target.closest('[data-pack]')) { usePack = !usePack; if (usePack) useBal = false; return refresh(); }
   const inc = e.target.closest('[data-inc]'), del = e.target.closest('[data-del]');
   if (inc) { const c = cart[inc.dataset.inc]; if (c) return addCart(itemOf(c.id), c.rem, c.ex); }
   if (del) delete cart[del.dataset.del];
@@ -1131,6 +1224,15 @@ $('bSend').onclick = async () => {
         o.disc = Number(u && u.used) || 0;
       } catch (e) { setTimeout(() => amsg({kind: 'info', icon: '🎁', title: lang === 'fr' ? 'Commande envoyée ✅' : 'الكوموند تبعثت ✅', msg: lang === 'fr' ? 'Votre solde cadeau n’a pas pu être utilisé. Dites-le au serveur.' : 'أما الرصيد ما تخصمش. قولّ للنادل.'}), 300); }
       useBal = false; loadMe().then(paintCard);
+    }
+    if (usePack && packCups()) {
+      const o = orders[orders.length - 1];
+      try {
+        if (!appMode && !o.linked) { await rpc('customer_link_order', {p_token: getTok(), p_order: o.id}); o.linked = true; }
+        const u = await rpc('customer_use_pack', {p_token: getTok(), p_order: o.id});
+        o.disc = Number(u && u.used) || 0;
+      } catch (e) { setTimeout(() => amsg({kind: 'info', icon: '☕', title: lang === 'fr' ? 'Commande envoyée ✅' : 'الكوموند تبعثت ✅', msg: lang === 'fr' ? 'Votre carte n’a pas pu être utilisée. Dites-le au serveur.' : 'أما البطاقة ما تستعملتش. قوللها للسيرفور.'}), 400); }
+      usePack = false; loadMe().then(paintCard);
     }
     saveOrders(); cart = {}; $('note').value = ''; linkOrders();
     renderMenu(); showMenuView(); window.scrollTo({top: 0, behavior: 'smooth'}); sentToast(); startMenuPoll();
