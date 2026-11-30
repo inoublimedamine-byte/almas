@@ -69,12 +69,16 @@
     $('updBtn').onclick = history; badge();
   }
 
-  ui();
-  const s0 = startSession;
-  startSession = function () {
-    const r = s0.apply(this, arguments);
-    ui(); badge(); setTimeout(auto, 900);
-    return r;
-  };
+  // autoLogin() يخدم قبل ما updates.js يتحمّل، يعني ما نجموش نعتمدو على startSession.
+  // نراقبو : كي تتحل الكاسة (دخول أوتوماتيك ولا بكلمة السر) نعرضو الجديد مرة وحدة لكل دخول.
+  let shownFor = null;
+  function tick() {
+    try {
+      if (document.body.classList.contains('app-hidden') || typeof key !== 'string' || key === '__none') { shownFor = null; return; }
+      if (shownFor === key) return;
+      shownFor = key; ui(); badge(); setTimeout(auto, 700);
+    } catch (_) {}
+  }
+  ui(); setInterval(tick, 1000); tick();
   window.almasUpdates = { show: history, list: UPDATES };
 })();
