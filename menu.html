@@ -1287,6 +1287,7 @@ async function loadHH() {
   applyHH(); paintHH();
   return hhSig() !== before;
 }
+setInterval(() => { if (fresh && document.visibilityState === 'visible') loadHH().then(c => { if (c) { renderMenu(); refresh(); } }); }, 120000);   // Happy Hour programmée : le menu ouvert se met à jour tout seul
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && fresh) loadHH().then(ch => { if (ch) { renderMenu(); refresh(); } }); });
 let fresh = false;
 async function fetchMenu() {

@@ -882,80 +882,161 @@
   $('gfNew').onclick = giftNew;
   $('gfList').onclick = giftList;
 
-  // ===== 🎉 Happy Hour : activé / coupé à la main depuis la caisse ; le serveur applique le prix aux commandes QR =====
+  // ===== 🎉 Happy Hour : manuel (avec durée) ou programmé (jours + heures, heure de Tunis) ; le serveur applique le prix aux commandes QR =====
   if (sec) sec.insertAdjacentHTML('beforeend',
-    '<div class="panel hide" id="hhP"><strong>🎉 Happy Hour</strong><div class="mini" style="margin:6px 0">خصم ولا أسعار خاصة في مينيو الحرفاء (QR). تشغّلو وتطفيه بيدك</div>' +
-    '<div class="mini" id="hhSt" style="margin:6px 0;font-weight:700">…</div>' +
-    '<button class="btn gold" id="hhGo">⚙️ إعداد / شغّل / طفّي</button></div>');
-  const hhEndTxt = h => h && h.ends_at ? ' · ينتهي على ' + new Date(h.ends_at).toLocaleTimeString('ar-TN', { hour: '2-digit', minute: '2-digit' }) : ' · بلا حد (حتى تطفيه)';
-  const hhMsg = h => !h || !h.active ? '⚪ مطفي' : (h.ends_at && new Date(h.ends_at) <= new Date()) ? '⚪ انتهى' : '🟢 شغّال' + hhEndTxt(h) + ' — ' + (h.mode === 'items' ? 'أسعار خاصة لـ ' + Object.keys(h.items || {}).length + ' منتوج' : 'خصم ' + h.percent + '%' + (h.mode === 'cats' ? ' على ' + (h.cats || []).join('، ') : ' على كل المينيو'));
+    '<div class="panel hide" id="hhP"><strong>🎉 Happy Hour</strong><div class="mini" style="margin:6px 0">خصم ولا أسعار خاصة في مينيو الحرفاء (QR). تشغّلو بيدك بمدة، ولا تبرمجو أوتوماتيك لأيام وساعات</div>' +
+    '<div class="mini" id="hhSt" style="margin:6px 0;font-weight:700;white-space:pre-line">…</div>' +
+    '<button class="btn gold" id="hhGo">⚙️ شغّل / طفّي (يدوي)</button><button class="btn light" id="hhSc">📅 برمجة أوتوماتيك</button></div>');
+  const hhTime = d => new Date(d).toLocaleTimeString('ar-TN', { hour: '2-digit', minute: '2-digit' });
+  const HH_DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const hhDesc = h => h.mode === 'items' ? 'أسعار خاصة لـ ' + Object.keys(h.items || {}).length + ' منتوج' : 'خصم ' + h.percent + '%' + (h.mode === 'cats' ? ' على ' + (h.cats || []).join('، ') : ' على كل المينيو');
   async function hhRefresh() {
-    const r = await sb.from('happy_hour').select('*').eq('id', 1).maybeSingle();
-    const el = $('hhSt'); if (el) el.textContent = r.error ? 'ما تحمّلتش الحالة' : hhMsg(r.data);
-    return r.data;
+    const [g, n] = await Promise.all([sb.rpc('happy_hour_get'), sb.from('happy_hour_schedule').select('id', { count: 'exact', head: true })]);
+    const el = $('hhSt'); if (!el) return;
+    const h = g.data;
+    let t = g.error ? 'ما تحمّلتش الحالة' : (!h || !h.active) ? '⚪ مطفي'
+      : '🟢 شغّال' + (h.src === 'schedule' ? ' (برمجة)' : '') + (h.secs ? ' · ينتهي على ' + hhTime(Date.now() + h.secs * 1000) : ' · بلا حد (حتى تطفيه)') + ' — ' + hhDesc(h);
+    if (!n.error && n.count) t += '\n📅 ' + n.count + ' برمجة أوتوماتيك';
+    el.textContent = t;
   }
   window.almasHH = hhRefresh;
   // envoi d'un message Telegram (rapport de fin de journée, alerte stock) : le token reste côté serveur
   window.almasTg = async text => { if (!user) return false; try { const r = await sb.rpc('owner_telegram', { p_text: String(text || '') }); return !r.error && r.data === true; } catch (_) { return false; } };
-  async function hhOpen() {
-    const cur = (await hhRefresh()) || {};
-    const mi = await sb.from('menu_items').select('id,name,category,price_millimes').eq('available', true).order('category').order('sort');
-    if (mi.error || !mi.data.length) return toast('ما تحمّلتش المينيو');
-    const cats = [...new Set(mi.data.map(x => x.category))], curItems = cur.items || {}, curCats = cur.cats || [];
-    let f = {};
-    const r = await dlg({
-      title: '🎉 Happy Hour', msg: hhMsg(cur),
-      html: '<div class="mini">المدة</div><select class="field" id="hD"><option value="30">30 دقيقة</option><option value="60" selected>ساعة</option><option value="120">ساعتين</option><option value="180">3 ساعات</option><option value="c">مدة نختارها (بالدقائق)</option><option value="0">بلا حد (نطفيه بيدي)</option></select><div id="hDW" class="hide"><input class="field" id="hDC" type="number" inputmode="numeric" min="1" max="1440" placeholder="عدد الدقائق (مثلا 90)"></div>' +
-        '<div class="mini">نوع العرض</div><select class="field" id="hM"><option value="all">خصم % على كل المينيو</option><option value="cats">خصم % على أقسام نختارها</option><option value="items">سعر خاص لمنتوجات نختارها</option></select>' +
-        '<div id="hPW"><div class="mini">نسبة الخصم %</div><input class="field" id="hP" type="number" inputmode="numeric" min="1" max="90" value="' + (cur.percent || 20) + '"></div>' +
-        '<div id="hCW" class="hide"><div class="mini">الأقسام</div><div id="hC" style="max-height:28vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px">' +
-        cats.map(c => '<label class="yrow" style="padding:5px 6px;margin:0"><input type="checkbox" value="' + safe(c) + '" style="width:auto"' + (curCats.indexOf(c) >= 0 ? ' checked' : '') + '> ' + safe(c) + '</label>').join('') + '</div></div>' +
-        '<div id="hIW" class="hide"><div class="mini">المنتوجات + السعر الجديد (بالدينار)</div><div id="hI" style="max-height:36vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px">' +
-        mi.data.map(x => '<div class="yrow" style="padding:5px 6px;margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-id="' + x.id + '" style="width:auto"' + (curItems[x.id] != null ? ' checked' : '') + '><span style="flex:1">' + safe(x.name) + ' <small>(' + fmtM(x.price_millimes) + ')</small></span><input class="field" type="number" inputmode="decimal" step="any" style="width:80px;margin:0" value="' + (curItems[x.id] != null ? curItems[x.id] / 1000 : '') + '"></div>').join('') + '</div></div>',
-      buttons: [{ t: '🟢 شغّل', cls: 'gold', v: 'on' }, { t: '🔴 طفّي', v: 'off' }, { t: 'إلغاء', v: null }],
-      onMount: w => {
-        const q = s => w.querySelector(s);
-        f = { m: q('#hM'), p: q('#hP'), c: q('#hC'), i: q('#hI'), d: q('#hD'), dc: q('#hDC') };
-        f.d.onchange = () => q('#hDW').classList.toggle('hide', f.d.value !== 'c');
-        f.m.value = cur.mode || 'all';
-        const sh = () => { q('#hPW').classList.toggle('hide', f.m.value === 'items'); q('#hCW').classList.toggle('hide', f.m.value !== 'cats'); q('#hIW').classList.toggle('hide', f.m.value !== 'items'); };
-        f.m.onchange = sh; sh();
-      }
-    });
-    if (!r || !r.v) return;
-    if (r.v === 'off') {
-      const u = await sb.from('happy_hour').update({ active: false, ends_at: null, updated_at: new Date().toISOString() }).eq('id', 1);
-      toast(u.error ? 'ما تطفاش: ' + u.error.message : '🔴 Happy Hour تطفّى');
-      return hhRefresh();
-    }
-    const mode = f.m.value, row = { mode };
-    let mins = f.d.value === 'c' ? parseInt(f.dc.value, 10) : parseInt(f.d.value, 10);
-    if (f.d.value === 'c' && !(mins >= 1 && mins <= 1440)) return toast('المدة من 1 لـ 1440 دقيقة');
+
+  // formulaire commun (type d'offre + % / catégories / produits) pour le mode manuel et les programmes
+  const hhFormHtml = (cats, menu, cur) =>
+    '<div class="mini">نوع العرض</div><select class="field" id="hM"><option value="all">خصم % على كل المينيو</option><option value="cats">خصم % على أقسام نختارها</option><option value="items">سعر خاص لمنتوجات نختارها</option></select>' +
+    '<div id="hPW"><div class="mini">نسبة الخصم %</div><input class="field" id="hP" type="number" inputmode="numeric" min="1" max="90" value="' + (cur.percent || 20) + '"></div>' +
+    '<div id="hCW" class="hide"><div class="mini">الأقسام</div><div id="hC" style="max-height:28vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px">' +
+    cats.map(c => '<label class="yrow" style="padding:5px 6px;margin:0"><input type="checkbox" value="' + safe(c) + '" style="width:auto"' + ((cur.cats || []).indexOf(c) >= 0 ? ' checked' : '') + '> ' + safe(c) + '</label>').join('') + '</div></div>' +
+    '<div id="hIW" class="hide"><div class="mini">المنتوجات + السعر الجديد (بالدينار)</div><div id="hI" style="max-height:36vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px">' +
+    menu.map(x => '<div class="yrow" style="padding:5px 6px;margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-id="' + x.id + '" style="width:auto"' + ((cur.items || {})[x.id] != null ? ' checked' : '') + '><span style="flex:1">' + safe(x.name) + ' <small>(' + fmtM(x.price_millimes) + ')</small></span><input class="field" type="number" inputmode="decimal" step="any" style="width:80px;margin:0" value="' + ((cur.items || {})[x.id] != null ? cur.items[x.id] / 1000 : '') + '"></div>').join('') + '</div></div>';
+  const hhFormMount = (w, cur) => {
+    const q = x => w.querySelector(x), f = { m: q('#hM'), p: q('#hP'), c: q('#hC'), i: q('#hI') };
+    f.m.value = cur.mode || 'all';
+    const sh = () => { q('#hPW').classList.toggle('hide', f.m.value === 'items'); q('#hCW').classList.toggle('hide', f.m.value !== 'cats'); q('#hIW').classList.toggle('hide', f.m.value !== 'items'); };
+    f.m.onchange = sh; sh();
+    return f;
+  };
+  // lit le formulaire : { mode, percent, cats, items } ou { err }
+  const hhFormRead = (f, menu) => {
+    const mode = f.m.value, o = { mode, percent: null, cats: null, items: null };
     if (mode !== 'items') {
       const pc = parseInt(f.p.value, 10);
-      if (!(pc >= 1 && pc <= 90)) return toast('النسبة من 1 لـ 90');
-      row.percent = pc;
+      if (!(pc >= 1 && pc <= 90)) return { err: 'النسبة من 1 لـ 90' };
+      o.percent = pc;
     }
     if (mode === 'cats') {
-      row.cats = [...f.c.querySelectorAll('input:checked')].map(i => i.value);
-      if (!row.cats.length) return toast('اختار قسم على الأقل');
+      o.cats = [...f.c.querySelectorAll('input:checked')].map(i => i.value);
+      if (!o.cats.length) return { err: 'اختار قسم على الأقل' };
     }
     if (mode === 'items') {
       const it = {};
       for (const d of f.i.querySelectorAll('.yrow')) {
         const cb = d.querySelector('input[type=checkbox]'); if (!cb.checked) continue;
-        const mm = Math.round((Number(d.querySelector('input.field').value) || 0) * 1000), old = (mi.data.find(x => x.id === cb.dataset.id) || {}).price_millimes;
-        if (mm <= 0 || mm >= old) return toast('السعر الجديد لازم يكون أقل من القديم وأكبر من 0');
+        const mm = Math.round((Number(d.querySelector('input.field').value) || 0) * 1000), old = (menu.find(x => x.id === cb.dataset.id) || {}).price_millimes;
+        if (mm <= 0 || mm >= old) return { err: 'السعر الجديد لازم يكون أقل من القديم وأكبر من 0' };
         it[cb.dataset.id] = mm;
       }
-      if (!Object.keys(it).length) return toast('اختار منتوج على الأقل');
-      row.items = it;
+      if (!Object.keys(it).length) return { err: 'اختار منتوج على الأقل' };
+      o.items = it;
     }
-    const u = await sb.rpc('owner_hh_on', { p_mode: mode, p_percent: row.percent == null ? null : row.percent, p_cats: row.cats || null, p_items: row.items || null, p_minutes: mins || 0 });
-    toast(u.error ? 'ما تشغّلش: ' + u.error.message : '🟢 Happy Hour شغّال' + (u.data ? ' حتى ' + new Date(u.data).toLocaleTimeString('ar-TN', { hour: '2-digit', minute: '2-digit' }) : ''));
+    return o;
+  };
+  async function hhMenu() {
+    const mi = await sb.from('menu_items').select('id,name,category,price_millimes').eq('available', true).order('category').order('sort');
+    return mi.error ? null : mi.data;
+  }
+
+  // --- يدوي : شغّل بمدة / طفّي ---
+  async function hhOpen() {
+    const cr = await sb.from('happy_hour').select('*').eq('id', 1).maybeSingle(), cur = cr.data || {};
+    const menu = await hhMenu();
+    if (!menu || !menu.length) return toast('ما تحمّلتش المينيو');
+    const cats = [...new Set(menu.map(x => x.category))];
+    let f = {};
+    const r = await dlg({
+      title: '🎉 Happy Hour (يدوي)', msg: ($('hhSt') && $('hhSt').textContent.split('\n')[0]) || '',
+      html: '<div class="mini">المدة</div><select class="field" id="hD"><option value="30">30 دقيقة</option><option value="60" selected>ساعة</option><option value="120">ساعتين</option><option value="180">3 ساعات</option><option value="c">مدة نختارها (بالدقائق)</option><option value="0">بلا حد (نطفيه بيدي)</option></select>' +
+        '<div id="hDW" class="hide"><input class="field" id="hDC" type="number" inputmode="numeric" min="1" max="1440" placeholder="عدد الدقائق (مثلا 90)"></div>' +
+        '<label class="yrow" style="padding:6px 4px"><input type="checkbox" id="hN" style="width:auto"> 📣 ابعث إشعار للحرفاء كي تبدا</label>' + hhFormHtml(cats, menu, cur),
+      buttons: [{ t: '🟢 شغّل', cls: 'gold', v: 'on' }, { t: '🔴 طفّي', v: 'off' }, { t: 'إلغاء', v: null }],
+      onMount: w => {
+        f = hhFormMount(w, cur); f.d = w.querySelector('#hD'); f.dc = w.querySelector('#hDC'); f.n = w.querySelector('#hN');
+        f.d.onchange = () => w.querySelector('#hDW').classList.toggle('hide', f.d.value !== 'c');
+      }
+    });
+    if (!r || !r.v) return;
+    if (r.v === 'off') {
+      const u = await sb.rpc('owner_hh_off');
+      toast(u.error ? 'ما تطفاش: ' + u.error.message : '🔴 Happy Hour تطفّى');
+      return hhRefresh();
+    }
+    const mins = f.d.value === 'c' ? parseInt(f.dc.value, 10) : parseInt(f.d.value, 10);
+    if (f.d.value === 'c' && !(mins >= 1 && mins <= 1440)) return toast('المدة من 1 لـ 1440 دقيقة');
+    const o = hhFormRead(f, menu);
+    if (o.err) return toast(o.err);
+    const u = await sb.rpc('owner_hh_on', { p_mode: o.mode, p_percent: o.percent, p_cats: o.cats, p_items: o.items, p_minutes: mins || 0 });
+    if (u.error) return toast('ما تشغّلش: ' + u.error.message);
+    toast('🟢 Happy Hour شغّال' + (u.data ? ' حتى ' + hhTime(u.data) : ''));
+    if (f.n.checked) {
+      const ps = await pushGift('🎉 Happy Hour بدات!', hhDesc(o) + (u.data ? ' · حتى ' + hhTime(u.data) : ''), null);
+      toast(ps ? '📣 إشعار تبعث لـ ' + ps + ' حريف' : ps === 0 ? 'ما فما حتى حريف مفعّل الإشعارات' : 'الإشعار ما تبعثش');
+    }
     hhRefresh();
   }
   $('hhGo').onclick = hhOpen;
+
+  // --- أوتوماتيك : برمجة أيام وساعات (توقيت تونس) ---
+  async function hhSchedAdd() {
+    const menu = await hhMenu();
+    if (!menu || !menu.length) return toast('ما تحمّلتش المينيو');
+    const cats = [...new Set(menu.map(x => x.category))];
+    let f = {};
+    const r = await dlg({
+      title: '📅 برمجة جديدة', msg: 'توقيت تونس. إذا الساعة الأخيرة أصغر من الأولى، يكمّل بعد نص الليل',
+      html: '<div class="mini">الأيام</div><div id="hSD" style="display:flex;flex-wrap:wrap;gap:4px">' +
+        HH_DAYS.map((n, i) => '<label class="yrow" style="padding:4px 8px;margin:0"><input type="checkbox" value="' + i + '" style="width:auto"> ' + n + '</label>').join('') + '</div>' +
+        '<div class="mini">من الساعة</div><input class="field" id="hSA" type="time" value="16:00"><div class="mini">إلى الساعة</div><input class="field" id="hSB" type="time" value="18:00">' +
+        '<label class="yrow" style="padding:6px 4px"><input type="checkbox" id="hSN" style="width:auto" checked> 📣 ابعث إشعار للحرفاء كي تبدا</label>' + hhFormHtml(cats, menu, {}),
+      buttons: [{ t: '💾 سجّل', cls: 'gold', v: 'ok' }, { t: 'رجوع', v: null }],
+      onMount: w => { f = hhFormMount(w, {}); f.d = w.querySelector('#hSD'); f.a = w.querySelector('#hSA'); f.b = w.querySelector('#hSB'); f.n = w.querySelector('#hSN'); }
+    });
+    if (!r || r.v !== 'ok') return false;
+    const days = [...f.d.querySelectorAll('input:checked')].map(i => parseInt(i.value, 10));
+    if (!days.length) { toast('اختار يوم على الأقل'); return false; }
+    if (!f.a.value || !f.b.value || f.a.value === f.b.value) { toast('اختار ساعتين مختلفين'); return false; }
+    const o = hhFormRead(f, menu);
+    if (o.err) { toast(o.err); return false; }
+    const u = await sb.rpc('owner_hh_sched_add', { p_days: days, p_start: f.a.value, p_end: f.b.value, p_mode: o.mode, p_percent: o.percent, p_cats: o.cats, p_items: o.items, p_notify: f.n.checked });
+    if (u.error) { toast('ما تسجّلتش: ' + u.error.message); return false; }
+    toast('📅 البرمجة تسجّلت');
+    return true;
+  }
+  async function hhSched() {
+    for (;;) {
+      let lw = null;
+      const r0 = await sb.from('happy_hour_schedule').select('*').order('id');
+      if (r0.error) return toast('ما تحمّلتش البرمجة');
+      const rows = r0.data;
+      const r = await dlg({
+        title: '📅 برمجة Happy Hour', msg: rows.length ? 'تخدم وحدها في الأيام والساعات هذي (توقيت تونس)' : 'ما فما حتى برمجة. زيد وحدة',
+        html: '<div style="max-height:42vh;overflow:auto">' + rows.map(x => '<label class="yrow" style="padding:6px;display:block"><input type="checkbox" value="' + x.id + '" style="width:auto"> <b>' + safe(x.days.map(d => HH_DAYS[d]).join('، ')) + '</b><br><small>' + String(x.start_time).slice(0, 5) + ' → ' + String(x.end_time).slice(0, 5) + ' · ' + safe(hhDesc(x)) + (x.notify ? ' · 📣' : '') + '</small></label>').join('') + '</div>',
+        buttons: [{ t: '➕ برمجة جديدة', cls: 'gold', v: 'add' }].concat(rows.length ? [{ t: '🗑 فسّخ المختارة', v: 'del' }] : []).concat([{ t: 'سكّر', v: null }]),
+        onMount: w => { lw = w; }
+      });
+      if (!r || !r.v) break;
+      if (r.v === 'add') { await hhSchedAdd(); continue; }
+      if (r.v === 'del') {
+        const ids = lw ? [...lw.querySelectorAll('input[type=checkbox]:checked')].map(i => parseInt(i.value, 10)).filter(Boolean) : [];
+        if (!ids.length) { toast('اختار برمجة وحدة على الأقل'); continue; }
+        const d = await sb.from('happy_hour_schedule').delete().in('id', ids);
+        toast(d.error ? 'ما تفسخش: ' + d.error.message : '🗑 تفسخت');
+      }
+    }
+    hhRefresh();
+  }
+  $('hhSc').onclick = hhSched;
   async function giftNew() {
     const cs = await sb.from('customers').select('id,first_name,last_name,phone').order('first_name').limit(1000);
     if (cs.error) return toast('ما تحمّلتش الحرفاء');
