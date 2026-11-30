@@ -4,6 +4,12 @@
 (function () {
   const UPDATES = [
     {
+      id: '2026-11-30-popupfix', date: '2026-11-30', title: 'إصلاح نافذة التحديثات',
+      items: [
+        { i: '🔧', t: 'النافذة توّا تطلع وحدها كي تحل الكاسة، حتى كان فما نافذة أخرى مفتوحة (كيما تذكير النسخة الاحتياطية)، تستنّى وتطلع بعدها.' }
+      ]
+    },
+    {
       id: '2026-11-30-paymethods', date: '2026-11-30', title: 'طرق الدفع',
       items: [
         { i: '💳', t: 'كي تخلّص أي كوموند، الكاسة تسألك: كاش، كارت، D17 ولا Flouci.' },
@@ -38,7 +44,9 @@
     u.items.map(x => '<div style="display:flex;gap:8px;padding:5px 0;line-height:1.5"><span>' + esc(x.i || '•') + '</span><span>' + esc(x.t) + '</span></div>').join('') +
     '</div>';
 
+  let busy = false;
   async function show(list, title, newIds) {
+    busy = true;
     const sorted = list.slice().sort((a, b) => b.date.localeCompare(a.date));
     await dlg({
       title,
@@ -46,12 +54,14 @@
       buttons: [{ t: 'تمام 👍', cls: 'gold', v: 'ok' }]
     });
     mark(UPDATES.map(u => u.id));
+    busy = false;
     badge();
   }
 
   function auto() {
+    if (busy || document.querySelector('.mwrap')) return;   // نافذة أخرى مفتوحة : نعاودو بعد
     const n = unseen();
-    if (!n.length || document.querySelector('.mwrap')) return;
+    if (!n.length) return;
     show(n, '🆕 تحديث جديد', n.map(u => u.id));
   }
   function history() { show(UPDATES, '🆕 شنوة الجديد', unseen().map(u => u.id)); }
@@ -70,13 +80,11 @@
   }
 
   // autoLogin() يخدم قبل ما updates.js يتحمّل، يعني ما نجموش نعتمدو على startSession.
-  // نراقبو : كي تتحل الكاسة (دخول أوتوماتيك ولا بكلمة السر) نعرضو الجديد مرة وحدة لكل دخول.
-  let shownFor = null;
+  // نراقبو كل ثانية : كان الكاسة محلولة وفما تحديث ما شفتوش وما فماش نافذة أخرى مفتوحة → نعرضوه.
   function tick() {
     try {
-      if (document.body.classList.contains('app-hidden') || typeof key !== 'string' || key === '__none') { shownFor = null; return; }
-      if (shownFor === key) return;
-      shownFor = key; ui(); badge(); setTimeout(auto, 700);
+      if (document.body.classList.contains('app-hidden') || typeof key !== 'string' || key === '__none') return;
+      ui(); badge(); auto();
     } catch (_) {}
   }
   ui(); setInterval(tick, 1000); tick();
