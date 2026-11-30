@@ -324,6 +324,11 @@ header p{margin:2px 0 0;font-size:12px}
 #pkw .po-save{background:#e8f3ec;color:#146b2c;border:1px solid #b9dbc7;border-radius:999px;padding:1px 9px;font:800 12px Cairo,sans-serif}
 #pkw button.pb{min-height:42px;min-width:84px;padding:0 18px;border-radius:14px;border:1.5px solid #fff1c4;background:linear-gradient(#ffe6a6,#dcaa49);color:#07193a;font:800 15px Cairo,sans-serif;cursor:pointer;box-shadow:0 4px 10px -4px rgba(176,117,42,.8)}
 #pkw button.pb:active{transform:scale(.96)}
+#pkw .pq{display:flex;align-items:center;gap:10px}
+#pkw .pq button{width:42px;height:42px;border-radius:50%;border:1.5px solid #dcaa49;background:linear-gradient(#ffe6a6,#dcaa49);color:#07193a;font:800 22px/1 Cairo,sans-serif;cursor:pointer;padding:0}
+#pkw .pq strong{min-width:28px;text-align:center;font:800 22px Cairo,sans-serif}
+#pkw button.pw{width:100%;min-height:48px;margin-top:6px}
+#pkw button:disabled{opacity:.4;cursor:default}
 #pkw button.pl{width:100%;min-height:44px;margin-top:10px;border-radius:14px;border:1.5px solid #e1cfa6;background:transparent;color:#5b4a33;font:700 15px Cairo,sans-serif;cursor:pointer}
 #pkw .pnote{font-size:12px;color:#7a6a55;text-align:center;margin:10px 4px 0;line-height:1.6}
 #pkw .pempty{text-align:center;padding:24px 10px;color:#7a6a55;font-weight:700}
@@ -703,7 +708,7 @@ const rpc = (fn, body) => api('rpc/' + fn, {method: 'POST', body: JSON.stringify
 
 // ===== Fidélité : compte client (téléphone + mot de passe) + fiche de 10 cases =====
 const CK = 'almas_cust';
-let cust = null, auTab = 'login', lastPaid = 0, guest = false, useBal = false, usePack = false;
+let cust = null, auTab = 'login', lastPaid = 0, guest = false, useBal = false, usePk = {}, pkAsked = '';
 // 🎁 solde cadeau : le client choisit de l'utiliser lui-même (le serveur valide et déduit : customer_use_balance)
 const balAvail = () => { const me = !bureau && cust && cust.me; return me && me.balance > 0 ? Number(me.balance) : 0; };
 const balDisc = sel => { if (!useBal) return 0; const b = balAvail(); return b ? Math.min(b, sel.reduce((s, x) => s + x.i.price_millimes * x.c.qty, 0)) : 0; };
@@ -720,24 +725,77 @@ const setGuest = v => { guest = v; try { v ? sessionStorage.setItem('almas_guest
 const packList = () => (!bureau && cust && cust.packs) || [];
 const packCups = () => packList().reduce((a, p) => a + (Number(p.left) || 0), 0);
 const packElig = (p, sel) => sel.filter(x => p.kind === 'cat' ? x.i.category === p.val : p.kind === 'item' ? String(x.i.id) === String(p.val) : true);
-const packSync = sel => { if (usePack) { const p = packList().find(q => q.id === usePack); if (!p || !(p.left > 0) || !packElig(p, sel).length) usePack = false; } };
-const packDisc = sel => {
-  if (!usePack) return 0;
-  const p = packList().find(q => q.id === usePack); if (!p) return 0;
-  const E = packElig(p, sel); if (!E.length) return 0;
-  const mx = E.reduce((m, x) => Math.max(m, x.i.price_millimes), 0), tot = sel.reduce((a, x) => a + x.i.price_millimes * x.c.qty, 0);
-  return Math.max(0, Math.min(Number(p.cup_value) || 0, mx, tot));
-};
-const packRow = sel => {
-  const fr = lang === 'fr', all = packList().filter(p => p.left > 0); if (!all.length) return '';
-  let h = '';
-  all.forEach(p => {
-    if (packElig(p, sel).length) { const on = usePack === p.id; h += `<button type="button" data-pack="${p.id}" class="packbtn${on ? ' on' : ''}">${p.icon || '☕'} ${on ? '✅ ' : ''}${fr ? 'Utiliser 1 sur « ' + safe(p.label) + ' »' : 'استعمل وحدة من «' + safe(p.label) + '»'} (${fr ? p.left + ' restant' + (p.left > 1 ? 's' : '') : 'باقي ' + p.left})</button>`; }
-    else h += `<div class="mute" style="font-size:12px;margin:6px 2px">${p.icon || '🎟️'} ${fr ? 'Votre carte « ' + safe(p.label) + ' » : ajoutez cet article au panier pour l’utiliser.' : 'عندك بطاقة «' + safe(p.label) + '»: زيد هالأرتيكل للسلة باش تستعملها.'}</div>`;
+// ordre d'utilisation (le même est envoyé au serveur) : carte d'un article, puis d'une catégorie, puis libre
+const PK_RANK = {item: 0, cat: 1, any: 2};
+const pkSorted = () => packList().filter(p => p.left > 0).slice().sort((a, b) => PK_RANK[a.kind] - PK_RANK[b.kind]);
+// répartit les unités demandées sur le panier comme le serveur : les articles les plus chers d'abord, une unité d'article n'est couverte qu'une fois
+function pkAlloc(sel, ch) {
+  const g = {};
+  sel.forEach(x => { const id = String(x.i.id); g[id] = g[id] || {i: x.i, q: 0}; g[id].q += x.c.qty; });
+  const lines = Object.values(g).sort((a, b) => b.i.price_millimes - a.i.price_millimes);
+  const tot = lines.reduce((s, l) => s + l.i.price_millimes * l.q, 0), uses = []; let amt = 0, units = 0;
+  pkSorted().forEach(p => {
+    let left = Math.min(Number(ch[p.id]) || 0, p.left), n = 0, a = 0;
+    lines.forEach(l => {
+      if (left <= 0 || l.q <= 0 || !(l.i.price_millimes > 0) || !packElig(p, [l]).length) return;
+      const k = Math.min(left, l.q); l.q -= k; left -= k; n += k; a += k * Math.min(Number(p.cup_value) || 0, l.i.price_millimes);
+    });
+    a = Math.min(a, tot - amt);
+    if (n && a > 0) { uses.push({pack: p.id, units: n}); amt += a; units += n; }
   });
-  const d = packDisc(sel), pk = packList().find(q => q.id === usePack);
-  return h + (usePack && d ? `<div class="tot" style="color:var(--green)"><span>${pk && pk.icon || '☕'} ${fr ? 'Offert par la carte' : 'من البطاقة'}</span><span>-${money(d)}</span></div>` : '');
+  return {uses, amt, units};
+}
+const pkChoice = a => Object.fromEntries(a.uses.map(u => [u.pack, u.units]));
+const pkCan = sel => pkSorted().some(p => pkAlloc(sel, {[p.id]: 1}).units);   // le panier contient un article couvert par une carte
+const pkSig = sel => sel.map(x => x.i.id + ':' + x.c.qty).sort().join();
+const packSync = sel => { usePk = pkChoice(pkAlloc(sel, usePk)); };
+const packDisc = sel => pkAlloc(sel, usePk).amt;
+const packRow = sel => {
+  const fr = lang === 'fr', all = pkSorted(); if (!all.length) return '';
+  let h = '';
+  all.filter(p => !packElig(p, sel).length).forEach(p => { h += `<div class="mute" style="font-size:12px;margin:6px 2px">${p.icon || '🎟️'} ${fr ? 'Votre carte « ' + safe(p.label) + ' » : ajoutez cet article au panier pour l’utiliser.' : 'عندك بطاقة «' + safe(p.label) + '»: زيد هالأرتيكل للسلة باش تستعملها.'}</div>`; });
+  if (!pkCan(sel)) return h;
+  const a = pkAlloc(sel, usePk);
+  h += `<button type="button" data-pack class="packbtn${a.units ? ' on' : ''}">🎟️ ${a.units ? '✅ ' + (fr ? a.units + ' de ma carte — modifier' : a.units + ' من بطاقتي — بدّل') : (fr ? 'Utiliser ma carte' : 'استعمل من بطاقتي')}</button>`;
+  return h + (a.units ? `<div class="tot" style="color:var(--green)"><span>🎟️ ${fr ? 'Offert par la carte' : 'من البطاقة'}</span><span>-${money(a.amt)}</span></div>` : '');
 };
+// « combien d'unités de votre carte, ou tout en espèces ? » → 'card' | 'cash' | null (fermé : on ne fait rien)
+function askUnits(sel) {
+  return new Promise(res => {
+    const fr = lang === 'fr', tot = sel.reduce((s, x) => s + (x.i.price_millimes + (x.c.ex || 0)) * x.c.qty, 0);
+    let ch = Object.assign({}, usePk);
+    const old = $('pkw'); if (old) old.remove();
+    const w = document.createElement('div'); w.id = 'pkw';
+    const done = v => { w.remove(); res(v); };
+    const draw = () => {
+      const a = pkAlloc(sel, ch), got = pkChoice(a), top = w.firstChild ? w.firstChild.scrollTop : 0;
+      let h = `<div class="pks" role="dialog" aria-modal="true"><div class="pkh"><small>A L M A S</small><h3>🎟️ ${fr ? 'Utiliser votre carte ?' : 'تحب تستعمل من بطاقتك؟'}</h3><button type="button" class="pkx" data-x aria-label="close">✕</button></div>`
+        + `<div class="pnote">${fr ? 'Choisissez le nombre d’unités, le reste se paie en espèces.' : 'اختار قداش من وحدة تحب تستعمل، والباقي تخلّصو كاش.'}</div>`;
+      pkSorted().filter(p => packElig(p, sel).length).forEach(p => {
+        const n = got[p.id] || 0, more = (pkChoice(pkAlloc(sel, Object.assign({}, got, {[p.id]: n + 1})))[p.id] || 0) > n
+          && Object.keys(got).every(k => k === String(p.id) || pkChoice(pkAlloc(sel, Object.assign({}, got, {[p.id]: n + 1})))[k] === got[k]);
+        h += `<div class="po"><div class="po-ic">${p.icon || '☕'}</div><div class="po-m"><b>${safe(p.label)}</b><small>${fr ? 'Solde : ' + p.left : 'رصيدك: ' + p.left}</small></div>`
+          + `<div class="pq" dir="ltr"><button type="button" data-m="${p.id}"${n ? '' : ' disabled'} aria-label="−">−</button><strong>${n}</strong><button type="button" data-p="${p.id}"${more ? '' : ' disabled'} aria-label="+">+</button></div></div>`;
+      });
+      h += `<button type="button" class="pl" data-all>${fr ? 'Utiliser le maximum' : 'استعمل أكثر ما يمكن'}</button>`
+        + `<div class="pwait" style="justify-content:space-between"><div>${fr ? 'Par la carte' : 'من البطاقة'}: ${a.units}<br><small>-${money(a.amt)}</small></div><div>${fr ? 'À payer' : 'تخلّص'}: ${money(tot - a.amt)}</div></div>`
+        + `<button type="button" class="pb pw" data-ok${a.units ? '' : ' disabled'}>✅ ${fr ? 'Utiliser ' + a.units + ' de ma carte' : 'استعمل ' + a.units + ' من بطاقتي'}</button>`
+        + `<button type="button" class="pl" data-cash>💵 ${fr ? 'Non, tout payer en espèces' : 'لا، نخلّص الكل كاش'}</button></div>`;
+      const again = !!w.firstChild; w.innerHTML = h;
+      if (again) { w.style.animation = w.firstChild.style.animation = 'none'; w.firstChild.scrollTop = top; }   // pas de ré-animation à chaque +/−
+    };
+    w.onclick = e => {
+      const q = s => e.target.closest(s);
+      if (e.target === w || q('[data-x]')) return done(null);
+      const m = q('[data-m]'), p = q('[data-p]');
+      if (m || p) { const id = m ? m.dataset.m : p.dataset.p; ch = pkChoice(pkAlloc(sel, ch)); ch[id] = Math.max(0, (ch[id] || 0) + (p ? 1 : -1)); return draw(); }
+      if (q('[data-all]')) { ch = {}; pkSorted().forEach(x => ch[x.id] = x.left); ch = pkChoice(pkAlloc(sel, ch)); return draw(); }
+      if (q('[data-ok]')) { usePk = pkChoice(pkAlloc(sel, ch)); useBal = false; pkAsked = pkSig(sel); return done('card'); }
+      if (q('[data-cash]')) { usePk = {}; pkAsked = pkSig(sel); return done('cash'); }
+    };
+    draw(); document.body.appendChild(w);
+  });
+}
 function packFab() {
   const b = $('fabPack'); if (!b) return;
   b.classList.toggle('hide', !!bureau);
@@ -776,7 +834,7 @@ async function openPack() {
         + `<div class="pc-dots">${Array.from({length: n}, (_, i) => i < p.left ? `<i class="on">${p.icon || '☕'}</i>` : '<i class="off"></i>').join('')}</div>`
         + `<div class="pc-ft"><span>${fr ? 'Couvre jusqu’à ' : 'تغطّي حتى '}${money(p.cup_value)}${fr ? ' par unité' : ' للوحدة'}</span><span>${until(p)}</span></div></div>`;
     });
-    h += `<div class="pnote">${fr ? 'Dans le panier, appuyez sur « Utiliser » pour déduire une unité de votre carte.' : 'في السلة اضغط «استعمل» باش تنقص وحدة من بطاقتك.'}</div>`;
+    h += `<div class="pnote">${fr ? 'À l’envoi de la commande, vous choisissez combien d’unités utiliser, ou payer en espèces.' : 'كي تبعث كوموند نسألوك قداش تحب تستعمل من بطاقتك، ولا تخلّص كاش.'}</div>`;
   }
   if (pend) h += `<div class="pksec">${fr ? 'Demande en cours' : 'طلب في الانتظار'}</div><div class="pwait"><span>⏳</span><div>${pend.icon || '☕'} ${pend.cups} ${safe(pend.label || '')} — ${money(pend.price)}<div style="font-weight:600;font-size:13px;color:#7a5a1a">${fr ? 'Passez à la caisse pour payer : la carte sera activée.' : 'امشي للكاسة وخلّص، وبطاقتك تتفعّل.'}</div></div></div><button type="button" class="pl" data-pcancel>${fr ? 'Annuler ma demande' : 'إلغاء الطلب'}</button>`;
   else if (offers.length) {
@@ -784,7 +842,7 @@ async function openPack() {
     offers.forEach((o, i) => {
       const reg = o.cups * o.cup_value, save = reg - o.price, pc = reg > 0 ? Math.round(save / reg * 100) : 0;
       h += `<div class="po${i === bestIdx ? ' best' : ''}">${i === bestIdx ? `<span class="po-badge">✨ ${fr ? 'Meilleure valeur' : 'الأحسن قيمة'}</span>` : ''}<div class="po-ic">${o.icon || '☕'}</div>`
-        + `<div class="po-m"><b>${o.cups} ${safe(o.label)}</b><small>${scope(o)}</small><div class="po-p"><strong>${money(o.price)}</strong>${save > 0 ? `<s>${money(reg)}</s>` : ''}</div><small>${money(Math.round(o.price / o.cups))}${fr ? ' / unité' : ' للوحدة'}</small></div>`
+        + `<div class="po-m"><b>${o.cups} ${safe(o.label)}</b><small>${scope(o)}</small>${o.valid_days ? `<small>⏳ ${fr ? 'Valable ' + o.valid_days + ' jours après paiement' : 'صالحة ' + o.valid_days + ' يوم من نهار الخلاص'}</small>` : ''}<div class="po-p"><strong>${money(o.price)}</strong>${save > 0 ? `<s>${money(reg)}</s>` : ''}</div><small>${money(Math.round(o.price / o.cups))}${fr ? ' / unité' : ' للوحدة'}</small></div>`
         + `<div class="po-r">${pc > 0 ? `<span class="po-save" dir="ltr">-${pc}%</span>` : ''}<button type="button" class="pb" data-poffer="${o.id}">${fr ? 'Acheter' : 'اشري'}</button></div></div>`;
     });
     h += `<div class="pnote">${fr ? 'Le paiement se fait à la caisse : la carte est activée dès que vous payez.' : 'الخلاص يكون في الكاسة: البطاقة تتفعّل كي تخلّص.'}</div>`;
@@ -1060,6 +1118,7 @@ function renderMenu() {
   $('list').innerHTML = h; $('catTitle').textContent = catName(cat);
   refresh();
 }
+const cartSel = () => Object.entries(cart).map(([k, c]) => ({k, c, i: itemOf(c.id)})).filter(x => x.i);
 function refresh() {
   document.querySelectorAll('#list .tile').forEach(el => {
     const q = cnt(el.dataset.id), bd = el.querySelector('.bd');
@@ -1208,8 +1267,8 @@ $('list').onclick = e => {
 $('cartBox').onclick = e => {
   if (e.target.closest('[data-close]')) { cartOpen = false; return refresh(); }
   if (e.target.closest('[data-go]')) { cartOpen = false; refresh(); return $('bSend').click(); }
-  if (e.target.closest('[data-bal]')) { useBal = !useBal; if (useBal) usePack = false; return refresh(); }
-  const pb = e.target.closest('[data-pack]'); if (pb) { usePack = usePack === pb.dataset.pack ? false : pb.dataset.pack; if (usePack) useBal = false; return refresh(); }
+  if (e.target.closest('[data-bal]')) { useBal = !useBal; if (useBal) usePk = {}; return refresh(); }
+  if (e.target.closest('[data-pack]')) return askUnits(cartSel()).then(refresh);
   const inc = e.target.closest('[data-inc]'), del = e.target.closest('[data-del]');
   if (inc) { const c = cart[inc.dataset.inc]; if (c) return addCart(itemOf(c.id), c.rem, c.ex); }
   if (del) delete cart[del.dataset.del];
@@ -1255,6 +1314,14 @@ $('bSend').onclick = async () => {
   const ents = Object.values(cart).filter(c => itemOf(c.id));
   const nf = noteFor();
   if (nf && nf.length > 1500) { $('err').textContent = t('noteLong'); return; }
+  if (!useBal && !bureau && getTok() && cust) {   // carte prépayée : on demande avant d'envoyer
+    $('bSend').disabled = true;
+    try { const pr = await rpc('customer_packs', {p_token: getTok()}); cust.packs = (pr && pr.packs) || []; } catch (_) {}
+    refresh();
+    const sel = cartSel();
+    if (pkCan(sel) && pkAsked !== pkSig(sel) && !(await askUnits(sel))) return refresh();
+    refresh();
+  }
   $('bSend').disabled = true;
   $('bSend').textContent = lang === 'fr' ? '⏳ Envoi en cours…' : '⏳ قاعدين نبعثو…';
   const lines = ents.map(c => { const i = itemOf(c.id); return {id: i.id, name: i.name, nameFr: i.name_fr || '', price: i.price_millimes, ex: c.ex || 0, qty: c.qty, rem: c.rem}; });
@@ -1279,15 +1346,17 @@ $('bSend').onclick = async () => {
       } catch (e) { setTimeout(() => amsg({kind: 'info', icon: '🎁', title: lang === 'fr' ? 'Commande envoyée ✅' : 'الكوموند تبعثت ✅', msg: lang === 'fr' ? 'Votre solde cadeau n’a pas pu être utilisé. Dites-le au serveur.' : 'أما الرصيد ما تخصمش. قولّ للنادل.'}), 300); }
       useBal = false; loadMe().then(paintCard);
     }
-    if (usePack) {
+    const uses = pkSorted().filter(p => usePk[p.id] > 0).map(p => ({pack: p.id, units: usePk[p.id]}));
+    if (uses.length) {
       const o = orders[orders.length - 1];
       try {
         if (!appMode && !o.linked) { await rpc('customer_link_order', {p_token: getTok(), p_order: o.id}); o.linked = true; }
-        const u = await rpc('customer_use_pack', {p_token: getTok(), p_order: o.id, p_pack: usePack});
-        o.disc = Number(u && u.used) || 0;
+        const u = await rpc('customer_use_packs', {p_token: getTok(), p_order: o.id, p_uses: uses});
+        o.disc = Number(u && u.used) || 0; o.pk = Number(u && u.units) || 0;
       } catch (e) { setTimeout(() => amsg({kind: 'info', icon: '☕', title: lang === 'fr' ? 'Commande envoyée ✅' : 'الكوموند تبعثت ✅', msg: lang === 'fr' ? 'Votre carte n’a pas pu être utilisée. Dites-le au serveur.' : 'أما البطاقة ما تستعملتش. قوللها للسيرفور.'}), 400); }
-      usePack = false; loadMe().then(paintCard);
+      loadMe().then(paintCard);
     }
+    usePk = {}; pkAsked = '';
     saveOrders(); cart = {}; $('note').value = ''; linkOrders();
     renderMenu(); showMenuView(); window.scrollTo({top: 0, behavior: 'smooth'}); sentToast(); startMenuPoll();
   } catch (e) {
@@ -1316,7 +1385,7 @@ function paint() {
   $('oStatus').textContent = done ? (live.length ? STATUS.payee : STATUS.annulee) : (asked ? t('billReady') : livWay ? STATUS.livGo : bureau ? t('dvOrders') : t('tableOrders'));
   $('oLines').innerHTML = orders.map((o, i) =>
     `<div class="mute" style="margin:12px 4px 6px"><b>${t('orderN')}${i + 1}</b>${o.lab ? ' · ' + safe(o.lab) : ''} — <b${o.status === 'servie' && o.svc === 'liv' ? ' style="color:var(--green)"' : ''}>${safe(stTxt(o))}</b></div>` +
-    o.lines.map(l => `<div class="line"${o.status === 'annulee' ? ' style="opacity:.45"' : ''}>${(itemOf(l.id) || {}).image_url ? `<img src="${safe(itemOf(l.id).image_url)}" alt="">` : ''}<div class="nm"><b>${safe(lang === 'fr' && l.nameFr ? l.nameFr : l.name)}</b>${l.rem && l.rem.length ? `<span class="rm">${l.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}<small>${money(l.price + (l.ex || 0))}</small></div><b>× ${l.qty}</b></div>`).join('') + (o.disc && o.status !== 'annulee' ? `<div class="line" style="color:var(--green);font-weight:800"><div class="nm"><b>🎁 ${lang === 'fr' ? 'Solde cadeau utilisé' : 'رصيد الهدية'}</b></div><b>-${money(o.disc)}</b></div>` : '')
+    o.lines.map(l => `<div class="line"${o.status === 'annulee' ? ' style="opacity:.45"' : ''}>${(itemOf(l.id) || {}).image_url ? `<img src="${safe(itemOf(l.id).image_url)}" alt="">` : ''}<div class="nm"><b>${safe(lang === 'fr' && l.nameFr ? l.nameFr : l.name)}</b>${l.rem && l.rem.length ? `<span class="rm">${l.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}<small>${money(l.price + (l.ex || 0))}</small></div><b>× ${l.qty}</b></div>`).join('') + (o.disc && o.status !== 'annulee' ? `<div class="line" style="color:var(--green);font-weight:800"><div class="nm"><b>${o.pk ? '🎟️ ' + (lang === 'fr' ? 'Payé par la carte (' + o.pk + ')' : 'من البطاقة (' + o.pk + ')') : '🎁 ' + (lang === 'fr' ? 'Solde cadeau utilisé' : 'رصيد الهدية')}</b></div><b>-${money(o.disc)}</b></div>` : '')
   ).join('');
   $('oTotal').textContent = money(live.reduce((s, o) => s + o.total + (o.ex || 0) - (o.disc || 0), 0));
   $('bBill').classList.toggle('hide', done || asked || !!bureau || !!svc);

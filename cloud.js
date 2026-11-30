@@ -357,7 +357,7 @@
   const catOf = l => { const pid = l.menu_items && l.menu_items.local_id, it = pid && db.items.find(p => p.id === pid); return it ? (it.category || 'Boisson chaude') : ''; };
   async function showPending() {
     const r = await sb.from('orders')
-      .select('id,table_no,note,total_millimes,loyalty_used_millimes,order_lines(name,price_millimes,qty,menu_items(local_id))')
+      .select('id,table_no,note,total_millimes,loyalty_used_millimes,pack_used,order_lines(name,price_millimes,qty,menu_items(local_id))')
       .eq('status', 'nouvelle').order('created_at');
     if (r.error) return toast('ما تحمّلتش الكوموندات');
     if (!r.data.length) return toast('ما فماش كوموندات جدّد');
@@ -370,7 +370,13 @@
         if (left > 0) units.push('• ' + l.name + (left > 1 ? ' × ' + left : ''));
       });
       const lu = (o.loyalty_used_millimes || 0) / 1000;
-      const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + (lu ? '\n🎁 رصيد الوفاء: -' + money(lu) : '') + '\n\n' + money(o.total_millimes / 1000 + xTot - lu) + (xTot ? '  (' + money(xTot) + ' زيادات)' : '');
+      let discName = '🎁 رصيد الوفاء';
+      if (lu && o.pack_used) {   // خصم من بطاقة مسبقة الدفع : قداش من وحدة ومن أي بطاقة
+        const pu = await sb.rpc('owner_order_pack_uses', { p_order: o.id });
+        const w = ((!pu.error && pu.data) || []).map(u => u.units + ' ' + u.label).join(' + ');
+        discName = '🎟️ من البطاقة' + (w ? ' (' + w + ')' : '');
+      }
+      const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + (lu ? '\n' + discName + ': -' + money(lu) : '') + '\n\n' + money(o.total_millimes / 1000 + xTot - lu) + (xTot ? '  (' + money(xTot) + ' زيادات)' : '');
       let d;
       for (;;) {
         d = await dlg({ title: '📲 ' + tl(o.table_no), msg: txt, buttons: [{ t: 'قبول وزيد للطاولة', cls: 'gold', v: 'ok' }, { t: 'رفض', v: 'no' }, { t: 'بعد', v: null }] });
@@ -404,7 +410,7 @@
           if (left > 0) add('', left);
         });
         if (dv && dv.ic === '🛵' && !t.items.some(i => i.fee)) { const f = await askFee(tl(o.table_no)); if (f > 0) setFee(t, f); }   // frais de livraison demandés à l'acceptation
-        if (o.loyalty_used_millimes > 0) t.items.push({ pid: null, name: '🎁 رصيد الوفاء', price: -o.loyalty_used_millimes / 1000, q: 1, loy: true });   // remise choisie par le client, déjà déduite côté serveur
+        if (o.loyalty_used_millimes > 0) t.items.push({ pid: null, name: discName, price: -o.loyalty_used_millimes / 1000, q: 1, loy: true });   // remise choisie par le client, déjà déduite côté serveur
         persist();
       }
     }
@@ -792,7 +798,7 @@
       title: x.first_name + ' ' + x.last_name, msg: '📞 ' + x.phone, html,
       buttons: [{ t: '➕ زيد كاشي', cls: 'gold', v: 'add' }, { t: '➖ نحّي آخر كاشي', v: 'rm' }, { t: '🎁 زيد رصيد هدية', v: 'bal' }]
         .concat(live.length ? [{ t: '🗑️ نحّي رصيد هدية', v: 'del' }] : [])
-        .concat([{ t: '🎟️ بيع بطاقة', v: 'pack' }]).concat(inf.cups > 0 ? [{ t: '🗑️ ألغي بطاقة', v: 'vpack' }] : [])
+        .concat([{ t: '🎟️ بيع بطاقة', v: 'pack' }, { t: '🗂️ بطاقاتو (شوف / بدّل / نحّي)', v: 'cards' }])
         .concat([{ t: '🎁 استعمل الرصيد', v: 'use' }, { t: '💬 WhatsApp', v: 'wa' }, { t: 'سكّر', v: null }])
     });
     if (!d || !d.v) return;
@@ -800,7 +806,7 @@
     if (d.v === 'bal') await addBalanceDlg(x, inf);
     else if (d.v === 'del') await removeCreditDlg(x, live);
     else if (d.v === 'pack') await pkSell(x);
-    else if (d.v === 'vpack') await pkVoid(x);
+    else if (d.v === 'cards') await pkCards(x);
     else if (d.v === 'use') {
       if (!(inf.balance > 0)) toast('ما عندوش رصيد هدية');
       else {
@@ -888,12 +894,12 @@
 
   // ===== ☕ بطاقات القهاوي (Packs prépayés) : عروض بالأسعار، طلبات الحرفاء، بيع مباشر =====
   if (sec) sec.insertAdjacentHTML('beforeend',
-    '<div class="panel hide" id="pkP"><strong>🎟️ بطاقات القهاوي والأرتيكلات (5 / 10 / 20…)</strong><div class="mini" style="margin:6px 0">الحريف يشري بطاقة بسعر أقل (قهاوي ولا كريب ولا بيتزا…)، وفي كل كوموند يختار يستعمل وحدة منها. أنت تحدّد العروض والأسعار هنا، والحريف يطلب من المنيو (🎟️) وانت تفعّل كي يخلّص.</div>' +
+    '<div class="panel hide" id="pkP"><strong>🎟️ بطاقات القهاوي والأرتيكلات (5 / 10 / 20…)</strong><div class="mini" style="margin:6px 0">الحريف يشري بطاقة بسعر أقل (قهاوي ولا كريب ولا بيتزا…)، وفي كل كوموند يختار قداش من وحدة يستعمل. أنت تحدّد العروض والأسعار هنا، والحريف يطلب من المنيو (🎟️) وانت تفعّل كي يخلّص.</div>' +
     '<div class="mini" id="pkInfo" style="margin:6px 0;font-weight:700">…</div>' +
-    '<button class="btn gold" id="pkReq">⏳ طلبات الشراء</button><button class="btn light" id="pkOff">⚙️ عروض البطاقات والأسعار</button></div>');
+    '<button class="btn gold" id="pkReq">⏳ طلبات الشراء</button><button class="btn light" id="pkAll">🗂️ بطاقات الحرفاء</button><button class="btn light" id="pkOff">⚙️ عروض البطاقات والأسعار</button></div>');
   const toMm = v => Math.round(Number(String(v).replace(',', '.')) * 1000);
   const PM = [['cash', '💵 كاش'], ['card', '💳 كارت'], ['d17', '📱 D17'], ['flouci', '📲 Flouci']];
-  const pkMsg = m => /nombre_invalide/.test(m) ? 'عدد القهاوي غالط (من 1 حتى 100)' : /montant_invalide/.test(m) ? 'المبلغ غالط' : /portee_invalide/.test(m) ? 'نوع الأرتيكل غالط' : /demande_introuvable/.test(m) ? 'الطلب تبدّل ولا تلغى. حدّث القايمة' : /client_introuvable/.test(m) ? 'الحريف ما لقيناهش' : 'ما تمّتش العملية. عاود جرّب';
+  const pkMsg = m => /date_invalide/.test(m) ? 'مدة ولا تاريخ الصلوحية غالط' : /carte_introuvable/.test(m) ? 'البطاقة ما لقيناهاش. حدّث القايمة' : /nombre_invalide/.test(m) ? 'العدد غالط (من 1 حتى 100، والباقي ما يفوتش الجملة)' : /montant_invalide/.test(m) ? 'المبلغ غالط' : /portee_invalide/.test(m) ? 'نوع الأرتيكل غالط' : /demande_introuvable/.test(m) ? 'الطلب تبدّل ولا تلغى. حدّث القايمة' : /client_introuvable/.test(m) ? 'الحريف ما لقيناهش' : 'ما تمّتش العملية. عاود جرّب';
   let pkLast = null;
   async function pkRefresh() {
     if (!user || !$('pkInfo')) return;
@@ -920,19 +926,35 @@
   const pkIcon = c => /chaude/i.test(c) ? '☕' : /froide/i.test(c) ? '🥤' : /cr[eê]pe/i.test(c) ? '🥞' : /sandwich/i.test(c) ? '🥪' : /pizza/i.test(c) ? '🍕' : /petit/i.test(c) ? '🥐' : /box|offre/i.test(c) ? '🎁' : '🎟️';
   const pkScope = o => o.kind === 'cat' ? 'كل أرتيكلات «' + o.val + '»' : o.kind === 'item' ? 'أرتيكل واحد معيّن' : 'أي أرتيكل في الكوموند';
   const pkTitle = o => (o.icon || '☕') + ' ' + o.cups + ' ' + (o.label || 'قهاوي');
+  const pkDays = n => n ? 'صالحة ' + n + ' يوم' : 'بلا تاريخ انتهاء';
+  const pkYmd = d => d ? new Date(d).toLocaleDateString('en-CA') : '';   // AAAA-MM-JJ (heure locale)
+  const pkAfter = n => n ? pkYmd(Date.now() + n * 864e5) : '';
+  // تاريخ الصلوحية : يرجّع { until } (null = بلا تاريخ)، ولا null كان تلغى
+  async function pkAskUntil(title, cur) {
+    let inp;
+    const d = await dlg({ title, msg: 'البطاقة تبقى صالحة حتى آخر النهار الي تختارو',
+      html: '<input class="field" id="pkD" type="date" min="' + pkYmd(Date.now()) + '" value="' + safe(cur || '') + '">',
+      buttons: [{ t: '✅ أكّد التاريخ', cls: 'gold', v: 'ok' }, { t: '♾️ بلا تاريخ انتهاء', v: 'none' }, { t: 'إلغاء', v: null }],
+      onMount: w => { inp = w.querySelector('#pkD'); } });
+    if (!d || !d.v) return null;
+    if (d.v === 'none') return { until: null };
+    if (!inp.value) { toast('اختار تاريخ'); return pkAskUntil(title, cur); }
+    if (inp.value < pkYmd(Date.now())) { toast('التاريخ فات'); return pkAskUntil(title, cur); }
+    return { until: dIso(inp.value, true) };
+  }
   async function pkOffers() {
     const r = await sb.rpc('owner_pack_offers'); if (r.error) return toast('ما تحمّلتش العروض');
     const L = r.data || [];
     const d = await dlg({ title: '⚙️ عروض البطاقات', msg: L.length ? 'اضغط على عرض باش تبدّلو. الحرفاء يشوفو كان الـ ▶️ في المنيو' : 'ما فما حتى عرض. زيد الأول (مثلا 5 / 10 / 20 قهوة، ولا 5 كريب…)',
-      buttons: L.map((o, i) => ({ t: (o.active ? '▶️ ' : '⏸️ ') + pkTitle(o) + ' — ' + fmtM(o.price), v: i })).concat([{ t: '➕ عرض جديد', cls: 'gold', v: 'new' }, { t: 'سكّر', v: null }]) });
+      buttons: L.map((o, i) => ({ t: (o.active ? '▶️ ' : '⏸️ ') + pkTitle(o) + ' — ' + fmtM(o.price) + (o.valid_days ? ' · ⏳ ' + o.valid_days + ' يوم' : ''), v: i })).concat([{ t: '➕ عرض جديد', cls: 'gold', v: 'new' }, { t: 'سكّر', v: null }]) });
     if (!d || d.v == null) return pkRefresh();
     await pkEdit(d.v === 'new' ? null : L[d.v]);
     return pkOffers();
   }
-  const pkSave = (o, x) => sb.rpc('owner_save_pack_offer', { p_id: o ? o.id : null, p_cups: x.cups, p_price: x.price, p_cup_value: x.cup_value, p_active: x.active, p_label: x.label, p_icon: x.icon, p_kind: x.kind, p_val: x.val });
+  const pkSave = (o, x) => sb.rpc('owner_save_pack_offer', { p_id: o ? o.id : null, p_cups: x.cups, p_price: x.price, p_cup_value: x.cup_value, p_active: x.active, p_label: x.label, p_icon: x.icon, p_kind: x.kind, p_val: x.val, p_valid_days: x.valid_days || null });
   async function pkEdit(o) {
     if (o) {
-      const a = await dlg({ title: pkTitle(o) + ' — ' + fmtM(o.price), msg: pkScope(o) + '\nقيمة الوحدة: ' + fmtM(o.cup_value) + ' · ' + (o.active ? 'ظاهر للحرفاء' : 'موقّف'), buttons: [{ t: '✏️ بدّل', cls: 'gold', v: 'edit' }, { t: o.active ? '⏸️ وقّف' : '▶️ فعّل', v: 'tog' }, { t: '🗑️ نحّي', v: 'del' }, { t: 'رجوع', v: null }] });
+      const a = await dlg({ title: pkTitle(o) + ' — ' + fmtM(o.price), msg: pkScope(o) + '\nقيمة الوحدة: ' + fmtM(o.cup_value) + ' · ' + pkDays(o.valid_days) + ' · ' + (o.active ? 'ظاهر للحرفاء' : 'موقّف'), buttons: [{ t: '✏️ بدّل', cls: 'gold', v: 'edit' }, { t: o.active ? '⏸️ وقّف' : '▶️ فعّل', v: 'tog' }, { t: '🗑️ نحّي', v: 'del' }, { t: 'رجوع', v: null }] });
       if (!a || !a.v) return;
       if (a.v === 'tog') { const r = await pkSave(o, Object.assign({}, o, { active: !o.active })); return r.error && toast(pkMsg(r.error.message)); }
       if (a.v === 'del') { if (await askConfirm('نحّي العرض', 'البطاقات الي تباعت ما تتأثّرش.', 'نحّي')) { const r = await sb.rpc('owner_delete_pack_offer', { p_id: o.id }); if (r.error) toast(pkMsg(r.error.message)); } return; }
@@ -965,7 +987,10 @@
     const pr = await askText('💰 سعر البطاقة كاملة بالدينار', cups + ' × ' + fmtM(cvm) + ' = ' + fmtM(cups * cvm) + ' بالسعر العادي. اكتب السعر المخفّض (مثلا ' + ((cups * cvm * 0.85) / 1000).toFixed(3) + ')', o ? String(o.price / 1000) : '');
     if (pr === null) return; const prm = toMm(pr);
     if (!(prm >= 0) || isNaN(prm)) return toast('المبلغ غالط');
-    const r = await pkSave(o, { cups, price: prm, cup_value: cvm, active: o ? o.active : true, label, icon, kind, val });
+    const vd = await askText('⏳ مدة الصلوحية بالأيام', 'قداش من يوم تبقى البطاقة صالحة من نهار الخلاص؟ (مثلا 30). خليها فارغة ولا 0 = بلا تاريخ انتهاء', o && o.valid_days ? String(o.valid_days) : '');
+    if (vd === null) return; const days = vd.trim() === '' ? 0 : Number(vd.trim());
+    if (!(Number.isInteger(days) && days >= 0 && days <= 1825)) return toast('المدة غالطة (من 0 حتى 1825 يوم)');
+    const r = await pkSave(o, { cups, price: prm, cup_value: cvm, active: o ? o.active : true, label, icon, kind, val, valid_days: days || null });
     toast(r.error ? pkMsg(r.error.message) : '✅ تسجّل العرض');
   }
   async function pkRequests() {
@@ -975,7 +1000,7 @@
     const d = await dlg({ title: '⏳ طلبات شراء البطاقات', msg: 'الحريف يخلّص في الكاسة وانت تفعّل', buttons: L.map((x, i) => ({ t: x.first + ' ' + x.last + ' — ' + (x.icon || '☕') + ' ' + x.cups + ' ' + (x.label || 'قهاوي') + ' — ' + fmtM(x.price), v: i })).concat([{ t: 'سكّر', v: null }]) });
     if (!d || d.v == null) return;
     const x = L[d.v];
-    const a = await dlg({ title: x.first + ' ' + x.last, msg: '📞 ' + x.phone + '\n' + (x.icon || '☕') + ' ' + x.cups + ' ' + (x.label || 'قهاوي') + ' بـ ' + fmtM(x.price), buttons: [{ t: '✅ قبضت الفلوس — فعّل البطاقة', cls: 'gold', v: 'ok' }, { t: '🗑️ إلغاء الطلب', v: 'no' }, { t: 'رجوع', v: null }] });
+    const a = await dlg({ title: x.first + ' ' + x.last, msg: '📞 ' + x.phone + '\n' + (x.icon || '☕') + ' ' + x.cups + ' ' + (x.label || 'قهاوي') + ' بـ ' + fmtM(x.price) + '\n⏳ ' + pkDays(x.valid_days) + (x.valid_days ? ' (حتى ' + fD(pkAfter(x.valid_days)) + ')' : '') + '\nتنجم تبدّل التاريخ بعد من «بطاقات الحرفاء»', buttons: [{ t: '✅ قبضت الفلوس — فعّل البطاقة', cls: 'gold', v: 'ok' }, { t: '🗑️ إلغاء الطلب', v: 'no' }, { t: 'رجوع', v: null }] });
     if (a && a.v === 'ok') {
       const m = await pkPay(x.price); if (!m) return pkRequests();
       const q = await sb.rpc('owner_confirm_pack_request', { p_request: x.id });
@@ -992,22 +1017,58 @@
     const L = (g.data || []).filter(o => o.active);
     const d = await dlg({ title: '🎟️ بيع بطاقة — ' + x.first_name, msg: L.length ? 'اختار العرض' : 'ما فما حتى عرض. زيدو من الإعدادات', buttons: L.map((o, i) => ({ t: pkTitle(o) + ' — ' + fmtM(o.price), cls: i === 0 ? 'gold' : 'light', v: i })).concat([{ t: 'إلغاء', v: null }]) });
     if (!d || d.v == null) return;
-    const o = L[d.v], m = await pkPay(o.price); if (!m) return;
-    const r = await sb.rpc('owner_sell_pack', { p_customer: x.id, p_cups: o.cups, p_cup_value: o.cup_value, p_price: o.price, p_title: o.label, p_until: null, p_icon: o.icon, p_kind: o.kind, p_val: o.val });
+    const o = L[d.v], v = await pkAskUntil('⏳ صالحة حتى وقتاش؟', pkAfter(o.valid_days)); if (!v) return;
+    const m = await pkPay(o.price); if (!m) return;
+    const r = await sb.rpc('owner_sell_pack', { p_customer: x.id, p_cups: o.cups, p_cup_value: o.cup_value, p_price: o.price, p_title: o.label, p_until: v.until, p_icon: o.icon, p_kind: o.kind, p_val: o.val });
     if (r.error) return toast(pkMsg(r.error.message));
     pkBook(o.price, m, (o.icon || '☕') + ' بطاقة ' + o.label + ' — ' + x.first_name + ' ' + x.last_name + ' (' + o.cups + ')', 'pack-' + Date.now().toString(36));
     toast('✅ تفعّلت البطاقة وتسجّلت الفلوس في الصندوق');
   }
-  async function pkVoid(x) {
-    const r = await sb.rpc('owner_packs', { p_customer: x.id }); if (r.error) return toast('ما تحمّلتش');
-    const L = (r.data || []).filter(p => p.left > 0);
-    if (!L.length) return toast('ما عندوش بطاقة');
-    const d = await dlg({ title: '🗑️ ألغي بطاقة', msg: 'الوحدات الباقية تتصفّر. الفلوس ما ترجعش أوتوماتيك.', buttons: L.map((p, i) => ({ t: (p.title || 'قهاوي') + ' — ' + p.left + '/' + p.total + ' باقية', v: i })).concat([{ t: 'رجوع', v: null }]) });
+  // ===== 🗂️ بطاقات الحرفاء : شوف، بدّل، نحّي (x = حريف واحد، ولا الكل) =====
+  const PK_ST = { active: '🟢', empty: '⚪ كملت', expired: '🔴 انتهت' };
+  const pkUntilTxt = p => p.until ? 'حتى ' + fD(p.until) : 'بلا تاريخ';
+  async function pkCards(x, all, q) {
+    const r = await sb.rpc('owner_all_packs', { p_customer: x ? x.id : null, p_all: !!all });
+    if (r.error) return toast('ما تحمّلتش البطاقات');
+    const norm = t => String(t || '').toLowerCase();
+    const L = (r.data || []).filter(p => !q || norm(p.first + ' ' + p.last + ' ' + p.phone).includes(norm(q)));
+    const btns = L.map((p, i) => ({ t: PK_ST[p.state] + ' ' + (x ? '' : p.first + ' ' + p.last + ' — ') + (p.icon || '☕') + ' ' + p.label + ' ' + p.left + '/' + p.total + ' · ' + pkUntilTxt(p), v: i }));
+    if (!x) btns.push({ t: q ? '✖️ نحّي البحث «' + q + '»' : '🔎 لوّج على حريف', v: 'find' });
+    btns.push({ t: all ? '🟢 الصالحة برك' : '📜 ورّي الكل (الكاملة والمنتهية)', v: 'all' }, { t: 'رجوع', v: null });
+    const d = await dlg({ title: x ? '🗂️ بطاقات ' + x.first_name : '🗂️ بطاقات الحرفاء (' + L.length + ')', msg: L.length ? 'اضغط على بطاقة باش تبدّلها ولا تنحيها' : all ? 'ما فما حتى بطاقة' : 'ما فما حتى بطاقة صالحة', buttons: btns });
     if (!d || d.v == null) return;
-    if (!(await askConfirm('ألغي البطاقة', 'متأكد؟', 'ألغي'))) return;
-    const q = await sb.rpc('owner_void_pack', { p_pack: L[d.v].id }); toast(q.error ? 'ما تلغاتش' : 'تلغات البطاقة');
+    if (d.v === 'all') return pkCards(x, !all, q);
+    if (d.v === 'find') {
+      if (q) return pkCards(x, all);
+      const t = await askText('🔎 البحث', 'الإسم ولا اللقب ولا التلفون', '');
+      return pkCards(x, all, t || undefined);
+    }
+    await pkCard(L[d.v]);
+    return pkCards(x, all, q);
+  }
+  async function pkCard(p) {
+    const a = await dlg({ title: (p.icon || '☕') + ' ' + p.label + ' — ' + p.first + ' ' + p.last,
+      msg: '📞 ' + p.phone + '\nالباقي: ' + p.left + ' من ' + p.total + '\nالصلوحية: ' + pkUntilTxt(p) + (p.state === 'expired' ? ' (انتهت)' : '') + '\nقيمة الوحدة: ' + fmtM(p.cup_value) + '\nتشرات: ' + fD(p.created) + ' بـ ' + fmtM(p.price),
+      buttons: [{ t: '🔢 بدّل العدد', cls: 'gold', v: 'num' }, { t: '📅 بدّل تاريخ الصلوحية', v: 'date' }, { t: '🗑️ نحّي البطاقة', v: 'del' }, { t: 'رجوع', v: null }] });
+    if (!a || !a.v) return;
+    let r;
+    if (a.v === 'del') {
+      if (!(await askConfirm('نحّي البطاقة', 'نحّي بطاقة «' + p.label + '» متاع ' + p.first + '؟' + (p.left > 0 ? '\n' + p.left + ' وحدة باقية باش تضيع.' : '') + '\nالفلوس ما ترجعش أوتوماتيك: كان رجّعتهالو سجّلها في الصندوق.', 'نحّي'))) return;
+      r = await sb.rpc('owner_delete_pack', { p_pack: p.id });
+    } else if (a.v === 'num') {
+      const t = await askText('🔢 جملة الوحدات في البطاقة', 'من 1 حتى 100', String(p.total)); if (t === null) return;
+      const total = Number(t); if (!(Number.isInteger(total) && total >= 1 && total <= 100)) return toast('عدد غالط');
+      const l = await askText('🔢 قداش باقي للحريف؟', 'من 0 حتى ' + total, String(Math.min(p.left, total))); if (l === null) return;
+      const left = Number(l); if (l.trim() === '' || !(Number.isInteger(left) && left >= 0 && left <= total)) return toast('عدد غالط');
+      r = await sb.rpc('owner_update_pack', { p_pack: p.id, p_left: left, p_total: total, p_until: null, p_set_until: false });
+    } else {
+      const v = await pkAskUntil('📅 صالحة حتى وقتاش؟', pkYmd(p.until)); if (!v) return;
+      r = await sb.rpc('owner_update_pack', { p_pack: p.id, p_left: p.left, p_total: p.total, p_until: v.until, p_set_until: true });
+    }
+    toast(r.error ? pkMsg(r.error.message) : a.v === 'del' ? '🗑️ تنحّات البطاقة' : '✅ تبدّلت البطاقة');
   }
   $('pkReq').onclick = pkRequests;
+  $('pkAll').onclick = () => pkCards(null);
   $('pkOff').onclick = pkOffers;
 
   // ===== 🎉 Happy Hour : manuel (avec durée) ou programmé (jours + heures, heure de Tunis) ; le serveur applique le prix aux commandes QR =====
