@@ -284,21 +284,53 @@ header p{margin:2px 0 0;font-size:12px}
 .bar #fabPack:active{transform:scale(.94)}
 .bar #fabPack b{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#146b2c;color:#fff;font:800 11px/20px Cairo,sans-serif;text-align:center;border:2px solid #fff}
 .bar #fabPack b.hide{display:none}
-#pkw{position:fixed;inset:0;z-index:60;background:#0008;display:flex;align-items:flex-end;justify-content:center}
-#pkw .pks{width:100%;max-width:640px;max-height:86vh;overflow:auto;background:#fffaf0;color:var(--ink);border-radius:22px 22px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px #0006;font-family:Cairo,system-ui,sans-serif}
-#pkw h3{margin:0 0 8px;font-size:19px}
-#pkw .pkc{background:#07193a;color:#ffe6a6;border:2px solid var(--gold);border-radius:16px;padding:12px;margin:8px 0}
-#pkw .pkn{font:800 34px/1 Cairo,sans-serif;color:#fff}
-#pkw .pkd{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
-#pkw .pkd i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;border:2px dashed #e7bd62;color:#e7bd62}
-#pkw .pkd i.on{background:#e7bd62;color:#07193a;border:2px solid #e7bd62}
-#pkw .pko{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
-#pkw .pko b{font-size:17px}
-#pkw .pko small{display:block;color:var(--muted);font-size:12px}
-#pkw .pko .ok{color:var(--green);font-weight:800}
-#pkw .pkw2{background:#fff3d6;border:1.5px solid var(--gold);border-radius:14px;padding:10px 12px;margin:8px 0;font-weight:700}
-#pkw button.pb{min-height:42px;padding:0 16px;border-radius:12px;border:0;background:linear-gradient(#ffe6a6,#dcaa49);color:#07193a;font:800 15px Cairo,sans-serif;cursor:pointer}
-#pkw button.pl{width:100%;min-height:44px;margin-top:8px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:700 15px Cairo,sans-serif;cursor:pointer}
+#pkw{position:fixed;inset:0;z-index:60;background:rgba(4,21,58,.72);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);display:flex;align-items:flex-end;justify-content:center;animation:pkF .2s ease-out}
+#pkw .pks{position:relative;width:100%;max-width:640px;max-height:90vh;overflow:auto;background:linear-gradient(180deg,#fffaf0,#f7ecd3);color:#0b1a36;border-radius:26px 26px 0 0;padding:0 14px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.45);font-family:Cairo,system-ui,sans-serif;animation:pkU .28s cubic-bezier(.2,.8,.2,1)}
+#pkw .pkh{position:sticky;top:0;z-index:2;margin:0 -14px 6px;padding:14px 16px 10px;background:linear-gradient(180deg,#07193a,#0d2656);color:#ffe6a6;border-radius:26px 26px 0 0;text-align:center;border-bottom:2px solid #e7bd62}
+#pkw .pkh small{display:block;letter-spacing:5px;font:400 11px Georgia,serif;color:#e7bd62;opacity:.9}
+#pkw .pkh h3{margin:2px 0 0;font:800 20px/1.3 Cairo,sans-serif;color:#ffe6a6}
+#pkw .pkx{position:absolute;top:10px;left:12px;width:34px;height:34px;border-radius:50%;border:1.5px solid #e7bd62;background:transparent;color:#ffe6a6;font-size:16px;cursor:pointer;display:grid;place-items:center;padding:0}
+#pkw .pksec{margin:16px 2px 8px;font:800 13px Cairo,sans-serif;color:#8a5f2b;letter-spacing:.3px;display:flex;align-items:center;gap:10px}
+#pkw .pksec:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#e7bd62,transparent)}
+#pkw .pcard{position:relative;overflow:hidden;border-radius:20px;padding:14px 14px 12px;margin:10px 0;color:#fff3d6;background:radial-gradient(120% 140% at 100% 0%,#1b3d7a 0%,#0d2656 45%,#07193a 100%);border:1.5px solid #e7bd62;box-shadow:0 10px 24px -8px rgba(7,25,58,.6),inset 0 0 0 1px rgba(255,230,166,.18)}
+#pkw .pcard:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 2px,transparent 2px 14px);pointer-events:none}
+#pkw .pcard:after{content:"";position:absolute;top:-40%;left:-60%;width:40%;height:180%;background:linear-gradient(90deg,transparent,rgba(255,230,166,.22),transparent);transform:rotate(18deg);animation:pkS 5.5s ease-in-out infinite;pointer-events:none}
+#pkw .pc-top{position:relative;display:flex;align-items:center;gap:12px}
+#pkw .pc-ic{flex:0 0 52px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:radial-gradient(circle at 30% 30%,#fff1c4,#dcaa49);box-shadow:0 0 0 3px rgba(231,189,98,.25),0 4px 10px rgba(0,0,0,.35)}
+#pkw .pc-t{flex:1;min-width:0}
+#pkw .pc-t b{display:block;font:800 18px/1.25 Cairo,sans-serif;color:#ffe6a6;overflow-wrap:anywhere}
+#pkw .pc-t small{display:block;font-size:12px;opacity:.8;margin-top:1px}
+#pkw .pc-n{text-align:center;line-height:1}
+#pkw .pc-n strong{display:block;font:800 34px/1 Cairo,sans-serif;color:#fff}
+#pkw .pc-n small{font-size:12px;opacity:.75}
+#pkw .pc-dots{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 10px}
+#pkw .pc-dots i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px}
+#pkw .pc-dots i.on{background:radial-gradient(circle at 30% 30%,#fff1c4,#dcaa49);box-shadow:0 2px 6px rgba(0,0,0,.35)}
+#pkw .pc-dots i.off{border:1.5px dashed rgba(231,189,98,.5);opacity:.55}
+#pkw .pc-ft{position:relative;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#ffe6a6;opacity:.9;border-top:1px dashed rgba(231,189,98,.4);padding-top:8px}
+#pkw .pwait{display:flex;gap:10px;align-items:center;background:#fff6dc;border:1.5px dashed #c8942f;border-radius:16px;padding:12px 14px;margin:10px 0;font-weight:700;line-height:1.55}
+#pkw .pwait span{font-size:26px}
+#pkw .po{position:relative;display:flex;align-items:center;gap:12px;background:#fff;border:1.5px solid #ecdcb8;border-radius:18px;padding:14px 12px;margin:12px 0;box-shadow:0 6px 16px -10px rgba(7,25,58,.45)}
+#pkw .po.best{border-color:#e7bd62;background:linear-gradient(180deg,#fffdf6,#fff3d6);box-shadow:0 10px 22px -10px rgba(176,117,42,.65)}
+#pkw .po-badge{position:absolute;top:-11px;right:14px;background:linear-gradient(#ffe6a6,#dcaa49);color:#07193a;font:800 11px Cairo,sans-serif;padding:3px 10px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#pkw .po-ic{flex:0 0 46px;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:#07193a;box-shadow:inset 0 0 0 1.5px #e7bd62}
+#pkw .po-m{flex:1;min-width:0}
+#pkw .po-m b{display:block;font:800 17px/1.25 Cairo,sans-serif;overflow-wrap:anywhere}
+#pkw .po-m small{display:block;color:#7a6a55;font-size:11.5px}
+#pkw .po-p{display:flex;align-items:baseline;gap:8px;margin-top:2px}
+#pkw .po-p strong{font:800 18px Cairo,sans-serif;color:#146b2c}
+#pkw .po-p s{color:#a08e72;font-size:12.5px}
+#pkw .po-r{display:flex;flex-direction:column;align-items:center;gap:6px}
+#pkw .po-save{background:#e8f3ec;color:#146b2c;border:1px solid #b9dbc7;border-radius:999px;padding:1px 9px;font:800 12px Cairo,sans-serif}
+#pkw button.pb{min-height:42px;min-width:84px;padding:0 18px;border-radius:14px;border:1.5px solid #fff1c4;background:linear-gradient(#ffe6a6,#dcaa49);color:#07193a;font:800 15px Cairo,sans-serif;cursor:pointer;box-shadow:0 4px 10px -4px rgba(176,117,42,.8)}
+#pkw button.pb:active{transform:scale(.96)}
+#pkw button.pl{width:100%;min-height:44px;margin-top:10px;border-radius:14px;border:1.5px solid #e1cfa6;background:transparent;color:#5b4a33;font:700 15px Cairo,sans-serif;cursor:pointer}
+#pkw .pnote{font-size:12px;color:#7a6a55;text-align:center;margin:10px 4px 0;line-height:1.6}
+#pkw .pempty{text-align:center;padding:24px 10px;color:#7a6a55;font-weight:700}
+@keyframes pkU{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes pkF{from{opacity:0}to{opacity:1}}
+@keyframes pkS{0%,60%{left:-60%}100%{left:130%}}
+@media (prefers-reduced-motion:reduce){#pkw,#pkw .pks,#pkw .pcard:after{animation:none}}
 .packbtn{width:100%;margin:8px 0 4px;padding:10px;border-radius:12px;border:1.5px dashed #b0752a;background:#fff3d6;color:#7a4a12;font:inherit;font-weight:800;cursor:pointer}.packbtn.on{background:#b0752a;color:#fff;border-style:solid}
 </style>
 </head>
@@ -685,17 +717,26 @@ try { guest = sessionStorage.getItem('almas_guest') === '1'; } catch (_) {}
 const setGuest = v => { guest = v; try { v ? sessionStorage.setItem('almas_guest', '1') : sessionStorage.removeItem('almas_guest'); } catch (_) {} };
 
 // ===== ☕ Carte prépayée (5 / 10 / 20 cafés à prix réduit) : le client demande, la caisse encaisse et active ; le serveur déduit (customer_use_pack) =====
-const packCups = () => { const me = !bureau && cust && cust.me; return me && me.cups > 0 ? Number(me.cups) : 0; };
+const packList = () => (!bureau && cust && cust.packs) || [];
+const packCups = () => packList().reduce((a, p) => a + (Number(p.left) || 0), 0);
+const packElig = (p, sel) => sel.filter(x => p.kind === 'cat' ? x.i.category === p.val : p.kind === 'item' ? String(x.i.id) === String(p.val) : true);
+const packSync = sel => { if (usePack) { const p = packList().find(q => q.id === usePack); if (!p || !(p.left > 0) || !packElig(p, sel).length) usePack = false; } };
 const packDisc = sel => {
-  if (!usePack || !packCups()) return 0;
-  const v = Number(cust.me.cup_value) || 0, mx = sel.reduce((m, x) => Math.max(m, x.i.price_millimes), 0), tot = sel.reduce((a, x) => a + x.i.price_millimes * x.c.qty, 0);
-  return Math.max(0, Math.min(v, mx, tot));
+  if (!usePack) return 0;
+  const p = packList().find(q => q.id === usePack); if (!p) return 0;
+  const E = packElig(p, sel); if (!E.length) return 0;
+  const mx = E.reduce((m, x) => Math.max(m, x.i.price_millimes), 0), tot = sel.reduce((a, x) => a + x.i.price_millimes * x.c.qty, 0);
+  return Math.max(0, Math.min(Number(p.cup_value) || 0, mx, tot));
 };
 const packRow = sel => {
-  const n = packCups(); if (!n) return '';
-  const d = packDisc(sel), fr = lang === 'fr';
-  return `<button type="button" data-pack class="packbtn${usePack ? ' on' : ''}">☕ ${usePack ? '✅ ' : ''}${fr ? 'Utiliser un café de ma carte' : 'استعمل قهوة من بطاقتي'} (${fr ? n + ' restant' + (n > 1 ? 's' : '') : 'باقي ' + n})</button>`
-    + (usePack && d ? `<div class="tot" style="color:var(--green)"><span>☕ ${fr ? 'Café offert' : 'قهوة من البطاقة'}</span><span>-${money(d)}</span></div>` : '');
+  const fr = lang === 'fr', all = packList().filter(p => p.left > 0); if (!all.length) return '';
+  let h = '';
+  all.forEach(p => {
+    if (packElig(p, sel).length) { const on = usePack === p.id; h += `<button type="button" data-pack="${p.id}" class="packbtn${on ? ' on' : ''}">${p.icon || '☕'} ${on ? '✅ ' : ''}${fr ? 'Utiliser 1 sur « ' + safe(p.label) + ' »' : 'استعمل وحدة من «' + safe(p.label) + '»'} (${fr ? p.left + ' restant' + (p.left > 1 ? 's' : '') : 'باقي ' + p.left})</button>`; }
+    else h += `<div class="mute" style="font-size:12px;margin:6px 2px">${p.icon || '🎟️'} ${fr ? 'Votre carte « ' + safe(p.label) + ' » : ajoutez cet article au panier pour l’utiliser.' : 'عندك بطاقة «' + safe(p.label) + '»: زيد هالأرتيكل للسلة باش تستعملها.'}</div>`;
+  });
+  const d = packDisc(sel), pk = packList().find(q => q.id === usePack);
+  return h + (usePack && d ? `<div class="tot" style="color:var(--green)"><span>${pk && pk.icon || '☕'} ${fr ? 'Offert par la carte' : 'من البطاقة'}</span><span>-${money(d)}</span></div>` : '');
 };
 function packFab() {
   const b = $('fabPack'); if (!b) return;
@@ -712,30 +753,42 @@ const packErr = m => {
 async function openPack() {
   const fr = lang === 'fr';
   if (!getTok()) {
-    if (await amsg({kind: 'ask', icon: '🎟️', title: fr ? 'Carte prépayée' : 'بطاقة القهاوي', msg: fr ? 'Connectez-vous (ou créez un compte) pour acheter et utiliser votre carte de cafés.' : 'لازم تدخل بكونتيك (ولا تسجّل) باش تشري وتستعمل بطاقة القهاوي.', yes: fr ? 'Se connecter' : 'ادخل', no: fr ? 'Plus tard' : 'موش توّا'})) { setGuest(false); auTab = 'login'; showAuth(); }
+    if (await amsg({kind: 'ask', icon: '🎟️', title: fr ? 'Cartes prépayées' : 'بطاقات الماس', msg: fr ? 'Connectez-vous (ou créez un compte) pour acheter et utiliser vos cartes.' : 'لازم تدخل بكونتيك (ولا تسجّل) باش تشري وتستعمل بطاقاتك.', yes: fr ? 'Se connecter' : 'ادخل', no: fr ? 'Plus tard' : 'موش توّا'})) { setGuest(false); auTab = 'login'; showAuth(); }
     return;
   }
   let offers, st;
   try { [offers, st] = await Promise.all([rpc('customer_pack_offers', {}), rpc('customer_packs', {p_token: getTok()})]); }
   catch (e) { return amsg({kind: 'sorry', msg: packErr(e.message || '')}); }
   offers = offers || []; st = st || {};
+  if (cust) { cust.packs = st.packs || []; packFab(); }
   const old = $('pkw'); if (old) old.remove();
   const w = document.createElement('div'); w.id = 'pkw';
-  const cups = Number(st.cups) || 0, total = (st.packs || []).reduce((a, p) => a + p.total, 0), pend = st.pending;
-  const until = p => p.until ? (fr ? ' · jusqu’au ' : ' · حتى ') + new Date(p.until).toLocaleDateString(fr ? 'fr-FR' : 'ar-TN') : '';
-  let h = `<div class="pks" role="dialog" aria-modal="true"><h3>🎟️ ${fr ? 'Ma carte de cafés' : 'بطاقة القهاوي'}</h3>`;
-  if (cups > 0) {
-    h += `<div class="pkc"><div class="pkn">${cups} <span style="font-size:15px;font-weight:700">${fr ? 'café' + (cups > 1 ? 's' : '') + ' restant' + (cups > 1 ? 's' : '') : 'قهوة باقية'}</span></div>`
-      + `<div class="pkd">${Array.from({length: Math.min(total || cups, 40)}, (_, i) => `<i class="${i < cups ? 'on' : ''}">${i < cups ? '☕' : ''}</i>`).join('')}</div>`
-      + (st.packs || []).map(p => `<div style="font-size:13px">${p.left}/${p.total}${safe(until(p))}</div>`).join('')
-      + `<div style="font-size:12px;margin-top:6px;opacity:.85">${fr ? 'Dans le panier : « Utiliser un café de ma carte » (couvre jusqu’à ' + money(st.cup_value) + ' de la boisson la plus chère).' : 'في السلة اضغط «استعمل قهوة من بطاقتي»: القهوة تغطّي حتى ' + money(st.cup_value) + ' من أغلى مشروب في الكوموند.'}</div></div>`;
+  const packs = st.packs || [], pend = st.pending;
+  const scope = o => o.kind === 'cat' ? (fr ? 'Tous les articles « ' + safe(o.val) + ' »' : 'كل أرتيكلات «' + safe(o.val) + '»') : o.kind === 'item' ? (fr ? 'Un article précis' : 'أرتيكل واحد معيّن') : (fr ? 'Tout article de la commande' : 'أي أرتيكل في الكوموند');
+  const until = p => p.until ? (fr ? 'Valable jusqu’au ' : 'صالحة حتى ') + new Date(p.until).toLocaleDateString(fr ? 'fr-FR' : 'ar-TN') : (fr ? 'Sans limite de date' : 'بلا تاريخ انتهاء');
+  const bestIdx = (() => { let b = -1, m = 0; offers.forEach((o, i) => { const r = o.cups * o.cup_value; const pc = r > 0 ? (r - o.price) / r : 0; if (pc > m) { m = pc; b = i; } }); return offers.length > 1 ? b : -1; })();
+  let h = `<div class="pks" role="dialog" aria-modal="true"><div class="pkh"><small>A L M A S</small><h3>🎟️ ${fr ? 'Mes cartes' : 'بطاقاتي'}</h3><button type="button" class="pkx" data-pclose aria-label="close">✕</button></div>`;
+  if (packs.length) {
+    h += `<div class="pksec">${fr ? 'Mes cartes actives' : 'بطاقاتي الحالية'}</div>`;
+    packs.forEach(p => {
+      const n = Math.min(Number(p.total) || 0, 30);
+      h += `<div class="pcard"><div class="pc-top"><div class="pc-ic">${p.icon || '☕'}</div><div class="pc-t"><b>${safe(p.label)}</b><small>${scope(p)}</small></div><div class="pc-n" dir="ltr"><strong>${p.left}</strong><small>/ ${p.total}</small></div></div>`
+        + `<div class="pc-dots">${Array.from({length: n}, (_, i) => i < p.left ? `<i class="on">${p.icon || '☕'}</i>` : '<i class="off"></i>').join('')}</div>`
+        + `<div class="pc-ft"><span>${fr ? 'Couvre jusqu’à ' : 'تغطّي حتى '}${money(p.cup_value)}${fr ? ' par unité' : ' للوحدة'}</span><span>${until(p)}</span></div></div>`;
+    });
+    h += `<div class="pnote">${fr ? 'Dans le panier, appuyez sur « Utiliser » pour déduire une unité de votre carte.' : 'في السلة اضغط «استعمل» باش تنقص وحدة من بطاقتك.'}</div>`;
   }
-  if (pend) h += `<div class="pkw2">⏳ ${fr ? 'Demande en attente : ' + pend.cups + ' cafés pour ' + money(pend.price) + '. Passez à la caisse pour payer, elle sera activée.' : 'طلبك معلّق: ' + pend.cups + ' قهاوي بـ ' + money(pend.price) + '. امشي للكاسة وخلّص، وتتفعّل البطاقة.'}</div><button type="button" class="pl" data-pcancel>${fr ? 'Annuler ma demande' : 'إلغاء الطلب'}</button>`;
+  if (pend) h += `<div class="pksec">${fr ? 'Demande en cours' : 'طلب في الانتظار'}</div><div class="pwait"><span>⏳</span><div>${pend.icon || '☕'} ${pend.cups} ${safe(pend.label || '')} — ${money(pend.price)}<div style="font-weight:600;font-size:13px;color:#7a5a1a">${fr ? 'Passez à la caisse pour payer : la carte sera activée.' : 'امشي للكاسة وخلّص، وبطاقتك تتفعّل.'}</div></div></div><button type="button" class="pl" data-pcancel>${fr ? 'Annuler ma demande' : 'إلغاء الطلب'}</button>`;
   else if (offers.length) {
-    h += `<h3 style="margin-top:14px">${cups > 0 ? (fr ? 'Recharger' : 'زيد بطاقة أخرى') : (fr ? 'Acheter une carte' : 'اشري بطاقة')}</h3>`
-      + offers.map(o => { const reg = o.cups * o.cup_value, save = reg - o.price; return `<div class="pko"><div><b>☕ ${o.cups} ${fr ? 'cafés' : 'قهاوي'}</b><small>${money(o.price)}${save > 0 ? ` · <span class="ok">${fr ? 'vous économisez ' : 'تربح '}${money(save)}</span>` : ''}</small></div><button type="button" class="pb" data-poffer="${o.id}">${fr ? 'Acheter' : 'اشري'}</button></div>`; }).join('')
-      + `<div class="mute" style="font-size:12px">${fr ? 'Le paiement se fait à la caisse : la carte est activée dès que vous payez.' : 'الخلاص يكون في الكاسة: البطاقة تتفعّل كي تخلّص.'}</div>`;
-  } else if (!cups) h += `<div class="pkw2">${fr ? 'Aucune carte disponible pour le moment.' : 'ما فما حتى بطاقة معروضة توّا.'}</div>`;
+    h += `<div class="pksec">${packs.length ? (fr ? 'Ajouter une carte' : 'زيد بطاقة أخرى') : (fr ? 'Choisissez votre carte' : 'اختار بطاقتك')}</div>`;
+    offers.forEach((o, i) => {
+      const reg = o.cups * o.cup_value, save = reg - o.price, pc = reg > 0 ? Math.round(save / reg * 100) : 0;
+      h += `<div class="po${i === bestIdx ? ' best' : ''}">${i === bestIdx ? `<span class="po-badge">✨ ${fr ? 'Meilleure valeur' : 'الأحسن قيمة'}</span>` : ''}<div class="po-ic">${o.icon || '☕'}</div>`
+        + `<div class="po-m"><b>${o.cups} ${safe(o.label)}</b><small>${scope(o)}</small><div class="po-p"><strong>${money(o.price)}</strong>${save > 0 ? `<s>${money(reg)}</s>` : ''}</div><small>${money(Math.round(o.price / o.cups))}${fr ? ' / unité' : ' للوحدة'}</small></div>`
+        + `<div class="po-r">${pc > 0 ? `<span class="po-save" dir="ltr">-${pc}%</span>` : ''}<button type="button" class="pb" data-poffer="${o.id}">${fr ? 'Acheter' : 'اشري'}</button></div></div>`;
+    });
+    h += `<div class="pnote">${fr ? 'Le paiement se fait à la caisse : la carte est activée dès que vous payez.' : 'الخلاص يكون في الكاسة: البطاقة تتفعّل كي تخلّص.'}</div>`;
+  } else if (!packs.length) h += `<div class="pempty">🎟️<br>${fr ? 'Aucune carte disponible pour le moment.' : 'ما فما حتى بطاقة معروضة توّا.'}</div>`;
   h += `<button type="button" class="pl" data-pclose>${fr ? 'Fermer' : 'سكّر'}</button></div>`;
   w.innerHTML = h; document.body.appendChild(w);
   const close = () => w.remove();
@@ -745,7 +798,7 @@ async function openPack() {
     if (c) { try { await rpc('customer_cancel_pack_request', {p_token: getTok()}); } catch (_) {} close(); return openPack(); }
     const b = e.target.closest('[data-poffer]'); if (!b) return;
     const o = offers.find(x => x.id === b.dataset.poffer); if (!o) return;
-    if (!(await amsg({kind: 'ask', icon: '☕', title: fr ? 'Confirmer' : 'تأكيد الطلب', msg: fr ? o.cups + ' cafés pour ' + money(o.price) + '.\nVous payez à la caisse.' : o.cups + ' قهاوي بـ ' + money(o.price) + '.\nتخلّص في الكاسة.', yes: fr ? 'Oui, je veux' : 'إيه نحبها', no: fr ? 'Non' : 'لا'}))) return;
+    if (!(await amsg({kind: 'ask', icon: o.icon || '🎟️', title: fr ? 'Confirmer' : 'تأكيد الطلب', msg: fr ? o.cups + ' ' + o.label + ' pour ' + money(o.price) + '.\nVous payez à la caisse.' : o.cups + ' ' + o.label + ' بـ ' + money(o.price) + '.\nتخلّص في الكاسة.', yes: fr ? 'Oui, je veux' : 'إيه نحبها', no: fr ? 'Non' : 'لا'}))) return;
     try { await rpc('customer_request_pack', {p_token: getTok(), p_offer: o.id}); }
     catch (er) { return amsg({kind: 'sorry', msg: packErr(er.message || '')}); }
     close(); await amsg({kind: 'info', icon: '🎟️', msg: fr ? 'Demande envoyée ✅\nPassez à la caisse pour payer, votre carte sera activée.' : 'الطلب تبعث ✅\nامشي للكاسة وخلّص، وبطاقتك تتفعّل.'}); openPack();
@@ -757,8 +810,8 @@ const setTok = v => { try { v ? localStorage.setItem(CK, v) : localStorage.remov
 const digits8 = s => String(s || '').replace(/\D/g, '').slice(-8);
 async function loadMe() {
   const tk = getTok(); if (!tk) { cust = null; return null; }
-  try { cust = {token: tk, me: await rpc('customer_me', {p_token: tk})}; }
-  catch (e) { if (/session_invalide/.test(e.message)) { setTok(''); cust = null; } else cust = {token: tk, me: cust && cust.me || null}; }   // réseau coupé : on garde la session
+  try { cust = {token: tk, me: await rpc('customer_me', {p_token: tk}), packs: (cust && cust.packs) || []}; try { const pr = await rpc('customer_packs', {p_token: tk}); cust.packs = (pr && pr.packs) || []; } catch (_) {} }
+  catch (e) { if (/session_invalide/.test(e.message)) { setTok(''); cust = null; } else cust = {token: tk, me: cust && cust.me || null, packs: (cust && cust.packs) || []}; }   // réseau coupé : on garde la session
   return cust && cust.me;
 }
 function paintCard() {
@@ -1013,6 +1066,7 @@ function refresh() {
     el.classList.toggle('on', q > 0); bd.classList.toggle('hide', !q); bd.textContent = q;
   });
   const sel = Object.entries(cart).map(([k, c]) => ({k, c, i: itemOf(c.id)})).filter(x => x.i);
+  packSync(sel);
   const cb = $('cartBox');
   if (!sel.length) cartOpen = false;
   cb.classList.toggle('hide', !sel.length || !cartOpen); cb.classList.toggle('pop', cartOpen); $('cbBk').classList.toggle('hide', !sel.length || !cartOpen);
@@ -1155,7 +1209,7 @@ $('cartBox').onclick = e => {
   if (e.target.closest('[data-close]')) { cartOpen = false; return refresh(); }
   if (e.target.closest('[data-go]')) { cartOpen = false; refresh(); return $('bSend').click(); }
   if (e.target.closest('[data-bal]')) { useBal = !useBal; if (useBal) usePack = false; return refresh(); }
-  if (e.target.closest('[data-pack]')) { usePack = !usePack; if (usePack) useBal = false; return refresh(); }
+  const pb = e.target.closest('[data-pack]'); if (pb) { usePack = usePack === pb.dataset.pack ? false : pb.dataset.pack; if (usePack) useBal = false; return refresh(); }
   const inc = e.target.closest('[data-inc]'), del = e.target.closest('[data-del]');
   if (inc) { const c = cart[inc.dataset.inc]; if (c) return addCart(itemOf(c.id), c.rem, c.ex); }
   if (del) delete cart[del.dataset.del];
@@ -1225,11 +1279,11 @@ $('bSend').onclick = async () => {
       } catch (e) { setTimeout(() => amsg({kind: 'info', icon: '🎁', title: lang === 'fr' ? 'Commande envoyée ✅' : 'الكوموند تبعثت ✅', msg: lang === 'fr' ? 'Votre solde cadeau n’a pas pu être utilisé. Dites-le au serveur.' : 'أما الرصيد ما تخصمش. قولّ للنادل.'}), 300); }
       useBal = false; loadMe().then(paintCard);
     }
-    if (usePack && packCups()) {
+    if (usePack) {
       const o = orders[orders.length - 1];
       try {
         if (!appMode && !o.linked) { await rpc('customer_link_order', {p_token: getTok(), p_order: o.id}); o.linked = true; }
-        const u = await rpc('customer_use_pack', {p_token: getTok(), p_order: o.id});
+        const u = await rpc('customer_use_pack', {p_token: getTok(), p_order: o.id, p_pack: usePack});
         o.disc = Number(u && u.used) || 0;
       } catch (e) { setTimeout(() => amsg({kind: 'info', icon: '☕', title: lang === 'fr' ? 'Commande envoyée ✅' : 'الكوموند تبعثت ✅', msg: lang === 'fr' ? 'Votre carte n’a pas pu être utilisée. Dites-le au serveur.' : 'أما البطاقة ما تستعملتش. قوللها للسيرفور.'}), 400); }
       usePack = false; loadMe().then(paintCard);
