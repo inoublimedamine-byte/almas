@@ -1112,22 +1112,39 @@
     if (val !== null) { const q = await sb.rpc('owner_points_settings', { p: { [d.v]: val } }); toast(q.error ? ptMsg(q.error.message) : '✅ تسجّل'); }
     return ptSettings();
   }
-  const ptWhat = o => o.kind === 'balance' ? 'رصيد ' + fmtM(o.amount) + ' يشري بيه الي يحب' : o.cups + ' وحدة (' + pkScope({ kind: o.pack_kind, val: o.val }) + ') · حتى ' + fmtM(o.cup_value) + ' للوحدة';
+  const ptWhat = o => o.kind === 'balance' ? 'رصيد ' + fmtM(o.amount) + ' يشري بيه الي يحب' : o.pack_kind === 'item' && o.cups === 1 ? 'أرتيكل بلاش (حتى ' + fmtM(o.cup_value) + ')' : o.cups + ' وحدة (' + pkScope({ kind: o.pack_kind, val: o.val }) + ') · حتى ' + fmtM(o.cup_value) + ' للوحدة';
   async function ptRewards() {
     const r = await sb.rpc('owner_point_rewards'); if (r.error) return toast('ما تحمّلتش الهدايا');
     const L = r.data || [];
-    const d = await dlg({ title: '🎁 الهدايا بالنقاط', msg: L.length ? 'اضغط على هدية باش تبدّلها' : 'ما فما حتى هدية. زيد الأولى (مثلا: 50 نقطة = بطاقة 5 قهاوي)',
-      buttons: L.map((o, i) => ({ t: (o.active ? '▶️ ' : '⏸️ ') + o.icon + ' ' + o.label + ' — ' + o.cost + ' نقطة', v: i })).concat([{ t: '➕ هدية جديدة', cls: 'gold', v: 'new' }, { t: 'سكّر', v: null }]) });
+    const d = await dlg({ title: '🎁 الهدايا بالنقاط', msg: L.length ? 'اضغط على هدية باش تبدّلها. الحرفاء يشوفوهم في بوتون 🎁 في المنيو' : 'ما فما حتى هدية. اختار أرتيكل واكتب قداش من نقطة يلزمو',
+      buttons: L.map((o, i) => ({ t: (o.active ? '▶️ ' : '⏸️ ') + o.icon + ' ' + o.label + ' — ' + o.cost + ' نقطة', v: i })).concat([{ t: '➕ أرتيكل هدية', cls: 'gold', v: 'item' }, { t: '➕ بطاقة ولا رصيد هدية', v: 'new' }, { t: 'سكّر', v: null }]) });
     if (!d || d.v == null) return;
-    await ptEdit(d.v === 'new' ? null : L[d.v]);
+    if (d.v === 'item') await ptAddItem(); else await ptEdit(d.v === 'new' ? null : L[d.v]);
     return ptRewards();
   }
   const ptSave = o => sb.rpc('owner_save_point_reward', { p: o });
+  // الطريقة السريعة : catégorie ← أرتيكل ← النقاط
+  async function ptAddItem() {
+    const ri = await sb.from('menu_items').select('id,name,category,price_millimes').order('sort'), all = (ri.data || []).filter(z => z.price_millimes > 0);
+    if (!all.length) return toast('ما لقيناش أرتيكلات');
+    const cs = Array.from(new Set(all.map(z => z.category)));
+    const c = await dlg({ title: '📂 منين الأرتيكل؟', buttons: cs.map((n, i) => ({ t: pkIcon(n) + ' ' + n, v: i })).concat([{ t: 'إلغاء', v: null }]) });
+    if (!c || c.v == null) return;
+    const its = all.filter(z => z.category === cs[c.v]);
+    const a = await dlg({ title: '🎯 اختار الأرتيكل', buttons: its.map((z, i) => ({ t: z.name + ' — ' + fmtM(z.price_millimes), v: i })).concat([{ t: 'رجوع', v: 'back' }]) });
+    if (!a || a.v == null) return;
+    if (a.v === 'back') return ptAddItem();
+    const it = its[a.v];
+    const cost = await ptInt('⭐ ' + it.name, 'قداش من نقطة يلزم الحريف باش ياخذو بلاش؟', '', 1, 1000000); if (cost === null) return;
+    const r = await ptSave({ id: null, kind: 'pack', pack_kind: 'item', val: it.id, cups: 1, cup_value: it.price_millimes, label: it.name.slice(0, 40), icon: pkIcon(it.category), cost, valid_days: null, active: true });
+    toast(r.error ? ptMsg(r.error.message) : '✅ ' + it.name + ' = ' + cost + ' نقطة');
+  }
   async function ptEdit(o) {
     if (o) {
       const a = await dlg({ title: o.icon + ' ' + o.label + ' — ' + o.cost + ' نقطة', msg: ptWhat(o) + '\n⏳ ' + pkDays(o.valid_days) + ' · ' + (o.active ? 'ظاهرة للحرفاء' : 'موقّفة'),
-        buttons: [{ t: '✏️ بدّل', cls: 'gold', v: 'edit' }, { t: o.active ? '⏸️ وقّف' : '▶️ فعّل', v: 'tog' }, { t: '🗑️ نحّي', v: 'del' }, { t: 'رجوع', v: null }] });
+        buttons: [{ t: '⭐ بدّل النقاط', cls: 'gold', v: 'cost' }, { t: '✏️ بدّل الكل', v: 'edit' }, { t: o.active ? '⏸️ وقّف' : '▶️ فعّل', v: 'tog' }, { t: '🗑️ نحّي', v: 'del' }, { t: 'رجوع', v: null }] });
       if (!a || !a.v) return;
+      if (a.v === 'cost') { const n = await ptInt('⭐ ' + o.label, 'قداش من نقطة؟', o.cost, 1, 1000000); if (n !== null) { const r = await ptSave(Object.assign({}, o, { cost: n })); toast(r.error ? ptMsg(r.error.message) : '✅ تبدّلت النقاط'); } return; }
       if (a.v === 'tog') { const r = await ptSave(Object.assign({}, o, { active: !o.active })); return r.error && toast(ptMsg(r.error.message)); }
       if (a.v === 'del') { if (await askConfirm('نحّي الهدية', 'الي بدّلو نقاطهم قبل ما يتأثّروش.', 'نحّي')) { const r = await sb.rpc('owner_delete_point_reward', { p_id: o.id }); if (r.error) toast(ptMsg(r.error.message)); } return; }
     }
