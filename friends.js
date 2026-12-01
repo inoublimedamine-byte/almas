@@ -22,6 +22,11 @@
     '#pkw .fm.me{align-self:flex-end;background:#07193a;color:#fff3d6;border-color:#07193a}#pkw .fm small{display:block;font-size:10px;opacity:.65}' +
     '#pkw .fsend{display:flex;gap:6px;align-items:center}#pkw .fsend .finp{flex:1;min-width:0;margin:0}' +
     '#pkw .fpick{width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer}' +
+    'header.hasacct #hd{display:none}' +
+    '#acct{position:absolute;z-index:1;top:calc(12px + env(safe-area-inset-top));inset-inline-start:10px;max-width:118px;min-width:92px;padding:6px 8px;border:2px solid var(--gold);border-radius:14px;background:#07193a;color:#fff;text-align:center;line-height:1.35}' +
+    '#acct b{display:block;font:800 13px/1.35 Cairo,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '#acct small{display:block;font:700 11.5px/1.3 Cairo,sans-serif;color:#ddc9ad;direction:ltr}' +
+    '#acct button{margin-top:4px;width:100%;min-height:28px;border:0;border-radius:9px;background:linear-gradient(#ffe6a6,#dcaa49);color:#07193a;font:800 11.5px Cairo,sans-serif;cursor:pointer;padding:0 6px}' +
     '</style>');
 
   const plain = f => ((f && f.first || '') + ' ' + (f && f.last || '')).trim();
@@ -35,6 +40,8 @@
     : /trop_de_demandes/.test(m) ? L2('عندك برشة طلبات معلّقة.', 'Trop de demandes en attente.')
     : /trop_de_messages/.test(m) ? L2('استنى دقيقة قبل ما تبعث من جديد.', 'Patientez une minute avant de renvoyer.')
     : /montant_invalide/.test(m) ? L2('المبلغ لازم يكون بين 1 و100 دينار.', 'Le montant doit être entre 1 et 100 dinars.')
+    : /donnees_invalides/.test(m) ? L2('تأكد من المعطيات: اسم ولقب (حرفين على الأقل)، نمرة من 8 أرقام، وكلمة سر 4 أحرف على الأقل.', 'Vérifiez les champs : nom, prénom, téléphone à 8 chiffres, mot de passe de 4 caractères minimum.')
+    : /telephone_existe/.test(m) ? L2('النمرة هذي مستعملة عند حريف آخر.', 'Ce numéro est déjà utilisé.')
     : /recherche_invalide/.test(m) ? L2('اكتب الاسم واللقب برك.', 'Tapez seulement le nom et le prénom.')
     : /demande_introuvable|client_introuvable/.test(m) ? L2('الطلب ما عادش موجود.', 'Demande introuvable.')
     : packErr(m);
@@ -43,8 +50,61 @@
   const ask = (icon, msg) => amsg({kind: 'ask', icon, title: L2('تأكيد', 'Confirmer'), msg, yes: L2('إيه', 'Oui'), no: L2('لا', 'Non')});
 
   // ===== بطاقة الوفاء المصغّرة + كارطة الأصحاب =====
+
+  // ===== بطاقة الحريف في الهيدر: الاسم + النمرة + Réglages =====
+  function paintAcct() {
+    const hdr = document.querySelector('header'), me = !bureau && appMode && cust && cust.me;
+    let box = $('acct');
+    if (!me) { if (box) box.remove(); if (hdr) hdr.classList.remove('hasacct'); return; }
+    if (!hdr) return;
+    const ph = String(me.phone || ''), html = '<b>👤 ' + safe(plain(me)) + '</b>' + (ph ? '<small>' + safe(ph) + '</small>' : '')
+      + '<button type="button" data-acset>⚙️ Réglages</button>';
+    if (!box) { box = document.createElement('div'); box.id = 'acct'; hdr.appendChild(box); }
+    if (box.dataset.sig !== html) { box.dataset.sig = html; box.innerHTML = html; }
+    hdr.classList.add('hasacct');
+  }
+
+  // ⚙️ Réglages : تبديل الاسم، النمرة، كلمة السر
+  function openSettings() {
+    const me = cust && cust.me; if (!me) return;
+    const lab = t => '<div class="pksec">' + t + '</div>';
+    const w = sheet('⚙️ Réglages',
+      '<form autocomplete="off">'
+      + lab(L2('الاسم', 'Prénom')) + '<input class="finp" name="f" maxlength="40" value="' + safe(me.first || '') + '">'
+      + lab(L2('اللقب', 'Nom')) + '<input class="finp" name="l" maxlength="40" value="' + safe(me.last || '') + '">'
+      + lab(L2('نمرة التلفون (8 أرقام)', 'Téléphone (8 chiffres)')) + '<input class="finp" name="p" inputmode="numeric" maxlength="12" dir="ltr" value="' + safe(me.phone || '') + '">'
+      + lab(L2('كلمة سر جديدة (اختياري)', 'Nouveau mot de passe (facultatif)')) + '<input class="finp" name="n" type="password" autocomplete="new-password" minlength="4" maxlength="60">'
+      + '<div class="pnote" data-need style="display:none">' + L2('باش تبدّل النمرة ولا كلمة السر، اكتب كلمة السر الحالية.', 'Pour changer le téléphone ou le mot de passe, saisissez le mot de passe actuel.') + '</div>'
+      + '<input class="finp" name="o" type="password" autocomplete="current-password" maxlength="60" style="display:none" placeholder="' + L2('كلمة السر الحالية', 'Mot de passe actuel') + '">'
+      + '<button type="submit" class="pb pw">' + L2('سجّل', 'Enregistrer') + '</button></form>');
+    const form = w.querySelector('form'), need = w.querySelector('[data-need]');
+    const dg = v => String(v || '').replace(/\D/g, '').slice(-8);
+    const sync = () => {
+      const on = dg(form.p.value) !== dg(me.phone) || form.n.value.length > 0;
+      need.style.display = form.o.style.display = on ? '' : 'none';
+    };
+    form.p.oninput = form.n.oninput = sync;
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const b = form.querySelector('button'); if (b.disabled) return;
+      const ph = dg(form.p.value);
+      b.disabled = true;
+      try {
+        const r = await call('customer_update_profile', {p_first: form.f.value.trim(), p_last: form.l.value.trim(), p_phone: ph, p_old: form.o.value || null, p_new: form.n.value || null});
+        if (!r || !r.ok) {
+          b.disabled = false;
+          return amsg({kind: 'sorry', msg: r && r.err === 'locked' ? L2('الحساب مسكّر 5 دقايق، عاود بعد.', 'Compte bloqué 5 minutes, réessayez plus tard.') : L2('كلمة السر الحالية غالطة.', 'Mot de passe actuel incorrect.')});
+        }
+        try { localStorage.setItem('almas_cust_ph', ph); } catch (_) {}
+        w.remove(); await loadMe(); paintCard(); paintAcct();
+        amsg({kind: 'ok', icon: '✅', msg: L2('معطياتك تبدّلت ✅', 'Vos informations ont été mises à jour ✅')});
+      } catch (er) { b.disabled = false; sorry(er); }
+    };
+  }
+
   // يزيد كارطة الأصحاب + يصغّر بطاقة الوفاء. idempotent: يتعاود في أي وقت من غير ما يتكرّر.
   function decorate() {
+    paintAcct();
     const me = !bureau && cust && cust.me; if (!me) return;
     ['lcM', 'lcO'].forEach(id => {
       const root = $(id), card = root && root.querySelector('.lcard');
@@ -329,6 +389,7 @@
   document.addEventListener('click', e => {
     if (e.target.closest('[data-lc]')) { lcOpen = !lcOpen; return paintCard(); }
     if (e.target.closest('#bLoy') && getTok()) { lcOpen = true; if (cust && cust.me) paintCard(); return; }   // « كارت الوفاء » يحلّها
+    if (e.target.closest('[data-acset]') && getTok()) return openSettings();
     const b = e.target.closest('[data-fr]'); if (!b || !b.closest('.frc') || !getTok()) return;
     const a = b.dataset.fr;
     if (a === 'list') openList();
