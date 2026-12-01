@@ -736,7 +736,7 @@
     const x = l[d.v].c, w = waLink(x.phone, 'عيد ميلاد سعيد ' + x.first_name + ' 🎂🎉\nكل عام وانت بخير. فريق Almas يستناك باش نحتفلو معاك ☕');
     w ? window.open(w, '_blank') : toast('ما عندوش رقم تلفون');
   };
-  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); } };
+  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); } };
   sb.auth.onAuthStateChange((_e, s) => lyShow(s && s.user));
   sb.auth.getSession().then(r => lyShow(r.data.session && r.data.session.user));
   $('lyRw').onclick = async () => {
@@ -1076,6 +1076,30 @@
   if (sec) sec.insertAdjacentHTML('beforeend',
     '<div class="panel hide" id="ptP"><strong>⭐ دعوة الأصحاب والنقاط</strong><div class="mini" style="margin:6px 0">الحريف يعزم صاحبو، وكي الصاحب يسجّل ويخلّص أول كوموند من المنيو، الحريف يربح نقاط ويبدّلهم بالهدايا الي تحدّدها هنا.</div>' +
     '<button class="btn gold" id="ptSet">⚙️ إعدادات النقاط</button><button class="btn light" id="ptRw">🎁 الهدايا بالنقاط</button><button class="btn light" id="ptCl">👥 نقاط الحرفاء</button></div>');
+  // ===== ⭐ تقييمات الحرفاء : التقييمات الضعيفة (3 نجوم وأقل) باش صاحب القهوة يعالجها =====
+  if (sec) sec.insertAdjacentHTML('beforeend',
+    '<div class="panel hide" id="rtP"><strong>⭐ تقييمات الحرفاء</strong><div class="mini" style="margin:6px 0">التقييمات الضعيفة (3 نجوم وأقل) باش تعالجها. نفس التقييم يوصلك زادة في Telegram.</div>' +
+    '<button class="btn gold" id="rtNew">🔴 التقييمات الجديدة</button><button class="btn light" id="rtAll">🗂️ الكل (فيهم المعالجين)</button></div>');
+  const rtStars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+  const rtWhere = x => (x.note && /^(🏢|🛵|🚶)/.test(x.note)) ? x.note.split('\n')[0] : x.table_no >= 100 ? '🥡 رقم ' + x.table_no : (x.label || 'طاولة ' + x.table_no);
+  async function rtOne(x) {
+    const lines = (x.lines || []).map(l => l.name + ' ×' + l.qty).join('، ');
+    const d = await dlg({ title: rtStars(x.stars) + ' — ' + rtWhere(x),
+      msg: [x.customer ? '👤 ' + x.customer : '', '🕒 ' + new Date(x.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }), '🧾 ' + fmtM(x.total_millimes) + (lines ? ' · ' + lines : ''), x.comment ? '💬 ' + x.comment : '(من غير تعليق)'].filter(Boolean).join('\n'),
+      buttons: (x.handled ? [] : [{ t: '✅ تعالجت', cls: 'gold', v: 'ok' }]).concat([{ t: 'رجوع', v: null }]) });
+    if (d && d.v === 'ok') { const r = await sb.rpc('owner_rating_handled', { p_order: x.order_id }); toast(r.error ? 'ما تمّتش العملية. عاود جرّب' : '✅ تسجّلت كمعالجة'); }
+  }
+  async function rtList(all) {
+    const r = await sb.rpc('owner_ratings', { p_all: !!all }); if (r.error) return toast('ما تحمّلتش التقييمات');
+    const L = r.data || [];
+    const d = await dlg({ title: all ? '🗂️ كل التقييمات الضعيفة' : '🔴 تقييمات جديدة', msg: L.length ? 'اضغط على تقييم باش تشوف التفاصيل' : 'ما فما حتى تقييم ضعيف 👌',
+      buttons: L.map((x, i) => ({ t: (x.handled ? '✅ ' : '🔴 ') + rtStars(x.stars) + ' · ' + rtWhere(x) + (x.comment ? ' — ' + (x.comment.length > 25 ? x.comment.slice(0, 25) + '…' : x.comment) : ''), v: i })).concat([{ t: 'سكّر', v: null }]) });
+    if (!d || d.v == null) return;
+    await rtOne(L[d.v]);
+    return rtList(all);
+  }
+  if ($('rtNew')) { $('rtNew').onclick = () => rtList(false); $('rtAll').onclick = () => rtList(true); }
+
   const ptMsg = m => /points_insuffisants/.test(m) ? 'النقاط ما تكفيش' : /message_invalide/.test(m) ? 'الرسالة فارغة ولا طويلة (600 حرف على الأكثر)' : /montant_invalide|invalid input|violates check/.test(m) ? 'العدد غالط' : 'ما تمّتش العملية. عاود جرّب';
   // عدد صحيح بين min و max ؛ null = تلغى
   async function ptInt(title, msg, def, min, max) {

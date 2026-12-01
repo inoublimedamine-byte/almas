@@ -34,6 +34,14 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px
 .btn.wa{background:#25a15a;color:#fff;display:block;text-align:center;text-decoration:none;line-height:52px}
 .btn.light{background:#efe4d5;color:var(--dark)}
 .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;text-align:center}
+.rate b.rt{display:block;font-size:17px;color:var(--dark)}
+.rate .stars{display:flex;justify-content:center;gap:6px;margin:12px 0 8px;direction:ltr}
+.rate .stars button{border:0;background:none;padding:0 2px;font-size:42px;line-height:1;color:#d9cdbb;cursor:pointer;min-width:48px;min-height:48px;transition:transform .12s,color .12s}
+.rate .stars button.on{color:var(--gold)}
+.rate .stars button:active{transform:scale(1.2)}
+.rate textarea{width:100%;box-sizing:border-box;margin:6px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;min-height:64px;resize:none;text-align:start}
+.rate .ok{color:var(--green);font-weight:800;font-size:17px}
+.rate .later{margin-top:8px}
 .st{font-size:20px;font-weight:800;color:var(--dark);margin:6px 0}
 .tot{display:flex;justify-content:space-between;font-weight:800;font-size:18px;margin:12px 0 4px}
 .err{color:var(--red);font-weight:700;min-height:22px;margin:8px 0}
@@ -428,6 +436,7 @@ header p{margin:2px 0 0;font-size:12px}
     <div class="box"><div class="mute" id="oTable"></div><div class="st" id="oStatus">…</div></div>
     <div id="oLines"></div>
     <div class="tot"><span id="oTotLbl">المجموع</span><span id="oTotal"></span></div>
+    <div id="oRate"></div>
     <div class="err" id="err2"></div>
     <button class="btn gold" id="bBill">اطلب الحساب</button>
     <button class="btn light hide" id="bAdd" style="margin-top:12px">زيد كوموند</button>
@@ -1477,6 +1486,49 @@ function showOrder() {
   paint(); paintCard(); poll(); clearInterval(timer); timer = setInterval(poll, 3000);
 }
 
+// ===== ⭐ Évaluation : une fois la commande servie, le client note de 1 à 5 étoiles (RPC rate_order) =====
+let rateSig = '', rateSel = 0, rateSkip = {}, rateThanks = 0;
+function paintRate() {
+  const box = $('oRate'); if (!box) return;
+  if (Date.now() < rateThanks) return;
+  const fr = lang === 'fr';
+  const o = orders.find(x => (x.status === 'servie' || x.status === 'payee') && !x.rated && !rateSkip[x.id]);
+  const sig = (o ? o.id : '') + '|' + lang;
+  if (sig === rateSig) return;
+  rateSig = sig; rateSel = 0;
+  if (!o) { box.innerHTML = ''; return; }
+  const n = orders.indexOf(o) + 1;
+  box.innerHTML = '<div class="box rate"><b class="rt">' + (fr ? 'Comment était votre commande' + (orders.length > 1 ? ' n°' + n : '') + ' ?' : 'كيفاش كانت الكوموند' + (orders.length > 1 ? ' ' + n : '') + '؟') + '</b>' +
+    '<div class="stars" role="radiogroup">' + [1, 2, 3, 4, 5].map(i => '<button type="button" data-s="' + i + '" role="radio" aria-checked="false" aria-label="' + i + '/5">★</button>').join('') + '</div>' +
+    '<textarea id="rCm" maxlength="500" class="hide" placeholder="' + (fr ? 'Un commentaire ? (facultatif)' : 'كلمة تحب تزيدها؟ (اختياري)') + '"></textarea>' +
+    '<button type="button" class="btn gold hide" id="rSend">' + (fr ? 'Envoyer' : 'ابعث') + '</button>' +
+    '<div class="err" id="rErr"></div>' +
+    '<button type="button" class="btn light later" id="rLater">' + (fr ? 'Plus tard' : 'موركي') + '</button></div>';
+  const st = box.querySelectorAll('.stars button');
+  st.forEach(b => b.onclick = () => {
+    rateSel = +b.dataset.s;
+    st.forEach(x => { const on = +x.dataset.s <= rateSel; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(+x.dataset.s === rateSel)); });
+    $('rCm').classList.remove('hide'); $('rSend').classList.remove('hide');
+    $('rCm').placeholder = rateSel <= 3 ? (fr ? 'Qu’est-ce qui n’a pas été ? (facultatif)' : 'شنوة ما عجبكش؟ (اختياري)') : (fr ? 'Un commentaire ? (facultatif)' : 'كلمة تحب تزيدها؟ (اختياري)');
+  });
+  $('rLater').onclick = () => { rateSkip[o.id] = 1; rateSig = ''; paintRate(); };
+  $('rSend').onclick = async () => {
+    if (!rateSel) return;
+    const send = $('rSend'); send.disabled = true; $('rErr').textContent = '';
+    try {
+      await rpc('rate_order', {p_order: o.id, p_stars: rateSel, p_comment: $('rCm').value.trim() || null});
+      o.rated = rateSel; saveOrders();
+      rateThanks = Date.now() + 4000; rateSig = '';
+      box.innerHTML = '<div class="box rate"><div class="ok">' + (fr ? '🙏 Merci pour votre avis !' : '🙏 يعيّشك على رأيك!') + '</div></div>';
+      setTimeout(paintRate, 4100);
+    } catch (e) {
+      send.disabled = false;
+      if (/order_not_found/.test(e.message)) { o.rated = 1; saveOrders(); rateSig = ''; paintRate(); return; }
+      $('rErr').textContent = fr ? 'Échec de l’envoi, réessayez.' : 'ما تبعثتش، عاود جرّب.';
+    }
+  };
+}
+
 function paint() {
   const live = orders.filter(o => o.status !== 'annulee');
   const open = live.filter(o => !fin(o));
@@ -1495,6 +1547,7 @@ function paint() {
   $('bNew').textContent = done ? t('newOrder') : t('newOrder2');
   $('billBox').classList.toggle('hide', done || !asked);
   if (!done && asked) drawBill(open);
+  paintRate();
   if (done) clearInterval(timer);
 }
 
