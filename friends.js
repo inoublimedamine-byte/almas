@@ -23,10 +23,13 @@
     '#pkw .fsend{display:flex;gap:6px;align-items:center}#pkw .fsend .finp{flex:1;min-width:0;margin:0}' +
     '#pkw .fpick{width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer}' +
     'header.hasacct #hd{display:none}' +
-    '#acct{position:absolute;z-index:1;top:calc(12px + env(safe-area-inset-top));inset-inline-start:10px;max-width:118px;min-width:92px;padding:6px 8px;border:2px solid var(--gold);border-radius:14px;background:#07193a;color:#fff;text-align:center;line-height:1.35}' +
-    '#acct b{display:block;font:800 13px/1.35 Cairo,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '#acct small{display:block;font:700 11.5px/1.3 Cairo,sans-serif;color:#ddc9ad;direction:ltr}' +
-    '#acct button{margin-top:4px;width:100%;min-height:28px;border:0;border-radius:9px;background:linear-gradient(#ffe6a6,#dcaa49);color:#07193a;font:800 11.5px Cairo,sans-serif;cursor:pointer;padding:0 6px}' +
+    'header.hasacct .logo{width:40%}' +
+    '#acct{position:absolute;z-index:1;top:calc(10px + env(safe-area-inset-top));inset-inline-start:8px;width:124px;padding:8px;border:1.5px solid var(--gold);border-radius:16px;background:linear-gradient(160deg,#0f2b5f,#07193a);box-shadow:0 6px 14px -6px rgba(0,0,0,.6);color:#fff}' +
+    '#acct .ar{display:flex;align-items:center;gap:6px}' +
+    '#acct .aav{flex:0 0 28px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 30%,#fff1c4,#dcaa49);color:#07193a;font:800 14px/1 Cairo,sans-serif}' +
+    '#acct .nm{flex:1;min-width:0;font:800 12.5px/1.25 Cairo,sans-serif;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+    '#acct small{display:block;margin-top:6px;padding-top:5px;border-top:1px dashed rgba(231,189,98,.4);text-align:center;direction:ltr;letter-spacing:.6px;font:700 12px/1.2 Cairo,sans-serif;color:#ffe6a6}' +
+    '#acct button{margin-top:6px;width:100%;min-height:28px;border:1.5px solid #e7bd62;border-radius:999px;background:transparent;color:#ffe6a6;font:800 11.5px Cairo,sans-serif;cursor:pointer;padding:0 6px}#acct button:active{background:#e7bd6233}' +
     '</style>');
 
   const plain = f => ((f && f.first || '') + ' ' + (f && f.last || '')).trim();
@@ -57,7 +60,7 @@
     let box = $('acct');
     if (!me) { if (box) box.remove(); if (hdr) hdr.classList.remove('hasacct'); return; }
     if (!hdr) return;
-    const ph = String(me.phone || ''), html = '<b>👤 ' + safe(plain(me)) + '</b>' + (ph ? '<small>' + safe(ph) + '</small>' : '')
+    const ph = String(me.phone || ''), html = '<div class="ar"><span class="aav">' + safe(String(me.first || '?').charAt(0)) + '</span><span class="nm">' + safe(plain(me)) + '</span></div>' + (ph ? '<small>' + safe(ph) + '</small>' : '')
       + '<button type="button" data-acset>⚙️ Réglages</button>';
     if (!box) { box = document.createElement('div'); box.id = 'acct'; hdr.appendChild(box); }
     if (box.dataset.sig !== html) { box.dataset.sig = html; box.innerHTML = html; }
