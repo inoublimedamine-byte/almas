@@ -347,10 +347,22 @@
   }
   // 💳 طريقة الدفع اللي اختارها الحريف (orders.pay_method)
   const PAYLBL = { cash: '💵 كاش في الكاسة', driver: '🛵 يخلّص للليفريور', d17: '📱 D17', flouci: '📲 Flouci', walleti: '👛 Walleti Ooredoo' };
-  async function payPrefFetch(tn) {
+  const PAYFEE = 0.05, WALLETS = ['d17', 'flouci', 'walleti'];
+  async function payInfoFetch(tn) {
     if (!user) return null;
-    const r = await sb.from('orders').select('pay_method').eq('table_no', tn).in('status', ['nouvelle', 'acceptee', 'servie']).not('pay_method', 'is', null).order('created_at', { ascending: false }).limit(1);
-    return r.error || !r.data || !r.data.length ? null : r.data[0].pay_method;
+    const r = await sb.from('orders').select('pay_method,pay_proof').eq('table_no', tn).in('status', ['nouvelle', 'acceptee', 'servie']).not('pay_method', 'is', null).order('created_at', { ascending: false }).limit(1);
+    return r.error || !r.data || !r.data.length ? null : { k: r.data[0].pay_method, proof: r.data[0].pay_proof };
+  }
+  async function payPrefFetch(tn) { const i = await payInfoFetch(tn); return i ? i.k : null; }
+  // frais 5% (D17 / Flouci / Walleti) : ligne dans le ticket، تتزاد / تتحيّ / تتعدّل أوتوماتيك حسب اختيار الحريف. تعيد true كان تبدّل شيء
+  function syncPayFee(t, k) {
+    const base = t.items.filter(i => !i.payfee).reduce((s, i) => s + i.price * i.q, 0), cur = t.items.find(i => i.payfee);
+    const want = WALLETS.includes(k) && base > 0 ? Math.round(base * PAYFEE * 1000) / 1000 : 0;
+    if (!want && !cur) return false;
+    if (want && cur && Math.abs(cur.price - want) < 0.0005) return false;
+    t.items = t.items.filter(i => !i.payfee);
+    if (want) t.items.push({ pid: null, name: '💳 Frais ' + (PAYLBL[k] || '').replace(/^\S+\s/, '') + ' 5%', price: want, q: 1, payfee: true });
+    return true;
   }
   window.almasPayPref = payPrefFetch;
   // Remarques du client : lignes « ※ article ×qté : r1 ، r2 » dans la note de la commande
@@ -365,7 +377,7 @@
   const catOf = l => { const pid = l.menu_items && l.menu_items.local_id, it = pid && db.items.find(p => p.id === pid); return it ? (it.category || 'Boisson chaude') : ''; };
   async function showPending() {
     const r = await sb.from('orders')
-      .select('id,table_no,note,total_millimes,loyalty_used_millimes,pack_used,pay_method,order_lines(name,price_millimes,qty,menu_items(local_id))')
+      .select('id,table_no,note,total_millimes,loyalty_used_millimes,pack_used,pay_method,pay_proof,order_lines(name,price_millimes,qty,menu_items(local_id))')
       .eq('status', 'nouvelle').order('created_at');
     if (r.error) return toast('ما تحمّلتش الكوموندات');
     if (!r.data.length) return toast('ما فماش كوموندات جدّد');
@@ -384,7 +396,7 @@
         const w = ((!pu.error && pu.data) || []).map(u => u.units + ' ' + u.label).join(' + ');
         discName = '🎟️ من البطاقة' + (w ? ' (' + w + ')' : '');
       }
-      const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + (lu ? '\n' + discName + ': -' + money(lu) : '') + (o.pay_method ? '\n💳 ' + PAYLBL[o.pay_method] : '') + '\n\n' + money(o.total_millimes / 1000 + xTot - lu) + (xTot ? '  (' + money(xTot) + ' زيادات)' : '');
+      const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + (lu ? '\n' + discName + ': -' + money(lu) : '') + (o.pay_method ? '\n💳 ' + PAYLBL[o.pay_method] + (o.pay_proof ? ' — 🧾 فمة إثبات' : '') + (WALLETS.includes(o.pay_method) ? ' (+5% frais)' : '') : '') + '\n\n' + money(o.total_millimes / 1000 + xTot - lu) + (xTot ? '  (' + money(xTot) + ' زيادات)' : '');
       let d;
       for (;;) {
         d = await dlg({ title: '📲 ' + tl(o.table_no), msg: txt, buttons: [{ t: 'قبول وزيد للطاولة', cls: 'gold', v: 'ok' }, { t: 'رفض', v: 'no' }, { t: 'بعد', v: null }] });
@@ -453,10 +465,22 @@
       }
       wrap.insertBefore(p, wrap.firstChild);
     }
-    if (user && t && wrap && t.items.length) payPrefFetch(t.id).then(k => {   // 💳 الحريف اختار كيفاش يخلّص
+    if (user && t && wrap && t.items.length) payInfoFetch(t.id).then(inf => {   // 💳 الحريف اختار كيفاش يخلّص
+      const tn0 = t.id, tt = db.tables.find(x => x.id === tn0), k = inf && inf.k;
+      if (!tt || !tt.items.length) return;
+      if (syncPayFee(tt, k)) { persist(); if (activeTable === tn0) renderTableDetail(); return; }   // frais تبدّلو : نعاودو نرسمو بالمجموع الجديد
       if (!k || !wrap.isConnected) return;
       const d = document.createElement('div'); d.className = 'panel';
-      d.innerHTML = '<strong>💳 الحريف اختار: ' + safe(PAYLBL[k] || k) + '</strong>' + (k === 'd17' || k === 'flouci' || k === 'walleti' ? '<div class="mini">تأكّد الفلوس وصلت قبل ما تخلّص</div>' : '');
+      d.innerHTML = '<strong>💳 الحريف اختار: ' + safe(PAYLBL[k] || k) + '</strong>' + (WALLETS.includes(k) ? '<div class="mini">زادت frais 5% في المجموع. ' + (inf.proof ? 'بعث إثبات ✅' : 'ما بعثش إثبات بعد') + ' — تأكّد الفلوس وصلت قبل ما تخلّص</div>' : '');
+      if (WALLETS.includes(k) && inf.proof) {
+        const pb = document.createElement('button'); pb.className = 'btn light'; pb.textContent = '🧾 شوف الإثبات';
+        pb.onclick = async () => {
+          const w = window.open('', '_blank'), r = await sb.storage.from('pay-proofs').createSignedUrl(inf.proof, 300);
+          if (r.error || !r.data) { if (w) w.close(); return toast('ما لقيناش الإثبات'); }
+          if (w) w.location = r.data.signedUrl; else window.open(r.data.signedUrl, '_blank');
+        };
+        d.appendChild(pb);
+      }
       const tot = wrap.querySelector('.total'); tot ? wrap.insertBefore(d, tot) : wrap.appendChild(d);
     });
     if (!user || !t || !t.items.length || !wrap) return;
@@ -551,7 +575,7 @@
   changeTableQty = function (id) {
     changeTableQty0.apply(this, arguments);
     const t = db.tables.find(x => x.id === id);
-    if (user && t && !t.items.some(i => !i.fee && !i.loy)) {
+    if (user && t && !t.items.some(i => !i.fee && !i.loy && !i.payfee)) {
       if (t.items.length) { t.items = t.items.filter(i => i.loy); persist(); }   // frais de livraison orphelins retirés
       sb.from('orders').update({ status: 'annulee' }).eq('table_no', id).in('status', ['acceptee', 'servie']).then(refreshPending);
     }
