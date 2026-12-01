@@ -23,6 +23,19 @@
     '#pkw .fsend{display:flex;gap:6px;align-items:center}#pkw .fsend .finp{flex:1;min-width:0;margin:0}' +
     '#pkw .fpick{width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer}' +
     'header.hasacct #hd{display:none}' +
+    'html:has(#pkw),body:has(#pkw),html:has(#ofw),body:has(#ofw){overflow:hidden!important;overscroll-behavior:none}' +
+    '#ofw{position:fixed;inset:0;z-index:70;background:rgba(4,21,58,.72);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);display:grid;place-items:center;padding:18px;touch-action:none;animation:ofF .2s ease-out}' +
+    '#ofw .ofc{width:100%;max-width:340px;box-sizing:border-box;text-align:center;background:linear-gradient(180deg,#fffaf0,#f7ecd3);color:#0b1a36;border:2px solid #e7bd62;border-radius:26px;padding:22px 18px 16px;box-shadow:0 20px 50px -12px rgba(0,0,0,.65);animation:ofP .28s cubic-bezier(.2,1.2,.4,1)}' +
+    '#ofw .ofi{width:68px;height:68px;margin:-56px auto 8px;border-radius:50%;display:grid;place-items:center;font-size:34px;background:radial-gradient(circle at 30% 30%,#fff1c4,#dcaa49);border:3px solid #07193a;box-shadow:0 6px 16px rgba(0,0,0,.4)}' +
+    '#ofw h3{margin:6px 0 4px;font:800 20px/1.35 Cairo,sans-serif;color:#07193a}' +
+    '#ofw p{margin:4px 0 12px;font:600 15px/1.6 Cairo,sans-serif;color:#5b4a33;white-space:pre-line;overflow-wrap:anywhere}' +
+    '#ofw button{display:block;width:100%;min-height:46px;margin-top:8px;border-radius:14px;font:800 16px Cairo,sans-serif;cursor:pointer}' +
+    '#ofw .ofb{border:1.5px solid #fff1c4;background:linear-gradient(#ffe6a6,#dcaa49);color:#07193a;box-shadow:0 4px 10px -4px rgba(176,117,42,.7)}' +
+    '#ofw .ofn{border:1.5px solid #e1cfa6;background:transparent;color:#5b4a33;font-weight:700;min-height:40px}' +
+    '@keyframes ofF{from{opacity:0}to{opacity:1}}@keyframes ofP{from{transform:translateY(24px) scale(.94);opacity:0}to{transform:none;opacity:1}}' +
+    '@media (prefers-reduced-motion:reduce){#ofw,#ofw .ofc{animation:none}}' +
+    '#pkw{overscroll-behavior:contain;touch-action:none}' +
+    '#pkw .pks{overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;max-height:90vh;max-height:90dvh}' +
     '#acct{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;max-width:340px;margin:8px auto 0;padding:5px 8px;border:1.5px solid var(--gold);border-radius:14px;background:linear-gradient(160deg,#0f2b5f,#07193a);color:#fff;text-align:start}' +
     '#acct .aav{flex:0 0 30px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 30%,#fff1c4,#dcaa49);color:#07193a;font:800 15px/1 Cairo,sans-serif}' +
     '#acct .tx{flex:1;min-width:0}' +
@@ -44,6 +57,7 @@
     : /montant_invalide/.test(m) ? L2('المبلغ لازم يكون بين 1 و100 دينار.', 'Le montant doit être entre 1 et 100 dinars.')
     : /donnees_invalides/.test(m) ? L2('تأكد من المعطيات: اسم ولقب (حرفين على الأقل)، نمرة من 8 أرقام، وكلمة سر 4 أحرف على الأقل.', 'Vérifiez les champs : nom, prénom, téléphone à 8 chiffres, mot de passe de 4 caractères minimum.')
     : /telephone_existe/.test(m) ? L2('النمرة هذي مستعملة عند حريف آخر.', 'Ce numéro est déjà utilisé.')
+    : /anniversaire_indisponible/.test(m) ? L2('الهدية هذي ما عادش متاحة.', 'Ce cadeau n’est plus disponible.')
     : /recherche_invalide/.test(m) ? L2('اكتب الاسم واللقب برك.', 'Tapez seulement le nom et le prénom.')
     : /demande_introuvable|client_introuvable/.test(m) ? L2('الطلب ما عادش موجود.', 'Demande introuvable.')
     : packErr(m);
@@ -392,6 +406,52 @@
       useBal = false; after(paidMsg(r, f));
     });
   }
+
+
+  // ===== 🎂 هدية عيد الميلاد + 📣 عروض اليوم : نوافذ عايمة وقت يحل الحريف المينيو =====
+  function popup(o) {
+    return new Promise(res => {
+      const w = document.createElement('div'); w.id = 'ofw';
+      w.innerHTML = '<div class="ofc" role="dialog" aria-modal="true"><div class="ofi">' + safe(o.icon) + '</div><h3>' + safe(o.title) + '</h3>'
+        + (o.body ? '<p>' + safe(o.body) + '</p>' : '') + '<button type="button" class="ofb" data-y>' + safe(o.btn) + '</button>'
+        + (o.no ? '<button type="button" class="ofn" data-n>' + safe(o.no) + '</button>' : '') + '</div>';
+      document.body.appendChild(w);
+      const done = v => { w.remove(); res(v); };
+      w.addEventListener('click', e => { if (e.target.closest('[data-y]')) done(true); else if (e.target === w || e.target.closest('[data-n]')) done(false); });
+    });
+  }
+  const dayKey = () => new Date().toLocaleDateString('en-CA');
+  const seenGet = () => { try { return JSON.parse(localStorage.getItem('almas_offer_seen') || '{}'); } catch (_) { return {}; } };
+  const seenSet = o => { try { const k = dayKey(), n = {}; Object.keys(o).forEach(i => { if (o[i] === k) n[i] = k; }); localStorage.setItem('almas_offer_seen', JSON.stringify(n)); } catch (_) {} };
+  let welcomed = false;
+  async function welcome(tries) {
+    if (welcomed || bureau) return;
+    if (document.hidden || document.querySelector('.mwrap,#pkw,#ofw')) { if ((tries || 0) < 25) setTimeout(() => welcome((tries || 0) + 1), 1500); return; }
+    welcomed = true;
+    if (getTok() && cust && cust.me) {
+      try {
+        const b = await call('customer_birthday_check');
+        if (b && b.eligible) {
+          const ok = await popup({icon: '🎂', title: L2('عيد ميلاد سعيد ' + plain(cust.me) + ' 🎉', 'Joyeux anniversaire ' + plain(cust.me) + ' 🎉'),
+            body: L2('عندنا هدية ليك: ' + money(b.amount) + ' في رصيدك، تستعملها في أي كوموند خلال 7 أيام.', 'Un cadeau vous attend : ' + money(b.amount) + ' sur votre solde, utilisable pendant 7 jours.'),
+            btn: '🎁 ' + L2('هزّ هديتك', 'Récupérer mon cadeau'), no: L2('بعد', 'Plus tard')});
+          if (ok) {
+            try { await call('customer_birthday_claim'); await loadMe(); paintCard(); amsg({kind: 'ok', icon: '🎂', msg: L2('الهدية تزادت في رصيدك ✅', 'Cadeau ajouté à votre solde ✅')}); }
+            catch (er) { sorry(er); }
+          }
+        }
+      } catch (_) {}
+    }
+    try {
+      const offers = (await rpc('customer_offers_get', {})) || [], seen = seenGet(), k = dayKey();
+      for (const o of offers) {
+        if (seen[o.id] === k) continue;
+        seen[o.id] = k; seenSet(seen);
+        await popup({icon: o.icon || '🎉', title: o.title, body: o.body, btn: L2('تمام 👍', 'Super 👍')});
+      }
+    } catch (_) {}
+  }
+  { let n = 0; const t = setInterval(() => { n++; if (getTok() && !(cust && cust.me) && n < 8) return; clearInterval(t); welcome(0); }, 1000); }
 
   document.addEventListener('click', e => {
     if (e.target.closest('[data-lc]')) { lcOpen = !lcOpen; return paintCard(); }

@@ -774,7 +774,7 @@
     const x = l[d.v].c, w = waLink(x.phone, 'عيد ميلاد سعيد ' + x.first_name + ' 🎂🎉\nكل عام وانت بخير. فريق Almas يستناك باش نحتفلو معاك ☕');
     w ? window.open(w, '_blank') : toast('ما عندوش رقم تلفون');
   };
-  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); } };
+  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); } };
   sb.auth.onAuthStateChange((_e, s) => lyShow(s && s.user));
   sb.auth.getSession().then(r => lyShow(r.data.session && r.data.session.user));
   $('lyRw').onclick = async () => {
@@ -1268,6 +1268,68 @@
   $('ptSet').onclick = ptSettings;
   $('ptRw').onclick = ptRewards;
   $('ptCl').onclick = ptCustomers;
+
+  // ===== 📣 عروض اليوم : رسالة تطلع في نافذة عايمة عند كل حريف يحل المينيو (مرة في النهار لكل عرض) =====
+  if (sec) sec.insertAdjacentHTML('beforeend',
+    '<div class="panel hide" id="ofP"><strong>📣 عروض اليوم</strong><div class="mini" style="margin:6px 0">تكتب عرض قصير (مثلا «كريب + قهوة بـ 7 د»)، ويطلع في نافذة عايمة أول ما الحريف يحل المينيو</div>' +
+    '<div class="mini" id="ofSt" style="margin:6px 0;font-weight:700;white-space:pre-line">…</div>' +
+    '<button class="btn gold" id="ofGo">➕ عرض جديد / إدارة العروض</button></div>');
+  async function ofRefresh() {
+    const el = $('ofSt'); if (!el) return;
+    const r = await sb.from('daily_offers').select('title,ends_at').eq('active', true).order('created_at', { ascending: false }).limit(10);
+    const now = Date.now();
+    const live = (r.data || []).filter(o => !o.ends_at || new Date(o.ends_at).getTime() > now);
+    el.textContent = r.error ? 'ما تحمّلتش العروض' : live.length ? '🟢 ' + live.length + ' عرض شغّال: ' + live.map(o => o.title).join(' · ') : '⚪ ما فما حتى عرض شغّال';
+  }
+  async function ofOpen() {
+    let f = {};
+    const draw = async w => {
+      const box = w.querySelector('#ofL'); if (!box) return;
+      const r = await sb.from('daily_offers').select('*').order('created_at', { ascending: false }).limit(15);
+      const now = Date.now();
+      box.innerHTML = (r.data || []).map(o => {
+        const live = o.active && (!o.ends_at || new Date(o.ends_at).getTime() > now);
+        return '<div class="yrow" style="display:flex;gap:6px;align-items:center;padding:6px"><span style="flex:1;min-width:0">' + (live ? '🟢 ' : '⚪ ') + safe(o.icon) + ' <b>' + safe(o.title) + '</b>' + (o.ends_at ? '<br><small>' + new Date(o.ends_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) + '</small>' : '') + '</span>' +
+          '<button class="btn light" data-ofd="' + o.id + '" style="width:auto;margin:0;padding:6px 10px">🗑</button></div>';
+      }).join('') || '<div class="mini">ما فما حتى عرض</div>';
+      box.querySelectorAll('[data-ofd]').forEach(b => b.onclick = async () => {
+        b.disabled = true;
+        const d = await sb.from('daily_offers').delete().eq('id', b.dataset.ofd);
+        toast(d.error ? 'ما تنحاش: ' + d.error.message : '🗑 العرض تنحّى');
+        draw(w); ofRefresh();
+      });
+    };
+    const r = await dlg({
+      title: '📣 عروض اليوم',
+      html: '<div class="mini">العروض الحالية</div><div id="ofL" style="max-height:24vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:8px">…</div>' +
+        '<div class="mini">عرض جديد</div>' +
+        '<input class="field" id="ofI" maxlength="4" value="🎉" style="max-width:80px;text-align:center">' +
+        '<input class="field" id="ofT" maxlength="80" placeholder="العنوان (مثلا: كريب + قهوة بـ 7 د)">' +
+        '<textarea class="field" id="ofB" rows="2" maxlength="300" placeholder="تفاصيل (اختياري)"></textarea>' +
+        '<div class="mini">مدة العرض</div><select class="field" id="ofD"><option value="today">حتى نهاية اليوم</option><option value="24">24 ساعة</option><option value="72">3 أيام</option><option value="168">أسبوع</option><option value="0">بلا حد (حتى تنحّيه)</option></select>' +
+        '<label class="yrow" style="padding:6px 4px"><input type="checkbox" id="ofN" style="width:auto" checked> 📣 ابعث إشعار للحرفاء</label>',
+      buttons: [{ t: '📣 انشر', cls: 'gold', v: 'ok' }, { t: 'سكّر', v: null }],
+      onMount: w => { f.i = w.querySelector('#ofI'); f.t = w.querySelector('#ofT'); f.b = w.querySelector('#ofB'); f.d = w.querySelector('#ofD'); f.n = w.querySelector('#ofN'); draw(w); }
+    });
+    ofRefresh();
+    if (!r || r.v !== 'ok') return;
+    const title = f.t.value.trim();
+    if (!title) return toast('اكتب عنوان للعرض');
+    let ends = null;
+    if (f.d.value === 'today') { const e = new Date(); e.setHours(23, 59, 59, 0); ends = e.toISOString(); }
+    else if (Number(f.d.value) > 0) ends = new Date(Date.now() + Number(f.d.value) * 3600e3).toISOString();
+    const body = f.b.value.trim() || null, icon = f.i.value.trim() || '🎉';
+    const ins = await sb.from('daily_offers').insert({ title, body, icon, ends_at: ends });
+    if (ins.error) return toast('ما تنشرش: ' + ins.error.message);
+    toast('📣 العرض تنشر');
+    ofRefresh();
+    if (f.n.checked) {
+      const ps = await pushGift(icon + ' ' + title, body || 'اكتشف عرض اليوم في المينيو', null);
+      toast(ps ? '📣 إشعار تبعث لـ ' + ps + ' حريف' : ps === 0 ? 'ما فما حتى حريف مفعّل الإشعارات' : 'الإشعار ما تبعثش');
+    }
+  }
+  if ($('ofGo')) $('ofGo').onclick = ofOpen;
+  window.almasOffers = ofRefresh;
 
   // ===== 🎉 Happy Hour : manuel (avec durée) ou programmé (jours + heures, heure de Tunis) ; le serveur applique le prix aux commandes QR =====
   if (sec) sec.insertAdjacentHTML('beforeend',
