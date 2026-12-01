@@ -355,6 +355,7 @@ header p{margin:2px 0 0;font-size:12px}
 @media (prefers-reduced-motion:reduce){#pkw,#pkw .pks,#pkw .pcard:after{animation:none}}
 .packbtn{width:100%;margin:8px 0 4px;padding:10px;border-radius:12px;border:1.5px dashed #b0752a;background:#fff3d6;color:#7a4a12;font:inherit;font-weight:800;cursor:pointer}.packbtn.on{background:#b0752a;color:#fff;border-style:solid}
 </style>
+<style>.tile .rtg{display:block;margin-top:2px;font-size:12px;font-weight:800;color:#b07a14}.tile .rtg small{color:var(--muted);font-weight:600;font-size:11px}</style>
 </head>
 <body>
 <header><p id="hd">المنيو</p><img class="logo" src="logo.jpg" alt="Almas Salon de Thé"><button type="button" id="lang">FR</button><div id="slogan" class="hide"></div></header>
@@ -1204,7 +1205,7 @@ const parseCfg = x => {
 const remsOf = i => (cfg[i.category] && cfg[i.category].remarks) || [];
 const tileHtml = i => `<button type="button" class="tile" data-id="${i.id}">
       <div class="ph">${i.image_url ? `<img loading="lazy" src="${safe(i.image_url)}" alt="${safe(i.name)}" onerror="this.replaceWith('${emo(i.category)}')">` : emo(i.category)}<span class="bd hide"></span></div>
-      <b>${safe(nm(i))}</b><span class="row"><small>${i.po > i.price_millimes ? `<s style="opacity:.55;margin-inline-end:4px">${money(i.po)}</s><b style="color:var(--red)">${money(i.price_millimes)}</b>` : money(i.price_millimes)}</small><span class="plus" aria-hidden="true">+</span></span></button>`;
+      <b>${safe(nm(i))}</b>${i.rc > 0 ? `<span class="rtg">★ ${i.rt} <small>(${i.rc})</small></span>` : ''}<span class="row"><small>${i.po > i.price_millimes ? `<s style="opacity:.55;margin-inline-end:4px">${money(i.po)}</s><b style="color:var(--red)">${money(i.price_millimes)}</b>` : money(i.price_millimes)}</small><span class="plus" aria-hidden="true">+</span></span></button>`;
 function renderMenu() {
   const cats = [...new Set(items.map(i => i.category))];
   if (!cat || !cats.includes(cat)) cat = cats[0];
@@ -1446,7 +1447,7 @@ $('bSend').onclick = async () => {
     });
     if (appMode) tableNo = res[0].o_table;
     if (takeaway) { tableNo = res[0].o_table; try { localStorage.setItem(TK, tableNo); } catch (_) {} }
-    orders.push({svc: svc || null, lab: svc ? (svc === 'liv' ? '🛵 توصيل' : '🚶 نجي نهزها') : (bureau ? '🏢 ' + (dv ? dv.p : bureau.name) : (tableNo >= 100 ? '🥡 ' + (lang === 'fr' ? 'À emporter' : 'للخارج') + ' ' + tableNo : '🪑 ' + t('table') + tableNo)), table: tableNo, id: res[0].o_id, total: res[0].o_total, ex: ents.reduce((s, c) => s + (c.ex || 0) * c.qty, 0), lines, status: 'nouvelle', bill: false, t: Date.now()});
+    orders.push({svc: svc || null, lab: svc ? (svc === 'liv' ? '🛵 توصيل' : '🚶 نجي نهزها') : (bureau ? '🏢 ' + (dv ? dv.p : bureau.name) : (tableNo >= 100 ? '🥡 ' + (lang === 'fr' ? 'À emporter' : 'للخارج') + ' ' + tableNo : '🪑 ' + t('table') + tableNo)), table: tableNo, id: res[0].o_id, total: res[0].o_total, ex: ents.reduce((s, c) => s + (c.ex || 0) * c.qty, 0), lines, status: 'nouvelle', bill: false, t: Date.now(), rq: Math.random() < 1 / RATE_EVERY});
     if (useBal && balAvail()) {
       const o = orders[orders.length - 1];
       try {
@@ -1487,12 +1488,13 @@ function showOrder() {
 }
 
 // ===== ⭐ Évaluation : une fois la commande servie, le client note de 1 à 5 étoiles (RPC rate_order) =====
+const RATE_EVERY = 10;   // le client est invité à noter ~1 commande sur 10
 let rateSig = '', rateSel = 0, rateSkip = {}, rateThanks = 0;
 function paintRate() {
   const box = $('oRate'); if (!box) return;
   if (Date.now() < rateThanks) return;
   const fr = lang === 'fr';
-  const o = orders.find(x => (x.status === 'servie' || x.status === 'payee') && !x.rated && !rateSkip[x.id]);
+  const o = orders.find(x => (x.status === 'servie' || x.status === 'payee') && x.rq && !x.rated && !rateSkip[x.id]);
   const sig = (o ? o.id : '') + '|' + lang;
   if (sig === rateSig) return;
   rateSig = sig; rateSel = 0;
@@ -1511,12 +1513,13 @@ function paintRate() {
     $('rCm').classList.remove('hide'); $('rSend').classList.remove('hide');
     $('rCm').placeholder = rateSel <= 3 ? (fr ? 'Qu’est-ce qui n’a pas été ? (facultatif)' : 'شنوة ما عجبكش؟ (اختياري)') : (fr ? 'Un commentaire ? (facultatif)' : 'كلمة تحب تزيدها؟ (اختياري)');
   });
-  $('rLater').onclick = () => { rateSkip[o.id] = 1; rateSig = ''; paintRate(); };
+  $('rLater').onclick = () => { rateSkip[o.id] = 1; o.rq = false; saveOrders(); rateSig = ''; paintRate(); };
   $('rSend').onclick = async () => {
     if (!rateSel) return;
     const send = $('rSend'); send.disabled = true; $('rErr').textContent = '';
     try {
       await rpc('rate_order', {p_order: o.id, p_stars: rateSel, p_comment: $('rCm').value.trim() || null});
+      try { await rpc('rate_order_items', {p_order: o.id, p_stars: rateSel}); } catch (_) {}
       o.rated = rateSel; saveOrders();
       rateThanks = Date.now() + 4000; rateSig = '';
       box.innerHTML = '<div class="box rate"><div class="ok">' + (fr ? '🙏 Merci pour votre avis !' : '🙏 يعيّشك على رأيك!') + '</div></div>';
@@ -1678,6 +1681,7 @@ async function fetchMenu() {
   if (!list) throw err;
   const cs = await catsP;
   items = list; if (cs) cs.forEach(x => { cfg[x.name] = parseCfg(x); });
+  try { const rr = await rpc('item_ratings_get', {}), m = {}; (rr || []).forEach(x => { m[String(x.item_id)] = x; }); items.forEach(i => { const x = m[String(i.id)]; i.rt = x ? Number(x.avg).toFixed(1) : 0; i.rc = x ? Number(x.n) : 0; }); } catch (_) {}
   fresh = true;
   try { localStorage.setItem(MK, JSON.stringify({items, cfg})); } catch (_) {}
   await loadHH();
