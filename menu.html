@@ -360,7 +360,7 @@ header p{margin:2px 0 0;font-size:12px}
 @media (prefers-reduced-motion:reduce){#pkw,#pkw .pks,#pkw .pcard:after{animation:none}}
 .packbtn{width:100%;margin:8px 0 4px;padding:10px;border-radius:12px;border:1.5px dashed #b0752a;background:#fff3d6;color:#7a4a12;font:inherit;font-weight:800;cursor:pointer}.packbtn.on{background:#b0752a;color:#fff;border-style:solid}
 </style>
-<style>.tile .rtg{display:block;margin-top:2px;font-size:12px;font-weight:800;color:#b07a14}.tile .rtg small{color:var(--muted);font-weight:600;font-size:11px}</style>
+<style>.tile .rtg{display:block;margin-top:2px;font-size:12px;font-weight:800;color:#b07a14}.tile .rtg small{color:var(--muted);font-weight:600;font-size:11px}.tile .fav{position:absolute;top:8px;inset-inline-start:8px;z-index:2;width:34px;height:34px;border-radius:50%;background:#fffffff2;box-shadow:0 2px 6px #0003;display:grid;place-items:center;font-size:21px;line-height:1;color:#8c7b66;-webkit-tap-highlight-color:transparent;user-select:none}.tile .fav.on{color:#d1303c;animation:favpop .3s ease-out}@keyframes favpop{50%{transform:scale(1.35)}}@media (prefers-reduced-motion:reduce){.tile .fav.on{animation:none}}</style>
 </head>
 <body>
 <header><p id="hd">المنيو</p><img class="logo" src="logo.jpg" alt="Almas Salon de Thé"><button type="button" id="lang">FR</button><div id="slogan" class="hide"></div></header>
@@ -518,7 +518,8 @@ const L = {
 let lang = 'ar'; try { lang = localStorage.getItem('almas_lang') === 'fr' ? 'fr' : 'ar'; } catch (_) {}
 const t = k => (L[lang] || L.ar)[k];
 const nm = i => (lang === 'fr' && i.name_fr) ? i.name_fr : i.name;
-const catName = c => lang === 'fr' ? c : (CAT_AR[c] || c);
+const FAV = '__fav';   // ⭐ قسم المفضلة (افتراضي، يتولّد من قلوب الحريف)
+const catName = c => c === FAV ? (lang === 'fr' ? 'Favoris' : 'المفضلة') : lang === 'fr' ? c : (CAT_AR[c] || c);
 let scanMode = false;
 let tableNo = parseInt(new URLSearchParams(location.search).get('table'), 10);
 const qs = new URLSearchParams(location.search);
@@ -1209,18 +1210,26 @@ const parseCfg = x => {
   return o;
 };
 const remsOf = i => (cfg[i.category] && cfg[i.category].remarks) || [];
-const tileHtml = i => `<button type="button" class="tile" data-id="${i.id}">
+const FAVK = 'almas_favs';
+const favIds = () => { try { const a = JSON.parse(localStorage.getItem(FAVK) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (_) { return []; } };
+const favSave = a => { try { localStorage.setItem(FAVK, JSON.stringify(a)); } catch (_) {} };
+const favItems = () => favIds().map(itemOf).filter(Boolean);
+const favBtn = (i, ids) => { const on = ids.includes(String(i.id)); return `<span class="fav${on ? ' on' : ''}" data-fav="${i.id}" role="button" aria-pressed="${on}" aria-label="${lang === 'fr' ? 'Favori' : 'مفضلة'}">${on ? '♥' : '♡'}</span>`; };
+let favNow = [];
+const tileHtml = i => `<button type="button" class="tile" data-id="${i.id}">${favBtn(i, favNow)}
       <div class="ph">${i.image_url ? `<img loading="lazy" src="${safe(i.image_url)}" alt="${safe(i.name)}" onerror="this.replaceWith('${emo(i.category)}')">` : emo(i.category)}<span class="bd hide"></span></div>
       <b>${safe(nm(i))}</b>${i.rc > 0 ? `<span class="rtg">★ ${i.rt} <small>(${i.rc})</small></span>` : ''}<span class="row"><small>${i.po > i.price_millimes ? `<s style="opacity:.55;margin-inline-end:4px">${money(i.po)}</s><b style="color:var(--red)">${money(i.price_millimes)}</b>` : money(i.price_millimes)}</small><span class="plus" aria-hidden="true">+</span></span></button>`;
 function renderMenu() {
-  const cats = [...new Set(items.map(i => i.category))];
+  favNow = favIds();
+  const favs = favItems(), cats = [...(favs.length ? [FAV] : []), ...new Set(items.map(i => i.category))];
   if (!cat || !cats.includes(cat)) cat = cats[0];
   $('cats').innerHTML = cats.map(c => {
-    const im = (items.find(i => i.category === c && i.image_url) || {}).image_url;
-    return `<button class="${c === cat ? 'on' : ''}" data-cat="${safe(c)}"><span class="ci">${im ? `<img src="${safe(im)}" alt="" onerror="this.parentNode.textContent='${emo(c)}'">` : emo(c)}</span>${safe(catName(c))}</button>`;
+    const fv = c === FAV, em = fv ? '⭐' : emo(c);
+    const im = (fv ? favs.find(i => i.image_url) : items.find(i => i.category === c && i.image_url) || {}) ; const src = im && im.image_url;
+    return `<button class="${c === cat ? 'on' : ''}" data-cat="${safe(c)}"><span class="ci">${src ? `<img src="${safe(src)}" alt="" onerror="this.parentNode.textContent='${em}'">` : em}</span>${safe(catName(c))}</button>`;
   }).join('');
   // sous-catégories (types) de la catégorie choisie
-  const inCat = items.filter(i => i.category === cat), f = cfg[cat] || {};
+  const inCat = cat === FAV ? favs : items.filter(i => i.category === cat), f = cfg[cat] || {};
   const subs = (f.subs || []).filter(s => inCat.some(i => i.subcategory === s));
   const noSub = i => !i.subcategory || !subs.includes(i.subcategory);
   const hasOther = subs.length > 0 && inCat.some(noSub);
@@ -1257,6 +1266,14 @@ function refresh() {
   $('bSend').textContent = n ? `➤ ${t('send')}\n${n} · ${money(tot)}` : '➤ ' + t('send');
 }
 $('cats').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { cat = b.dataset.cat; sub = '*'; const y = scrollY; renderMenu(); scrollTo(0, y); } };
+$('list').addEventListener('click', e => {   // ♡ : ajoute / retire des favoris, sans ajouter l'article au panier
+  const h = e.target.closest('[data-fav]'); if (!h) return;
+  e.stopPropagation(); e.preventDefault();
+  const id = String(h.dataset.fav), a = favIds(), k = a.indexOf(id);
+  if (k >= 0) a.splice(k, 1); else a.push(id);
+  favSave(a);
+  const y = scrollY; renderMenu(); scrollTo(0, y);
+}, true);
 $('subs').onclick = e => { const b = e.target.closest('[data-sub]'); if (b) { sub = b.dataset.sub; const y = scrollY; renderMenu(); scrollTo(0, y); } };
 function addCart(i, rem, ex) {
   if (cnt(i.id) >= 20) return;
