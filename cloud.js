@@ -345,6 +345,14 @@
       const n = p.new || {}; ring(); toast('🔔 ' + tl(n.table_no) + ' تنادي السيرفور');
     }).subscribe();
   }
+  // 💳 طريقة الدفع اللي اختارها الحريف (orders.pay_method)
+  const PAYLBL = { cash: '💵 كاش في الكاسة', driver: '🛵 يخلّص للليفريور', d17: '📱 D17', flouci: '📲 Flouci', walleti: '👛 Walleti Ooredoo' };
+  async function payPrefFetch(tn) {
+    if (!user) return null;
+    const r = await sb.from('orders').select('pay_method').eq('table_no', tn).in('status', ['nouvelle', 'acceptee', 'servie']).not('pay_method', 'is', null).order('created_at', { ascending: false }).limit(1);
+    return r.error || !r.data || !r.data.length ? null : r.data[0].pay_method;
+  }
+  window.almasPayPref = payPrefFetch;
   // Remarques du client : lignes « ※ article ×qté : r1 ، r2 » dans la note de la commande
   const REM = /^※ (.+) ×(\d+) : (.+)$/;
   const splitNote = note => { const rems = [], rest = []; String(note || '').split('\n').forEach(l => { const m = REM.exec(l); m ? rems.push({ name: m[1], q: +m[2], r: m[3] }) : rest.push(l); }); return { rems, rest: rest.join('\n').trim() }; };
@@ -357,7 +365,7 @@
   const catOf = l => { const pid = l.menu_items && l.menu_items.local_id, it = pid && db.items.find(p => p.id === pid); return it ? (it.category || 'Boisson chaude') : ''; };
   async function showPending() {
     const r = await sb.from('orders')
-      .select('id,table_no,note,total_millimes,loyalty_used_millimes,pack_used,order_lines(name,price_millimes,qty,menu_items(local_id))')
+      .select('id,table_no,note,total_millimes,loyalty_used_millimes,pack_used,pay_method,order_lines(name,price_millimes,qty,menu_items(local_id))')
       .eq('status', 'nouvelle').order('created_at');
     if (r.error) return toast('ما تحمّلتش الكوموندات');
     if (!r.data.length) return toast('ما فماش كوموندات جدّد');
@@ -376,7 +384,7 @@
         const w = ((!pu.error && pu.data) || []).map(u => u.units + ' ' + u.label).join(' + ');
         discName = '🎟️ من البطاقة' + (w ? ' (' + w + ')' : '');
       }
-      const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + (lu ? '\n' + discName + ': -' + money(lu) : '') + '\n\n' + money(o.total_millimes / 1000 + xTot - lu) + (xTot ? '  (' + money(xTot) + ' زيادات)' : '');
+      const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + (lu ? '\n' + discName + ': -' + money(lu) : '') + (o.pay_method ? '\n💳 ' + PAYLBL[o.pay_method] : '') + '\n\n' + money(o.total_millimes / 1000 + xTot - lu) + (xTot ? '  (' + money(xTot) + ' زيادات)' : '');
       let d;
       for (;;) {
         d = await dlg({ title: '📲 ' + tl(o.table_no), msg: txt, buttons: [{ t: 'قبول وزيد للطاولة', cls: 'gold', v: 'ok' }, { t: 'رفض', v: 'no' }, { t: 'بعد', v: null }] });
@@ -445,6 +453,12 @@
       }
       wrap.insertBefore(p, wrap.firstChild);
     }
+    if (user && t && wrap && t.items.length) payPrefFetch(t.id).then(k => {   // 💳 الحريف اختار كيفاش يخلّص
+      if (!k || !wrap.isConnected) return;
+      const d = document.createElement('div'); d.className = 'panel';
+      d.innerHTML = '<strong>💳 الحريف اختار: ' + safe(PAYLBL[k] || k) + '</strong>' + (k === 'd17' || k === 'flouci' || k === 'walleti' ? '<div class="mini">تأكّد الفلوس وصلت قبل ما تخلّص</div>' : '');
+      const tot = wrap.querySelector('.total'); tot ? wrap.insertBefore(d, tot) : wrap.appendChild(d);
+    });
     if (!user || !t || !t.items.length || !wrap) return;
     const b = document.createElement('button');
     b.className = 'btn gold hide'; b.id = 'clServed';
@@ -899,7 +913,7 @@
     '<div class="mini" id="pkInfo" style="margin:6px 0;font-weight:700">…</div>' +
     '<button class="btn gold" id="pkReq">⏳ طلبات الشراء</button><button class="btn light" id="pkAll">🗂️ بطاقات الحرفاء</button><button class="btn light" id="pkOff">⚙️ عروض البطاقات والأسعار</button></div>');
   const toMm = v => Math.round(Number(String(v).replace(',', '.')) * 1000);
-  const PM = [['cash', '💵 كاش'], ['card', '💳 كارت'], ['d17', '📱 D17'], ['flouci', '📲 Flouci']];
+  const PM = [['cash', '💵 كاش'], ['card', '💳 كارت'], ['d17', '📱 D17'], ['flouci', '📲 Flouci'], ['walleti', '👛 Walleti']];
   const pkMsg = m => /date_invalide/.test(m) ? 'مدة ولا تاريخ الصلوحية غالط' : /carte_introuvable/.test(m) ? 'البطاقة ما لقيناهاش. حدّث القايمة' : /nombre_invalide/.test(m) ? 'العدد غالط (من 1 حتى 100، والباقي ما يفوتش الجملة)' : /montant_invalide/.test(m) ? 'المبلغ غالط' : /portee_invalide/.test(m) ? 'نوع الأرتيكل غالط' : /demande_introuvable/.test(m) ? 'الطلب تبدّل ولا تلغى. حدّث القايمة' : /client_introuvable/.test(m) ? 'الحريف ما لقيناهش' : 'ما تمّتش العملية. عاود جرّب';
   let pkLast = null;
   async function pkRefresh() {

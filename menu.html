@@ -31,6 +31,11 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px
 .btn{width:100%;min-height:52px;border:0;border-radius:14px;background:var(--dark);color:#ffe5b7;font:inherit;font-size:17px;font-weight:800}
 .btn:disabled{opacity:.45}
 .btn.gold{background:var(--gold);color:var(--dark)}
+.pmo{position:fixed;inset:0;z-index:100001;background:#04153acc;display:grid;place-items:center;padding:20px}
+.pmo>div{background:#fffaf0;border:3px solid #e7bd62;border-radius:24px;padding:18px;width:100%;max-width:360px;max-height:92vh;overflow:auto;text-align:center}
+.pmo h3{margin:0 0 4px;font-size:21px;color:#07193a}
+.pmo .btn{margin-top:10px;text-align:center}
+.pmo .btn.sel{outline:3px solid #25a15a}
 .btn.wa{background:#25a15a;color:#fff;display:block;text-align:center;text-decoration:none;line-height:52px}
 .btn.light{background:#efe4d5;color:var(--dark)}
 .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;text-align:center}
@@ -439,6 +444,7 @@ header p{margin:2px 0 0;font-size:12px}
     <div class="tot"><span id="oTotLbl">المجموع</span><span id="oTotal"></span></div>
     <div id="oRate"></div>
     <div class="err" id="err2"></div>
+    <div id="payBox" class="box hide"></div>
     <button class="btn gold" id="bBill">اطلب الحساب</button>
     <button class="btn light hide" id="bAdd" style="margin-top:12px">زيد كوموند</button>
     <div id="billBox" class="box hide" style="margin-top:12px">
@@ -1532,6 +1538,56 @@ function paintRate() {
   };
 }
 
+// ===== 💳 طريقة الدفع : كاش / نخلّص للليفريور / D17 / Flouci / Walleti Ooredoo =====
+const PAY_NUM = OWNER_WA.slice(-8);   // رقم القهوة اللي يتبعثلو D17 / Flouci / Walleti (بدّلو كان يختلف على رقم الواتساب)
+const PAY_W = ['d17', 'flouci', 'walleti'];
+const payOpts = svc => svc === 'liv' ? ['driver', 'd17', 'flouci', 'walleti'] : ['cash', 'd17', 'flouci', 'walleti'];
+function payLbl(k, svc) {
+  const fr = lang === 'fr';
+  if (k === 'cash') return svc ? (fr ? '💵 Espèces à la récupération' : '💵 كاش كي نجي نهزها') : (fr ? '💵 Espèces à la caisse' : '💵 كاش في الكاسة');
+  if (k === 'driver') return fr ? '🛵 Je paie au livreur' : '🛵 نخلّص للليفريور';
+  return {d17: '📱 D17', flouci: '📲 Flouci', walleti: '👛 Walleti Ooredoo'}[k] || k;
+}
+function payChoose(svc, cur) {
+  return new Promise(res => {
+    const fr = lang === 'fr', w = document.createElement('div'); w.className = 'pmo';
+    w.innerHTML = '<div><h3>' + (fr ? '💳 Comment voulez-vous payer ?' : '💳 كيفاش تحب تخلّص؟') + '</h3>' +
+      (svc === 'liv' ? '<div class="mute">' + (fr ? 'Le prix de la livraison est ajouté au total.' : 'ثمن الليفريزون يتزاد على المجموع.') + '</div>' : '') +
+      payOpts(svc).map(k => '<button type="button" class="btn ' + (k === cur ? 'gold sel' : 'light') + '" data-k="' + k + '">' + safe(payLbl(k, svc)) + '</button>').join('') +
+      '<button type="button" class="btn light" data-k="" style="opacity:.7">' + (fr ? 'Annuler' : 'إلغاء') + '</button></div>';
+    const done = v => { w.remove(); res(v); };
+    w.onclick = e => { if (e.target === w) done(null); };
+    w.querySelectorAll('button').forEach(b => b.onclick = () => done(b.dataset.k || null));
+    document.body.appendChild(w);
+  });
+}
+async function payPick(open) {
+  open = open || orders.filter(o => !fin(o)); if (!open.length) return null;
+  const fr = lang === 'fr', svc = open[0].svc, k = await payChoose(svc, open[0].pay);
+  if (!k) return null;
+  $('err2').textContent = '';
+  try { await Promise.all(open.map(o => rpc('set_pay_method', {p_id: o.id, p_method: k}))); open.forEach(o => o.pay = k); saveOrders(); paint(); }
+  catch (_) { $('err2').textContent = fr ? 'Mode de paiement non enregistré, réessayez.' : 'طريقة الدفع ما تسجّلتش، عاود جرّب.'; return null; }
+  if (PAY_W.includes(k)) {
+    const nm = payLbl(k), tot = open.reduce((s, o) => s + o.total + (o.ex || 0) - (o.disc || 0), 0);
+    await amsg({kind: 'info', icon: '📲', title: nm, msg: fr
+      ? 'Envoyez ' + (svc === 'liv' ? 'le montant total (livraison incluse) ' : money(tot) + ' ') + 'via ' + nm + ' au ' + PAY_NUM + ', puis montrez la preuve de paiement ' + (svc === 'liv' ? 'au livreur.' : 'au caissier.')
+      : 'ابعث ' + (svc === 'liv' ? 'المبلغ الكل (مع ثمن الليفريزون) ' : money(tot) + ' ') + 'بـ ' + nm + ' على النمرة ' + PAY_NUM + '، وورّي الإثبات ' + (svc === 'liv' ? 'للليفريور.' : 'للكاشي.')});
+  }
+  return k;
+}
+function renderPay(open, done) {
+  const b = $('payBox'); if (!b) return;
+  if (done || !open.length) { b.classList.add('hide'); b.dataset.sig = ''; return; }
+  const fr = lang === 'fr', cur = open[0].pay, svc = open[0].svc, sig = (cur || '') + '|' + (svc || '') + '|' + lang;
+  b.classList.remove('hide');
+  if (b.dataset.sig === sig) return;
+  b.dataset.sig = sig;
+  b.innerHTML = '<div class="mute">' + (fr ? 'Mode de paiement' : 'طريقة الدفع') + '</div><div class="st">' + safe(cur ? payLbl(cur, svc) : (fr ? 'Pas encore choisi' : 'ما اخترتش')) + '</div>';
+  const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn ' + (cur ? 'light' : 'gold');
+  bt.textContent = cur ? (fr ? '✏️ Modifier' : '✏️ بدّل') : (fr ? '💳 Choisir comment payer' : '💳 اختار كيفاش تخلّص');
+  bt.onclick = () => payPick(); b.appendChild(bt);
+}
 function paint() {
   const live = orders.filter(o => o.status !== 'annulee');
   const open = live.filter(o => !fin(o));
@@ -1545,6 +1601,7 @@ function paint() {
   ).join('');
   $('oTotal').textContent = money(live.reduce((s, o) => s + o.total + (o.ex || 0) - (o.disc || 0), 0));
   $('bBill').classList.toggle('hide', done || asked || !!bureau || !!svc);
+  renderPay(open, done);
   $('bAdd').classList.toggle('hide', done || asked);
   $('bNew').classList.toggle('hide', !(done || takeaway));
   $('bNew').textContent = done ? t('newOrder') : t('newOrder2');
@@ -1574,7 +1631,7 @@ async function syncStatuses() {
       const r = (await rpc('order_status', {p_id: o.id}))[0];
       if (!r) { o.status = 'annulee'; return; }
       if (r.s_status === 'servie' && o.status !== 'servie') served(o.svc === 'liv');
-      o.status = r.s_status; o.total = r.s_total; o.bill = r.s_bill;
+      o.status = r.s_status; o.total = r.s_total; o.bill = r.s_bill; o.pay = r.s_pay || null;
     } catch (_) {}
   }));
   saveOrders();
@@ -1604,6 +1661,7 @@ async function poll() {
 $('bBill').onclick = async () => {
   $('err2').textContent = '';
   const open = orders.filter(o => o.status !== 'annulee' && o.status !== 'payee');
+  if (open.length && !open.some(o => o.pay) && !(await payPick(open))) return;   // الحريف يختار طريقة الدفع قبل ما يطلب الحساب
   try { await Promise.all(open.map(o => rpc('request_bill', {p_id: o.id}))); open.forEach(o => o.bill = true); saveOrders(); paint(); }
   catch (_) { $('err2').textContent = t('billFail'); }
 };

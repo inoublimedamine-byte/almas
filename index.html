@@ -341,14 +341,15 @@ const REP_CSS='.rep{font-family:system-ui,Tahoma,sans-serif;color:#222;direction
 const expCats=['سلعة (مواد أولية)','كراء','كهرباء / ماء / غاز','أجور','صيانة','نقل','تنظيف','اتصالات / إنترنت','ضرائب وجباية','أخرى'];
 const sumC=(a,t)=>a.filter(x=>x.type===t).reduce((s,x)=>s+x.amount,0);
 function recordIn(amount,note,ref){if(amount>0)db.cash.push({id:uid(),date:new Date().toISOString(),day:dayKey(),type:'in',amount,note:note||'',ref})}
-/* ===== طرق الدفع : كاش / كارت / D17 / Flouci (القديم بلا method = كاش) ===== */
-const PM_LIST=[['cash','💵 كاش'],['card','💳 كارت'],['d17','📱 D17'],['flouci','📲 Flouci']];
+/* ===== طرق الدفع : كاش / كارت / D17 / Flouci / Walleti (القديم بلا method = كاش) ===== */
+const PM_LIST=[['cash','💵 كاش'],['card','💳 كارت'],['d17','📱 D17'],['flouci','📲 Flouci'],['walleti','👛 Walleti']];
 const pmOf=x=>PM_LIST.some(p=>p[0]===x.method)?x.method:'cash';
-function byMethod(c){let r={cash:0,card:0,d17:0,flouci:0};c.forEach(x=>{if(x.type==='in')r[pmOf(x)]+=x.amount});return r}
+const bankOf=m=>PM_LIST.reduce((s,p)=>p[0]==='cash'?s:s+(m[p[0]]||0),0);
+function byMethod(c){let r={};PM_LIST.forEach(p=>r[p[0]]=0);c.forEach(x=>{if(x.type==='in')r[pmOf(x)]+=x.amount});return r}
 function insCash(c){return byMethod(c).cash}
 function pmTag(x){let k=pmOf(x);return k==='cash'?'':' ('+PM_LIST.find(p=>p[0]===k)[1]+')'}
-function payBreak(c){let m=byMethod(c),bank=m.card+m.d17+m.flouci;if(!(m.cash+bank>0))return '';return PM_LIST.map(([k,t])=>m[k]>0?`<div class="acstat"><span>${t}</span><strong>${money(m[k])}</strong></div>`:'').join('')+(bank>0?`<div class="acstat"><span>🏦 في البنك / المحفظة</span><strong>${money(bank)}</strong></div>`:'')}
-function pmLines(Z,L){if(!Z.byM)return '';let b=Z.byM,bank=b.card+b.d17+b.flouci;if(!(bank>0))return '';return PM_LIST.filter(p=>p[0]!=='cash'&&b[p[0]]>0).map(p=>L(p[1],money(b[p[0]]))).join('')+L('🏦 في البنك / المحفظة',money(bank),'big')+'<hr>'}
+function payBreak(c){let m=byMethod(c),bank=bankOf(m);if(!(m.cash+bank>0))return '';return PM_LIST.map(([k,t])=>m[k]>0?`<div class="acstat"><span>${t}</span><strong>${money(m[k])}</strong></div>`:'').join('')+(bank>0?`<div class="acstat"><span>🏦 في البنك / المحفظة</span><strong>${money(bank)}</strong></div>`:'')}
+function pmLines(Z,L){if(!Z.byM)return '';let b=Z.byM,bank=bankOf(b);if(!(bank>0))return '';return PM_LIST.filter(p=>p[0]!=='cash'&&b[p[0]]>0).map(p=>L(p[1],money(b[p[0]]))).join('')+L('🏦 في البنك / المحفظة',money(bank),'big')+'<hr>'}
 function addOut(amount,cat,note,src,sup){db.cash.push({id:uid(),date:new Date().toISOString(),day:dayKey(),type:'out',amount,cat,note:note||'',src:src||'caisse',sup:sup||''})}
 function addExpense(){let a=Number(document.getElementById('exAmt').value);if(!(a>0))return alert('اكتب المبلغ');addOut(a,document.getElementById('exCat').value,document.getElementById('exNote').value.trim(),document.getElementById('exSrc').value,document.getElementById('exSup').value);document.getElementById('exAmt').value='';document.getElementById('exNote').value='';persist();toast('تسجّل المصروف\nالصندوق توّا: '+document.getElementById('drawer').textContent)}
 async function delCash(id){if(await askConfirm('حذف','تحذف هالحركة؟','حذف')){db.cash=db.cash.filter(x=>x.id!==id);persist()}}
@@ -438,7 +439,7 @@ function closeText(Z){
  T.push('------------','عدد الكوموندات: '+Z.n,'المبيعات: '+money(Z.sales),'المقبوض: '+money(Z.coll));
  if(Z.credit>0)T.push('كريدي جديد: '+money(Z.credit));if(Z.unpaid>0)T.push('غير خالص: '+money(Z.unpaid));
  if(Z.exps.length){T.push('------------','المصاريف:');Z.exps.forEach(e=>T.push('− '+e.cat+(e.note?' — '+e.note:'')+(e.src!=='caisse'?' *':'')+': '+money(e.amount)));T.push('مجموع المصاريف: '+money(Z.exp))}
- if(Z.byM){let bk=Z.byM.card+Z.byM.d17+Z.byM.flouci;if(bk>0){T.push('------------');PM_LIST.forEach(p=>{if(p[0]!=='cash'&&Z.byM[p[0]]>0)T.push(p[1]+': '+money(Z.byM[p[0]]))});T.push('🏦 في البنك / المحفظة: '+money(bk))}}
+ if(Z.byM){let bk=bankOf(Z.byM);if(bk>0){T.push('------------');PM_LIST.forEach(p=>{if(p[0]!=='cash'&&Z.byM[p[0]]>0)T.push(p[1]+': '+money(Z.byM[p[0]]))});T.push('🏦 في البنك / المحفظة: '+money(bk))}}
  T.push('------------','fond de caisse: '+money(Z.fond),...(Z.byM?['💵 كاش مقبوض: '+money(Z.byM.cash)]:[]),'المفروض في الكاسة: '+money(Z.expected),'الصافي: '+money(Z.net));
  return T.join('\n');
 }

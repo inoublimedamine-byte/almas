@@ -2,14 +2,17 @@
    كل خلاص يتسجّل في الصندوق بالـmethod متاعو. الحساب والتقارير (index.html) تقرا method من db.cash.
    القديم بلا method يتحسب كاش. */
 (function () {
-  const METHODS = [['cash', '💵 كاش'], ['card', '💳 كارت'], ['d17', '📱 D17'], ['flouci', '📲 Flouci']];
-  let pm = 'cash', multi = false;
+  const METHODS = [['cash', '💵 كاش'], ['card', '💳 كارت'], ['d17', '📱 D17'], ['flouci', '📲 Flouci'], ['walleti', '👛 Walleti']];
+  let pm = 'cash', multi = false, hint = null;   // hint = الطريقة اللي اختارها الحريف (cash / driver / d17 / flouci / walleti)
+  const hintKey = h => h === 'driver' ? 'cash' : h;   // يخلّص للليفريور = كاش
+  const HINT_LBL = { cash: '💵 كاش في الكاسة', driver: '🛵 يخلّص للليفريور (كاش)', d17: '📱 D17', flouci: '📲 Flouci', walleti: '👛 Walleti Ooredoo' };
+  const prefOf = async id => { try { return window.almasPayPref ? await window.almasPayPref(id) : null; } catch (_) { return null; } };
 
   async function pick(amount) {
     const r = await dlg({
       title: '💳 كيفاش باش يخلّص؟',
-      msg: amount > 0 ? 'المبلغ ' + money(amount) : 'اختار طريقة الدفع',
-      buttons: METHODS.map((m, i) => ({ t: m[1], cls: i === 0 ? 'gold' : 'light', v: m[0] })).concat([{ t: 'إلغاء', v: null }])
+      msg: (amount > 0 ? 'المبلغ ' + money(amount) : 'اختار طريقة الدفع') + (hint ? '\n💡 الحريف اختار: ' + (HINT_LBL[hint] || hint) : ''),
+      buttons: METHODS.map((m, i) => ({ t: (hint && m[0] === hintKey(hint) ? '⭐ ' : '') + m[1], cls: (hint ? m[0] === hintKey(hint) : i === 0) ? 'gold' : 'light', v: m[0] })).concat([{ t: 'إلغاء', v: null }])
     });
     return r && r.v ? r.v : null;
   }
@@ -36,6 +39,12 @@
     }
     return r;
   };
+
+  // 2b) سكّر طاولة / خلاص جزء : نجيبو اختيار الحريف (إلا عمل) ونبرزوه في الاختيار
+  const ct0 = closeTable;
+  closeTable = async function (id) { hint = await prefOf(id); try { return await ct0.apply(this, arguments); } finally { hint = null; } };
+  const pp0 = payPart;
+  payPart = async function (id) { hint = await prefOf(id); try { return await pp0.apply(this, arguments); } finally { hint = null; } };
 
   // 3) تسجيل خلاص كوموند / خلاص كريدي
   const p0 = paid;
