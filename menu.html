@@ -239,7 +239,7 @@ document.addEventListener('contextmenu', e => { if (!e.target.closest('input,tex
 </style>
 <style>
 /* ===== Livraison / عديلي كوموند + سلة ===== */
-.svrow{display:grid;grid-template-columns:1fr 78px 1fr;gap:8px;margin:12px 0 4px;align-items:stretch}
+.svrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 4px;align-items:stretch}
 .svrow.one{grid-template-columns:78px;justify-content:center}
 .sv{position:relative;min-height:68px;border:2px solid var(--gold);border-radius:16px;background:var(--card);color:var(--dark);font:inherit;font-size:13px;font-weight:800;line-height:1.35;padding:6px 4px;white-space:pre-line;cursor:pointer}
 .sv small{display:block;font-weight:600;font-size:11px;color:var(--muted)}
@@ -264,7 +264,7 @@ document.addEventListener('contextmenu', e => { if (!e.target.closest('input,tex
 header{padding:calc(6px + env(safe-area-inset-top)) 12px 8px}
 header .logo{width:44%}
 header p{margin:2px 0 0;font-size:12px}
-#svBk,.svrow.one{display:none}
+.svrow.one{display:none}
 #lcM .lcard{margin:6px 0;padding:8px 10px;font-size:13px;line-height:1.4}
 #lcM .lcard .btn{min-height:36px;font-size:14px;border-radius:10px;margin-top:4px}
 .cats{padding:6px 12px}
@@ -474,7 +474,7 @@ const L = {
     dvTitle:'🏢 معلومات التوصيل', dvSub:'باش نوصلولك الكوموند لمكتبك', dvName:'الإسم و اللقب', dvPick:'اختار وين انتي (الطابق / المكاتب)', dvDetail:'رقم المكتب أو تفاصيل (اختياري)', dvGo:'كمّل للمنيو', dvNeed:'اكتب الإسم و اختار وين انتي', dvEdit:'✏️ بدّل معلوماتي', dvOrders:'كوموندات التوصيل',
     loyalTitle:'بطاقة الوفاء', loyalInfo:'كي تكمّل 10 كوموندات تربح 10% من المبلغ الكل', hello:'مرحبا ', logout:'خروج', lastReward:'🏆 آخر مكافأة: ', balance:'🎁 رصيدك الهدية: ', balanceHint:'يتخصّم من الحساب، قولّ للكاشي',
     auSub:'باش تطلب، ادخل لحسابك ولا اعمل حساب جديد', auHave:'عندي حساب', auNew:'حساب جديد', fPhone:'رقم التلفون (8 أرقام)', fPass:'كلمة السر', fPass2:'أعد كلمة السر',
-    fFirst:'الإسم', fLast:'اللقب', fCin:'رقم بطاقة التعريف (اختياري)', guestBtn:'كمّل بلا حساب (ما تتحسبلكش بطاقة الوفاء)', guestInvite:'🎁 اعمل حساب مجاني باش تربح 10% كل 10 كوموندات', guestInviteBtn:'اعمل حساب', fDob:'تاريخ الولادة', consent:'نوافق على استعمال معلوماتي لبرنامج الوفاء فقط', auLogin:'دخول', auCreate:'تسجيل',
+    fFirst:'الإسم', fLast:'اللقب', fCin:'رقم بطاقة التعريف (اختياري)', guestBtn:'كمّل بلا حساب (ما تتحسبلكش بطاقة الوفاء)', guestInvite:'🎁 اعمل حساب مجاني باش تربح 10% كل 10 كوموندات', guestInviteBtn:'اعمل حساب', guestLoginBtn:'عندي حساب — ادخل', fDob:'تاريخ الولادة', consent:'نوافق على استعمال معلوماتي لبرنامج الوفاء فقط', auLogin:'دخول', auCreate:'تسجيل',
     badLogin:'الرقم أو كلمة السر غالطة', locked:'برشة محاولات. عاود بعد 5 دقايق', phoneUsed:'هذا الرقم عندو حساب. ادخل بيه.', badData:'تأكد من المعلومات اللي كتبتها', passDiff:'كلمتين السر موش كيف كيف', needConsent:'لازم توافق باش تعمل الحساب',
     menu:'المنيو', scan:'امسح الـQR الموجود على الطاولة', hint:'👆 إنزل على التصويرة باش تزيد للكوموند', note:'ملاحظة (اختياري)، مثلا: بلا سكر',
     send:'ابعث الكوموند', back:'رجوع للكوموندات', yourOrder:'🧾 كوموندك', total:'المجموع', bill:'اطلب الحساب', addOrder:'زيد كوموند',
@@ -488,7 +488,7 @@ const L = {
     dvTitle:'🏢 Infos de livraison', dvSub:'Pour vous livrer à votre bureau', dvName:'Nom et prénom', dvPick:'Choisissez votre étage / service', dvDetail:'N° de bureau ou précisions (facultatif)', dvGo:'Continuer vers le menu', dvNeed:'Saisissez votre nom et choisissez votre emplacement', dvEdit:'✏️ Modifier mes infos', dvOrders:'Commandes à livrer',
     loyalTitle:'Carte de fidélité', loyalInfo:'À la 10e commande payée, vous gagnez 10 % du total dépensé', hello:'Bonjour ', logout:'Déconnexion', lastReward:'🏆 Dernière récompense : ', balance:'🎁 Votre solde cadeau : ', balanceHint:"déduit de l'addition, demandez en caisse",
     auSub:'Pour commander, connectez-vous ou créez un compte', auHave:"J'ai un compte", auNew:'Créer un compte', fPhone:'Téléphone (8 chiffres)', fPass:'Mot de passe', fPass2:'Répétez le mot de passe',
-    fFirst:'Prénom', fLast:'Nom', fCin:'N° de CIN (facultatif)', guestBtn:'Continuer sans compte (pas de carte de fidélité)', guestInvite:'🎁 Créez un compte gratuit pour gagner 10 % toutes les 10 commandes', guestInviteBtn:'Créer un compte', fDob:'Date de naissance', consent:"J'accepte que mes informations servent uniquement au programme de fidélité", auLogin:'Se connecter', auCreate:'Créer mon compte',
+    fFirst:'Prénom', fLast:'Nom', fCin:'N° de CIN (facultatif)', guestBtn:'Continuer sans compte (pas de carte de fidélité)', guestInvite:'🎁 Créez un compte gratuit pour gagner 10 % toutes les 10 commandes', guestInviteBtn:'Créer un compte', guestLoginBtn:"J'ai déjà un compte — me connecter", fDob:'Date de naissance', consent:"J'accepte que mes informations servent uniquement au programme de fidélité", auLogin:'Se connecter', auCreate:'Créer mon compte',
     badLogin:'Téléphone ou mot de passe incorrect', locked:'Trop de tentatives. Réessayez dans 5 minutes', phoneUsed:'Ce numéro a déjà un compte. Connectez-vous.', badData:'Vérifiez les informations saisies', passDiff:'Les mots de passe ne correspondent pas', needConsent:'Vous devez accepter pour créer un compte',
     menu:'Menu', scan:'Scannez le QR code sur la table', hint:'👆 Touchez la photo pour ajouter à la commande', note:'Remarque (facultatif), ex. sans sucre',
     send:'Envoyer la commande', back:'Retour aux commandes', yourOrder:'🧾 Votre commande', total:'Total', bill:"Demander l'addition", addOrder:'Ajouter une commande',
@@ -906,7 +906,7 @@ function paintCard() {
       <div class="stamps">${Array.from({length: 10}, (_, i) => `<span class="${i < n ? 'on' : ''}">${i < n ? '✓' : i + 1}</span>`).join('')}</div>
       <div class="mute">${n}/10 · ${t('loyalInfo')}</div>${me.balance > 0 ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#e8f3ec;color:var(--green);font-weight:800">${t('balance')}${money(me.balance)}<div class="mute" style="font-weight:400">${t('balanceHint')}</div></div>` : (last ? `<div class="mute" style="margin-top:6px">${t('lastReward')}<b>${money(last.reward)}</b></div>` : '')}</div>`;
   }
-  else if (!bureau && !getTok()) h = `<div class="box lcard"><div>${t('guestInvite')}</div><button type="button" class="btn gold" data-reg style="margin-top:8px">${t('guestInviteBtn')}</button></div>`;
+  else if (!bureau && !getTok()) h = `<div class="box lcard"><div>${t('guestInvite')}</div><button type="button" class="btn gold" data-reg style="margin-top:8px">${t('guestInviteBtn')}</button><button type="button" class="btn light" data-login style="margin-top:8px">${t('guestLoginBtn')}</button></div>`;
   if (me && cust.pts && cust.pts.enabled) h += `<button type="button" class="ptsbtn" data-pts><span>🤝 ${lang === 'fr' ? 'Inviter mes amis' : 'اعزم صحابك واربح'}</span><b>⭐ ${Number(cust.pts.points) || 0} ${lang === 'fr' ? 'pts' : 'نقطة'}</b></button>`;
   ['lcM', 'lcO'].forEach(id => { const e = $(id); if (e) e.innerHTML = h; });
   instBtn(); packFab();
@@ -914,6 +914,10 @@ function paintCard() {
 document.addEventListener('click', e => {
   if (!e.target.closest('[data-reg]')) return;
   setGuest(false); auTab = 'reg'; showAuth();
+});
+document.addEventListener('click', e => {   // 🔑 « عندي حساب » : ouvre l'écran de connexion (onglet دخول)
+  if (!e.target.closest('[data-login]')) return;
+  setGuest(false); auTab = 'login'; showAuth();
 });
 document.addEventListener('click', async e => {
   if (!e.target.closest('[data-lo]')) return;
@@ -1723,12 +1727,19 @@ $('lang').onclick = () => { lang = lang === 'fr' ? 'ar' : 'fr'; try { localStora
   if (appMode) {   // icône : menu + compte, et suivi de la commande en cours
     orders = loadOrders().filter(o => o.t && Date.now() - o.t < EXPMS);
     if (orders.length) { tableNo = orders[orders.length - 1].table; await Promise.race([syncStatuses(), new Promise(r => setTimeout(r, 2500))]); }
-    if (orders.every(fin)) { orders = []; saveOrders(); svReset(); tableNo = NaN; openMenu(); if (refIn && !getTok()) { setGuest(false); auTab = 'reg'; showAuth(); } return; }
+    if (orders.every(fin)) { orders = []; saveOrders(); svReset(); tableNo = NaN; openMenu(); if ((refIn || qs.get('reg') === '1') && !getTok()) { setGuest(false); auTab = 'reg'; showAuth(); } return; }
     $('hd').textContent = tableLabel(); showOrder(); loadMe().then(() => { paintCard(); $('hd').textContent = $('oTable').textContent = tableLabel(); }); fetchMenu().then(paint).catch(() => {}); return;
   }
   if ((!takeaway && !tableNo) || (!qkey && !loadOrders().length)) {
     scanMode = true; $('hd').textContent = t('scan');
-    $('vMenu').classList.add('hide'); $('bar').classList.add('hide'); return;
+    $('vMenu').classList.add('hide'); $('bar').classList.add('hide');
+    // 🔑 pas de QR de table : on propose quand même de se connecter / créer un compte (mode application)
+    { const fr = lang === 'fr', app = location.pathname + '?app=1';
+      document.querySelector('main').insertAdjacentHTML('afterbegin',
+        `<div class="box" id="scanBox" style="text-align:center"><div class="mute" style="margin-bottom:10px">${fr ? 'Vous avez un compte Almas ?' : 'عندك حساب في Almas ؟'}</div>` +
+        `<a class="btn gold" href="${app}" style="display:block;text-decoration:none;margin-bottom:8px">${fr ? 'Me connecter' : 'ادخل لحسابك'}</a>` +
+        `<a class="btn light" href="${app}&reg=1" style="display:block;text-decoration:none">${fr ? 'Créer un compte' : 'اعمل حساب جديد'}</a></div>`); }
+    return;
   }
   orders = loadOrders().filter(o => o.t && Date.now() - o.t < 12 * 36e5);   // commandes de plus de 12 h : effacées (avec ou sans compte)
   if (orders.length) await Promise.race([syncStatuses(), new Promise(r => setTimeout(r, 2500))]);                                   // statut à jour avant d'afficher

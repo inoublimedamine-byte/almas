@@ -67,10 +67,12 @@ function card(url, title, sub) {
 }
 
 function draw() {
-  if (!keys) { $('sheet').innerHTML = ''; return; }
   const base = $('base').value.trim().replace(/\?.*$/, '');
+  // 📱 QR général (sans clé secrète) : le client crée son compte / se connecte et utilise l'appli, n'importe où
+  const general = card(base + '?app=1&reg=1', '📱 QR عام', 'امسح الكود، اعمل كونط وكوموند من تليفونك');
+  if (!keys) { $('sheet').innerHTML = general; return; }
   const n = Math.max(1, Math.min(40, parseInt($('n').value, 10) || 1));
-  const out = [], missing = [];
+  const out = [general], missing = [];
   for (let i = 1; i <= n; i++) {
     if (!keys[i]) { missing.push(i); continue; }
     out.push(card(base + '?table=' + i + '&k=' + keys[i], 'طاولة ' + i, 'امسح الكود باش تطلب'));
