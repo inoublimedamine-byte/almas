@@ -23,13 +23,12 @@
     '#pkw .fsend{display:flex;gap:6px;align-items:center}#pkw .fsend .finp{flex:1;min-width:0;margin:0}' +
     '#pkw .fpick{width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer}' +
     'header.hasacct #hd{display:none}' +
-    'header.hasacct .logo{width:40%}' +
-    '#acct{position:absolute;z-index:1;top:calc(10px + env(safe-area-inset-top));inset-inline-start:8px;width:124px;padding:8px;border:1.5px solid var(--gold);border-radius:16px;background:linear-gradient(160deg,#0f2b5f,#07193a);box-shadow:0 6px 14px -6px rgba(0,0,0,.6);color:#fff}' +
-    '#acct .ar{display:flex;align-items:center;gap:6px}' +
-    '#acct .aav{flex:0 0 28px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 30%,#fff1c4,#dcaa49);color:#07193a;font:800 14px/1 Cairo,sans-serif}' +
-    '#acct .nm{flex:1;min-width:0;font:800 12.5px/1.25 Cairo,sans-serif;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
-    '#acct small{display:block;margin-top:6px;padding-top:5px;border-top:1px dashed rgba(231,189,98,.4);text-align:center;direction:ltr;letter-spacing:.6px;font:700 12px/1.2 Cairo,sans-serif;color:#ffe6a6}' +
-    '#acct button{margin-top:6px;width:100%;min-height:28px;border:1.5px solid #e7bd62;border-radius:999px;background:transparent;color:#ffe6a6;font:800 11.5px Cairo,sans-serif;cursor:pointer;padding:0 6px}#acct button:active{background:#e7bd6233}' +
+    '#acct{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;max-width:340px;margin:8px auto 0;padding:5px 8px;border:1.5px solid var(--gold);border-radius:14px;background:linear-gradient(160deg,#0f2b5f,#07193a);color:#fff;text-align:start}' +
+    '#acct .aav{flex:0 0 30px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 30%,#fff1c4,#dcaa49);color:#07193a;font:800 15px/1 Cairo,sans-serif}' +
+    '#acct .tx{flex:1;min-width:0}' +
+    '#acct .nm{display:block;font:800 13px/1.3 Cairo,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#acct small{display:block;font:700 11.5px/1.2 Cairo,sans-serif;color:#ffe6a6;letter-spacing:.5px}' +
+    '#acct button{flex:0 0 auto;min-height:30px;margin:0;padding:0 11px;border:1.5px solid #e7bd62;border-radius:999px;background:transparent;color:#ffe6a6;font:800 11.5px Cairo,sans-serif;cursor:pointer;white-space:nowrap}#acct button:active{background:#e7bd6233}' +
     '</style>');
 
   const plain = f => ((f && f.first || '') + ' ' + (f && f.last || '')).trim();
@@ -60,9 +59,9 @@
     let box = $('acct');
     if (!me) { if (box) box.remove(); if (hdr) hdr.classList.remove('hasacct'); return; }
     if (!hdr) return;
-    const ph = String(me.phone || ''), html = '<div class="ar"><span class="aav">' + safe(String(me.first || '?').charAt(0)) + '</span><span class="nm">' + safe(plain(me)) + '</span></div>' + (ph ? '<small>' + safe(ph) + '</small>' : '')
+    const ph = String(me.phone || ''), html = '<span class="aav">' + safe(String(me.first || '?').charAt(0)) + '</span><div class="tx"><span class="nm">' + safe(plain(me)) + '</span>' + (ph ? '<small>' + safe(ph) + '</small>' : '') + '</div>'
       + '<button type="button" data-acset>⚙️ Réglages</button>';
-    if (!box) { box = document.createElement('div'); box.id = 'acct'; hdr.appendChild(box); }
+    if (!box) { box = document.createElement('div'); box.id = 'acct'; const lg = hdr.querySelector('.logo'); if (lg) lg.after(box); else hdr.appendChild(box); }
     if (box.dataset.sig !== html) { box.dataset.sig = html; box.innerHTML = html; }
     hdr.classList.add('hasacct');
   }
@@ -79,7 +78,12 @@
       + lab(L2('كلمة سر جديدة (اختياري)', 'Nouveau mot de passe (facultatif)')) + '<input class="finp" name="n" type="password" autocomplete="new-password" minlength="4" maxlength="60">'
       + '<div class="pnote" data-need style="display:none">' + L2('باش تبدّل النمرة ولا كلمة السر، اكتب كلمة السر الحالية.', 'Pour changer le téléphone ou le mot de passe, saisissez le mot de passe actuel.') + '</div>'
       + '<input class="finp" name="o" type="password" autocomplete="current-password" maxlength="60" style="display:none" placeholder="' + L2('كلمة السر الحالية', 'Mot de passe actuel') + '">'
-      + '<button type="submit" class="pb pw">' + L2('سجّل', 'Enregistrer') + '</button></form>');
+      + '<button type="submit" class="pb pw">' + L2('سجّل', 'Enregistrer') + '</button></form>'
+      + '<button type="button" class="pl" data-out>🚪 ' + L2('اخرج من الحساب', 'Se déconnecter') + '</button>');
+    w.querySelector('[data-out]').onclick = async () => {
+      if (!(await ask('🚪', L2('تخرج من حسابك؟', 'Vous déconnecter ?')))) return;
+      const a = document.createElement('a'); a.dataset.lo = ''; a.style.display = 'none'; document.body.appendChild(a); a.click();
+    };
     const form = w.querySelector('form'), need = w.querySelector('[data-need]');
     const dg = v => String(v || '').replace(/\D/g, '').slice(-8);
     const sync = () => {
