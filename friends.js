@@ -43,12 +43,13 @@
   const ask = (icon, msg) => amsg({kind: 'ask', icon, title: L2('تأكيد', 'Confirmer'), msg, yes: L2('إيه', 'Oui'), no: L2('لا', 'Non')});
 
   // ===== بطاقة الوفاء المصغّرة + كارطة الأصحاب =====
-  const paintCard0 = paintCard;
-  paintCard = function () {
-    paintCard0.apply(this, arguments);
+  // يزيد كارطة الأصحاب + يصغّر بطاقة الوفاء. idempotent: يتعاود في أي وقت من غير ما يتكرّر.
+  function decorate() {
     const me = !bureau && cust && cust.me; if (!me) return;
     ['lcM', 'lcO'].forEach(id => {
-      const root = $(id), card = root && root.querySelector('.lcard'); if (!card) return;
+      const root = $(id), card = root && root.querySelector('.lcard');
+      if (!card || card.dataset.fr || !card.querySelector('.lhead')) return;
+      card.dataset.fr = '1';
       const body = document.createElement('div'); body.className = 'lcbody';
       while (card.firstChild) body.appendChild(card.firstChild);
       const title = body.querySelector('.lhead > b'); if (title) title.remove();
@@ -60,7 +61,13 @@
       card.appendChild(body);
       card.insertAdjacentHTML('afterend', friendsCard());
     });
-  };
+  }
+  const paintCard0 = paintCard;
+  paintCard = function () { paintCard0.apply(this, arguments); decorate(); };
+  // menu.html يستعمل loadMe().then(paintCard) وقت التحميل (قبل friends.js) = مرجع قديم يمسح الكارطة.
+  // المراقب هذا يرجّعها في كل مرة تتبدّل lcM / lcO مهما كان شكون رسمها.
+  const mo = new MutationObserver(decorate);
+  ['lcM', 'lcO'].forEach(id => { const r = $(id); if (r) mo.observe(r, {childList: true}); });
   function friendsCard() {
     const b = (act, ic, ar, fr, n) => '<button type="button" data-fr="' + act + '"><span>' + ic + '</span>' + L2(ar, fr) + (n ? '<b>' + n + '</b>' : '') + '</button>';
     return '<div class="box frc"><div class="frg">'
