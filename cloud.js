@@ -1001,12 +1001,13 @@
     const d = await dlg({ title: '⏳ طلبات شراء البطاقات', msg: 'الحريف يخلّص في الكاسة وانت تفعّل', buttons: L.map((x, i) => ({ t: x.first + ' ' + x.last + ' — ' + (x.icon || '☕') + ' ' + x.cups + ' ' + (x.label || 'قهاوي') + ' — ' + fmtM(x.price), v: i })).concat([{ t: 'سكّر', v: null }]) });
     if (!d || d.v == null) return;
     const x = L[d.v];
-    const a = await dlg({ title: x.first + ' ' + x.last, msg: '📞 ' + x.phone + '\n' + (x.icon || '☕') + ' ' + x.cups + ' ' + (x.label || 'قهاوي') + ' بـ ' + fmtM(x.price) + '\n⏳ ' + pkDays(x.valid_days) + (x.valid_days ? ' (حتى ' + fD(pkAfter(x.valid_days)) + ')' : '') + '\nتنجم تبدّل التاريخ بعد من «بطاقات الحرفاء»', buttons: [{ t: '✅ قبضت الفلوس — فعّل البطاقة', cls: 'gold', v: 'ok' }, { t: '🗑️ إلغاء الطلب', v: 'no' }, { t: 'رجوع', v: null }] });
+    const money = x.gift_kind === 'balance';   // 💵 هدية رصيد لصاحب : ما فماش بطاقة ولا صلوحية
+    const a = await dlg({ title: x.first + ' ' + x.last, msg: '📞 ' + x.phone + '\n' + (money ? (x.icon || '💵') + ' ' + x.label + ' بـ ' + fmtM(x.price) : (x.icon || '☕') + ' ' + x.cups + ' ' + (x.label || 'قهاوي') + ' بـ ' + fmtM(x.price) + '\n⏳ ' + pkDays(x.valid_days) + (x.valid_days ? ' (حتى ' + fD(pkAfter(x.valid_days)) + ')' : '') + '\nتنجم تبدّل التاريخ بعد من «بطاقات الحرفاء»'), buttons: [{ t: money ? '✅ قبضت الفلوس — عدّي الرصيد' : '✅ قبضت الفلوس — فعّل البطاقة', cls: 'gold', v: 'ok' }, { t: '🗑️ إلغاء الطلب', v: 'no' }, { t: 'رجوع', v: null }] });
     if (a && a.v === 'ok') {
       const m = await pkPay(x.price); if (!m) return pkRequests();
       const q = await sb.rpc('owner_confirm_pack_request', { p_request: x.id });
       if (q.error) toast(pkMsg(q.error.message));
-      else { pkBook(x.price, m, (x.icon || '☕') + ' بطاقة ' + (x.label || 'قهاوي') + ' — ' + x.first + ' ' + x.last + ' (' + x.cups + ')', 'pack-' + x.id); toast('✅ تفعّلت البطاقة وتسجّلت الفلوس في الصندوق'); }
+      else { pkBook(x.price, m, (x.icon || '☕') + (money ? ' ' : ' بطاقة ') + (x.label || 'قهاوي') + ' — ' + x.first + ' ' + x.last + (money ? '' : ' (' + x.cups + ')'), 'pack-' + x.id); toast(money ? '✅ تعدّى الرصيد وتسجّلت الفلوس في الصندوق' : '✅ تفعّلت البطاقة وتسجّلت الفلوس في الصندوق'); }
     } else if (a && a.v === 'no' && await askConfirm('إلغاء الطلب', 'نلغي طلب ' + x.first + '؟', 'إلغاء')) {
       const q = await sb.rpc('owner_cancel_pack_request', { p_request: x.id }); toast(q.error ? pkMsg(q.error.message) : 'تلغى الطلب');
     }
