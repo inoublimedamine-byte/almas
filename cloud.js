@@ -736,7 +736,7 @@
     const x = l[d.v].c, w = waLink(x.phone, 'عيد ميلاد سعيد ' + x.first_name + ' 🎂🎉\nكل عام وانت بخير. فريق Almas يستناك باش نحتفلو معاك ☕');
     w ? window.open(w, '_blank') : toast('ما عندوش رقم تلفون');
   };
-  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); } };
+  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); } };
   sb.auth.onAuthStateChange((_e, s) => lyShow(s && s.user));
   sb.auth.getSession().then(r => lyShow(r.data.session && r.data.session.user));
   $('lyRw').onclick = async () => {
@@ -798,7 +798,7 @@
       title: x.first_name + ' ' + x.last_name, msg: '📞 ' + x.phone, html,
       buttons: [{ t: '➕ زيد كاشي', cls: 'gold', v: 'add' }, { t: '➖ نحّي آخر كاشي', v: 'rm' }, { t: '🎁 زيد رصيد هدية', v: 'bal' }]
         .concat(live.length ? [{ t: '🗑️ نحّي رصيد هدية', v: 'del' }] : [])
-        .concat([{ t: '🎟️ بيع بطاقة', v: 'pack' }, { t: '🗂️ بطاقاتو (شوف / بدّل / نحّي)', v: 'cards' }])
+        .concat([{ t: '🎟️ بيع بطاقة', v: 'pack' }, { t: '🗂️ بطاقاتو (شوف / بدّل / نحّي)', v: 'cards' }, { t: '⭐ نقاطو', v: 'pts' }])
         .concat([{ t: '🎁 استعمل الرصيد', v: 'use' }, { t: '💬 WhatsApp', v: 'wa' }, { t: 'سكّر', v: null }])
     });
     if (!d || !d.v) return;
@@ -807,6 +807,7 @@
     else if (d.v === 'del') await removeCreditDlg(x, live);
     else if (d.v === 'pack') await pkSell(x);
     else if (d.v === 'cards') await pkCards(x);
+    else if (d.v === 'pts') await ptCustomer(x);
     else if (d.v === 'use') {
       if (!(inf.balance > 0)) toast('ما عندوش رصيد هدية');
       else {
@@ -1070,6 +1071,123 @@
   $('pkReq').onclick = pkRequests;
   $('pkAll').onclick = () => pkCards(null);
   $('pkOff').onclick = pkOffers;
+
+  // ===== ⭐ الدعوة والنقاط : صاحب القهوة يحدّد النقاط والهدايا ; الحريف يبدّلهم وحدو من المنيو =====
+  if (sec) sec.insertAdjacentHTML('beforeend',
+    '<div class="panel hide" id="ptP"><strong>⭐ دعوة الأصحاب والنقاط</strong><div class="mini" style="margin:6px 0">الحريف يعزم صاحبو، وكي الصاحب يسجّل ويخلّص أول كوموند من المنيو، الحريف يربح نقاط ويبدّلهم بالهدايا الي تحدّدها هنا.</div>' +
+    '<button class="btn gold" id="ptSet">⚙️ إعدادات النقاط</button><button class="btn light" id="ptRw">🎁 الهدايا بالنقاط</button><button class="btn light" id="ptCl">👥 نقاط الحرفاء</button></div>');
+  const ptMsg = m => /points_insuffisants/.test(m) ? 'النقاط ما تكفيش' : /message_invalide/.test(m) ? 'الرسالة فارغة ولا طويلة (600 حرف على الأكثر)' : /montant_invalide|invalid input|violates check/.test(m) ? 'العدد غالط' : 'ما تمّتش العملية. عاود جرّب';
+  // عدد صحيح بين min و max ؛ null = تلغى
+  async function ptInt(title, msg, def, min, max) {
+    const v = await askText(title, msg, def == null ? '' : String(def)); if (v === null) return null;
+    const n = Number(v.trim());
+    if (v.trim() === '' || !(Number.isInteger(n) && n >= min && n <= max)) { toast('اكتب عدد من ' + min + ' حتى ' + max); return null; }
+    return n;
+  }
+  async function ptSettings() {
+    const r = await sb.rpc('owner_points_settings'); if (r.error) return toast('ما تحمّلتش الإعدادات');
+    const c = r.data;
+    const d = await dlg({ title: '⚙️ إعدادات النقاط', msg: (c.enabled ? '🟢 البرنامج يخدم' : '🔴 البرنامج مسكّر (الحرفاء ما يشوفوهش)') + '\nتعزمو: ' + c.invited + ' · خلّصو أول كوموند: ' + c.joined,
+      buttons: [{ t: c.enabled ? '⏸️ سكّر البرنامج' : '▶️ حلّ البرنامج', cls: 'gold', v: 'enabled' },
+        { t: '🤝 نقاط على كل صاحب جديد: ' + c.per_friend, v: 'per_friend' }, { t: '👋 نقاط ترحيب للصاحب الجديد: ' + c.welcome, v: 'welcome' },
+        { t: '🧾 أقل مبلغ لأول كوموند: ' + fmtM(c.min_order), v: 'min_order' }, { t: '🔢 أقصى عدد أصحاب يتحسبو: ' + (c.max_friends || 'بلا حد'), v: 'max_friends' },
+        { t: '💬 رسالة الدعوة (خدمات القهوة)', v: 'message' }, { t: 'سكّر', v: null }] });
+    if (!d || !d.v) return;
+    let val = null;
+    if (d.v === 'enabled') {
+      if (!c.enabled) { const g = await sb.rpc('owner_point_rewards'); if (!g.error && !(g.data || []).some(x => x.active) && !(await askConfirm('ما فما حتى هدية', 'الحرفاء باش يجمعو نقاط وما عندهمش بشنوة يبدلوهم. تحب تحلّو توّا؟', 'حلّو'))) return ptSettings(); }
+      val = c.enabled ? 0 : 1;
+    } else if (d.v === 'per_friend') val = await ptInt('🤝 نقاط على كل صاحب جديد', 'قداش من نقطة يربح الحريف على كل صاحب جابو؟', c.per_friend, 0, 100000);
+    else if (d.v === 'welcome') val = await ptInt('👋 نقاط الترحيب', 'قداش من نقطة يربح الصاحب الجديد على أول كوموند؟ (0 = حتى شي)', c.welcome, 0, 100000);
+    else if (d.v === 'max_friends') val = await ptInt('🔢 أقصى عدد أصحاب', 'بعد هالعدد الحريف ما عادش يربح نقاط على الدعوة (0 = بلا حد)', c.max_friends, 0, 100000);
+    else if (d.v === 'min_order') {
+      const v = await askText('🧾 أقل مبلغ بالدينار', 'أول كوموند متاع الصاحب لازم تكون على الأقل بهالمبلغ (الجزء المدفوع بالبطاقة ولا الرصيد ما يتحسبش)', String(c.min_order / 1000));
+      if (v !== null) { const mm = toMm(v); if (v.trim() !== '' && mm >= 0 && mm <= 1000000) val = mm; else toast('المبلغ غالط'); }
+    } else if (d.v === 'message') {
+      let ta;
+      const m = await dlg({ title: '💬 رسالة الدعوة', msg: 'تتبعث مع الرابط كي الحريف يعزم صاحبو. عرّف فيها بخدمات القهوة.', html: '<textarea class="field" id="ptM" rows="7" maxlength="600">' + safe(c.message) + '</textarea>',
+        buttons: [{ t: 'سجّل', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }], onMount: w => { ta = w.querySelector('#ptM'); } });
+      if (m && m.v === 'ok') val = ta.value.trim();
+    }
+    if (val !== null) { const q = await sb.rpc('owner_points_settings', { p: { [d.v]: val } }); toast(q.error ? ptMsg(q.error.message) : '✅ تسجّل'); }
+    return ptSettings();
+  }
+  const ptWhat = o => o.kind === 'balance' ? 'رصيد ' + fmtM(o.amount) + ' يشري بيه الي يحب' : o.cups + ' وحدة (' + pkScope({ kind: o.pack_kind, val: o.val }) + ') · حتى ' + fmtM(o.cup_value) + ' للوحدة';
+  async function ptRewards() {
+    const r = await sb.rpc('owner_point_rewards'); if (r.error) return toast('ما تحمّلتش الهدايا');
+    const L = r.data || [];
+    const d = await dlg({ title: '🎁 الهدايا بالنقاط', msg: L.length ? 'اضغط على هدية باش تبدّلها' : 'ما فما حتى هدية. زيد الأولى (مثلا: 50 نقطة = بطاقة 5 قهاوي)',
+      buttons: L.map((o, i) => ({ t: (o.active ? '▶️ ' : '⏸️ ') + o.icon + ' ' + o.label + ' — ' + o.cost + ' نقطة', v: i })).concat([{ t: '➕ هدية جديدة', cls: 'gold', v: 'new' }, { t: 'سكّر', v: null }]) });
+    if (!d || d.v == null) return;
+    await ptEdit(d.v === 'new' ? null : L[d.v]);
+    return ptRewards();
+  }
+  const ptSave = o => sb.rpc('owner_save_point_reward', { p: o });
+  async function ptEdit(o) {
+    if (o) {
+      const a = await dlg({ title: o.icon + ' ' + o.label + ' — ' + o.cost + ' نقطة', msg: ptWhat(o) + '\n⏳ ' + pkDays(o.valid_days) + ' · ' + (o.active ? 'ظاهرة للحرفاء' : 'موقّفة'),
+        buttons: [{ t: '✏️ بدّل', cls: 'gold', v: 'edit' }, { t: o.active ? '⏸️ وقّف' : '▶️ فعّل', v: 'tog' }, { t: '🗑️ نحّي', v: 'del' }, { t: 'رجوع', v: null }] });
+      if (!a || !a.v) return;
+      if (a.v === 'tog') { const r = await ptSave(Object.assign({}, o, { active: !o.active })); return r.error && toast(ptMsg(r.error.message)); }
+      if (a.v === 'del') { if (await askConfirm('نحّي الهدية', 'الي بدّلو نقاطهم قبل ما يتأثّروش.', 'نحّي')) { const r = await sb.rpc('owner_delete_point_reward', { p_id: o.id }); if (r.error) toast(ptMsg(r.error.message)); } return; }
+    }
+    const k = await dlg({ title: '🎁 شنوة الهدية؟', buttons: [{ t: '🎟️ بطاقة (قهاوي، كريب… ولا أرتيكل)', cls: 'gold', v: 'pack' }, { t: '💰 رصيد بالدينار يشري بيه الي يحب', v: 'balance' }, { t: 'إلغاء', v: null }] });
+    if (!k || !k.v) return;
+    const x = { id: o ? o.id : null, kind: k.v, active: o ? o.active : true };
+    if (k.v === 'balance') {
+      const v = await askText('💰 قيمة الرصيد بالدينار', 'مثلا 5', o && o.amount ? String(o.amount / 1000) : ''); if (v === null) return;
+      x.amount = toMm(v); if (!(x.amount > 0)) return toast('المبلغ غالط');
+      x.icon = '💰';
+    } else {
+      const s = await dlg({ title: '🎯 شنوة تغطّي؟', buttons: [{ t: '🍽️ أي أرتيكل', cls: 'gold', v: 'any' }, { t: '📂 catégorie كاملة', v: 'cat' }, { t: '🎯 أرتيكل واحد معيّن', v: 'item' }, { t: 'إلغاء', v: null }] });
+      if (!s || !s.v) return;
+      x.pack_kind = s.v; x.val = null; x.icon = '🎟️'; let price = o && o.cup_value;
+      if (s.v === 'cat') {
+        const rc = await sb.from('menu_cats').select('name').order('sort'), cs = (rc.data || []).map(z => z.name);
+        if (!cs.length) return toast('ما لقيناش catégories');
+        const c = await dlg({ title: '📂 اختار الـ catégorie', buttons: cs.map((n, i) => ({ t: pkIcon(n) + ' ' + n, v: i })).concat([{ t: 'إلغاء', v: null }]) });
+        if (!c || c.v == null) return; x.val = cs[c.v]; x.icon = pkIcon(x.val);
+      } else if (s.v === 'item') {
+        const ri = await sb.from('menu_items').select('id,name,category,price_millimes').order('sort'), its = ri.data || [];
+        if (!its.length) return toast('ما لقيناش أرتيكلات');
+        const c = await dlg({ title: '🎯 اختار الأرتيكل', buttons: its.map((n, i) => ({ t: pkIcon(n.category) + ' ' + n.name, v: i })).concat([{ t: 'إلغاء', v: null }]) });
+        if (!c || c.v == null) return; x.val = its[c.v].id; x.icon = pkIcon(its[c.v].category); price = price || its[c.v].price_millimes;
+      }
+      x.cups = await ptInt('🔢 العدد', 'قداش من وحدة؟ (1 = أرتيكل واحد هدية)', o && o.cups ? o.cups : 1, 1, 100); if (x.cups === null) return;
+      const cv = await askText('💵 قيمة الوحدة بالدينار', 'أقصى مبلغ تغطّيه الوحدة (عادة سعر الأرتيكل)', price ? String(price / 1000) : ''); if (cv === null) return;
+      x.cup_value = toMm(cv); if (!(x.cup_value > 0)) return toast('المبلغ غالط');
+    }
+    const lb = await askText('🏷️ اسم الهدية', 'يظهر للحريف', o ? o.label : x.kind === 'balance' ? 'رصيد ' + fmtM(x.amount) : x.cups + ' ' + (x.pack_kind === 'cat' ? x.val : 'هدية'));
+    if (lb === null) return; if (!lb.trim()) return toast('اكتب إسم'); x.label = lb.trim();
+    x.cost = await ptInt('⭐ بقداش من نقطة؟', 'الحريف يلزمو هالعدد من النقاط باش ياخذها', o ? o.cost : '', 1, 1000000); if (x.cost === null) return;
+    const days = await ptInt('⏳ مدة الصلوحية بالأيام', 'من نهار التبديل. 0 = بلا تاريخ انتهاء', o && o.valid_days ? o.valid_days : 0, 0, 1825); if (days === null) return;
+    x.valid_days = days || null;
+    const r = await ptSave(x); toast(r.error ? ptMsg(r.error.message) : '✅ تسجّلت الهدية');
+  }
+  async function ptCustomers() {
+    const r = await sb.rpc('owner_points_customers'); if (r.error) return toast('ما تحمّلتش');
+    const L = r.data || [];
+    if (!L.length) return toast('ما فما حتى حريف عندو نقاط ولا دعوة. تنجم تزيد نقاط من فيش الحريف');
+    const d = await dlg({ title: '👥 نقاط الحرفاء', msg: 'اضغط على حريف', buttons: L.map((x, i) => ({ t: x.first + ' ' + x.last + ' — ⭐ ' + x.points + ' · 🤝 ' + x.joined + '/' + x.invited, v: i })).concat([{ t: 'سكّر', v: null }]) });
+    if (!d || d.v == null) return;
+    const x = L[d.v]; await ptCustomer({ id: x.id, first_name: x.first, last_name: x.last });
+    return ptCustomers();
+  }
+  async function ptCustomer(x) {
+    const r = await sb.rpc('owner_customer_points', { p_customer: x.id }); if (r.error) return toast('ما تحمّلتش');
+    const c = r.data;
+    const d = await dlg({ title: '⭐ ' + x.first_name + ' — ' + c.points + ' نقطة', msg: '🤝 عزم ' + c.invited + ' · منهم خلّصو ' + c.joined,
+      html: '<div style="max-height:35vh;overflow:auto;font-size:13px;line-height:1.9">' + (c.history || []).map(h => '<div style="border-top:1px solid #e9dfd1"><b dir="ltr">' + (h.points > 0 ? '+' : '') + h.points + '</b> · ' + safe(h.reason) + ' <span style="color:#8b7b68">' + fD(h.created_at) + '</span></div>').join('') + '</div>',
+      buttons: [{ t: '➕ زيد نقاط', cls: 'gold', v: 1 }, { t: '➖ نحّي نقاط', v: -1 }, { t: 'رجوع', v: null }] });
+    if (!d || !d.v) return;
+    const n = await ptInt(d.v > 0 ? '➕ زيد نقاط' : '➖ نحّي نقاط', 'قداش من نقطة؟', '', 1, d.v > 0 ? 1000000 : Math.max(1, c.points)); if (n === null) return ptCustomer(x);
+    const q = await sb.rpc('owner_adjust_points', { p_customer: x.id, p_points: n * d.v, p_note: null });
+    toast(q.error ? ptMsg(q.error.message) : '✅ تبدّلت النقاط');
+    return ptCustomer(x);
+  }
+  $('ptSet').onclick = ptSettings;
+  $('ptRw').onclick = ptRewards;
+  $('ptCl').onclick = ptCustomers;
 
   // ===== 🎉 Happy Hour : manuel (avec durée) ou programmé (jours + heures, heure de Tunis) ; le serveur applique le prix aux commandes QR =====
   if (sec) sec.insertAdjacentHTML('beforeend',

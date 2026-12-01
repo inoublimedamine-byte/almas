@@ -329,6 +329,9 @@ header p{margin:2px 0 0;font-size:12px}
 #pkw .pq strong{min-width:28px;text-align:center;font:800 22px Cairo,sans-serif}
 #pkw button.pw{width:100%;min-height:48px;margin-top:6px}
 #pkw button:disabled{opacity:.4;cursor:default}
+#pkw .pcode{margin:8px 0;padding:12px;border-radius:16px;border:2px dashed #c8942f;background:#fff;text-align:center;font:800 28px/1.2 monospace;letter-spacing:6px;color:#07193a;user-select:all}
+#pkw .phis{display:flex;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid #ecdcb8;font-size:13px}
+.ptsbtn{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:48px;margin:8px 0;padding:10px 16px;border-radius:14px;border:1.5px solid #e7bd62;background:#07193a;color:#ffe6a6;font:800 15px Cairo,sans-serif;cursor:pointer}
 #pkw button.pl{width:100%;min-height:44px;margin-top:10px;border-radius:14px;border:1.5px solid #e1cfa6;background:transparent;color:#5b4a33;font:700 15px Cairo,sans-serif;cursor:pointer}
 #pkw .pnote{font-size:12px;color:#7a6a55;text-align:center;margin:10px 4px 0;line-height:1.6}
 #pkw .pempty{text-align:center;padding:24px 10px;color:#7a6a55;font-weight:700}
@@ -406,6 +409,7 @@ header p{margin:2px 0 0;font-size:12px}
         <input class="field" id="arD" type="date">
         <input class="field" id="arW" type="password" autocomplete="new-password">
         <input class="field" id="arW2" type="password" autocomplete="new-password">
+        <input class="field" id="arR" maxlength="6" autocomplete="off" autocapitalize="characters">
         <label class="ok"><input type="checkbox" id="arOk"><span id="arOkT"></span></label>
         <button type="button" class="btn gold" id="auRegGo"></button>
       </div>
@@ -498,6 +502,10 @@ let tableNo = parseInt(new URLSearchParams(location.search).get('table'), 10);
 const qs = new URLSearchParams(location.search);
 const qkey = qs.get('k') || '';   // clé secrète du QR (vérifiée côté serveur)
 const appMode = qs.get('app') === '1';   // ouvert depuis l'icône installée
+// 🤝 lien d'invitation (?ref=CODE) : le code est gardé jusqu'à l'inscription
+const refIn = (qs.get('ref') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+if (refIn) { try { localStorage.setItem('almas_ref', refIn); } catch (_) {} }
+const savedRef = () => { try { return localStorage.getItem('almas_ref') || refIn; } catch (_) { return refIn; } };
 
 // ===== Messages Almas : remplacent les fenêtres natives du navigateur (qui affichaient l'adresse du site) =====
 const AM_K = {
@@ -868,8 +876,8 @@ const setTok = v => { try { v ? localStorage.setItem(CK, v) : localStorage.remov
 const digits8 = s => String(s || '').replace(/\D/g, '').slice(-8);
 async function loadMe() {
   const tk = getTok(); if (!tk) { cust = null; return null; }
-  try { cust = {token: tk, me: await rpc('customer_me', {p_token: tk}), packs: (cust && cust.packs) || []}; try { const pr = await rpc('customer_packs', {p_token: tk}); cust.packs = (pr && pr.packs) || []; } catch (_) {} }
-  catch (e) { if (/session_invalide/.test(e.message)) { setTok(''); cust = null; } else cust = {token: tk, me: cust && cust.me || null, packs: (cust && cust.packs) || []}; }   // réseau coupé : on garde la session
+  try { cust = {token: tk, me: await rpc('customer_me', {p_token: tk}), packs: (cust && cust.packs) || [], pts: cust && cust.pts}; try { const pr = await rpc('customer_packs', {p_token: tk}); cust.packs = (pr && pr.packs) || []; } catch (_) {} try { cust.pts = await rpc('customer_points', {p_token: tk}); } catch (_) {} }
+  catch (e) { if (/session_invalide/.test(e.message)) { setTok(''); cust = null; } else cust = {token: tk, me: cust && cust.me || null, packs: (cust && cust.packs) || [], pts: cust && cust.pts}; }   // réseau coupé : on garde la session
   return cust && cust.me;
 }
 function paintCard() {
@@ -882,6 +890,7 @@ function paintCard() {
       <div class="mute">${n}/10 · ${t('loyalInfo')}</div>${me.balance > 0 ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#e8f3ec;color:var(--green);font-weight:800">${t('balance')}${money(me.balance)}<div class="mute" style="font-weight:400">${t('balanceHint')}</div></div>` : (last ? `<div class="mute" style="margin-top:6px">${t('lastReward')}<b>${money(last.reward)}</b></div>` : '')}</div>`;
   }
   else if (!bureau && !getTok()) h = `<div class="box lcard"><div>${t('guestInvite')}</div><button type="button" class="btn gold" data-reg style="margin-top:8px">${t('guestInviteBtn')}</button></div>`;
+  if (me && cust.pts && cust.pts.enabled) h += `<button type="button" class="ptsbtn" data-pts><span>🤝 ${lang === 'fr' ? 'Inviter mes amis' : 'اعزم صحابك واربح'}</span><b>⭐ ${Number(cust.pts.points) || 0} ${lang === 'fr' ? 'pts' : 'نقطة'}</b></button>`;
   ['lcM', 'lcO'].forEach(id => { const e = $(id); if (e) e.innerHTML = h; });
   instBtn(); packFab();
 }
@@ -895,6 +904,67 @@ document.addEventListener('click', async e => {
   const tk = getTok(); try { if (tk) await rpc('customer_logout', {p_token: tk}); } catch (_) {}
   setTok(''); cust = null; try { localStorage.removeItem('almas_cust_ph'); } catch (_) {} location.reload();
 });
+// ===== ⭐ دعوة الأصحاب والنقاط =====
+async function openPoints() {
+  const fr = lang === 'fr'; let P;
+  try { P = await rpc('customer_points', {p_token: getTok()}); }
+  catch (e) { return amsg({kind: 'sorry', msg: packErr(e.message || '')}); }
+  if (cust) { cust.pts = P; paintCard(); }
+  const old = $('pkw'), top = old ? old.firstChild.scrollTop : 0; if (old) old.remove();
+  if (!P || !P.enabled) return;
+  const link = location.origin + location.pathname + '?app=1&ref=' + encodeURIComponent(P.code);
+  const text = P.message + '\n\n' + (fr ? 'Mon code : ' : 'الكود متاعي: ') + P.code;
+  const pts = Number(P.points) || 0;
+  let h = `<div class="pks" role="dialog" aria-modal="true"><div class="pkh"><small>A L M A S</small><h3>⭐ ${fr ? 'Mes points' : 'نقاطي'}</h3><button type="button" class="pkx" data-x aria-label="close">✕</button></div>`
+    + `<div class="pcard" style="text-align:center"><div class="pc-n"><strong>${pts}</strong><small>${fr ? 'points' : 'نقطة'}</small></div></div>`
+    + `<div class="pksec">${fr ? 'Invitez vos amis' : 'اعزم صحابك'}</div>`
+    + `<div class="pwait"><span>🤝</span><div>${fr ? `+${P.per_friend} points pour chaque nouvel ami, après sa première commande payée${P.min_order ? ' (au moins ' + money(P.min_order) + ')' : ''}.` : `تربح ${P.per_friend} نقطة على كل صاحب جديد، كي يخلّص أول كوموند${P.min_order ? ' (على الأقل ' + money(P.min_order) + ')' : ''}.`}`
+    + (P.welcome > 0 ? `<br>${fr ? 'Votre ami gagne aussi ' + P.welcome + ' points.' : 'وصاحبك يربح ' + P.welcome + ' نقطة زادة.'}` : '')
+    + (P.max_friends > 0 ? `<br><small>${fr ? 'Dans la limite de ' + P.max_friends + ' amis.' : 'حتى ' + P.max_friends + ' أصحاب.'}</small>` : '') + `</div></div>`
+    + `<div class="pcode" dir="ltr">${safe(P.code)}</div>`
+    + `<button type="button" class="pb pw" data-share>📤 ${fr ? 'Envoyer l’invitation' : 'ابعث الدعوة'}</button><button type="button" class="pl" data-copy>🔗 ${fr ? 'Copier le message et le lien' : 'انسخ الرسالة والرابط'}</button>`
+    + `<div class="pnote">${fr ? P.invited + ' ami(s) inscrit(s) · ' + P.joined + ' validé(s)' : 'سجّلو بالكود متاعك: ' + P.invited + ' · تحسبولك: ' + P.joined}</div>`
+    + `<div class="pksec">${fr ? 'Échangez vos points' : 'بدّل نقاطك'}</div>`;
+  (P.rewards || []).forEach(r => {
+    const can = pts >= r.cost;
+    const what = r.kind === 'balance' ? (fr ? 'Solde de ' + money(r.amount) + ' à dépenser' : 'رصيد ' + money(r.amount) + ' تشري بيه الي تحب')
+      : (fr ? r.cups + ' unité(s), jusqu’à ' + money(r.cup_value) + ' chacune' : r.cups + ' وحدة، حتى ' + money(r.cup_value) + ' للوحدة') + (r.pack_kind === 'cat' ? ' · ' + safe(r.val) : '');
+    h += `<div class="po"><div class="po-ic">${safe(r.icon)}</div><div class="po-m"><b>${safe(r.label)}</b><small>${what}</small>${r.valid_days ? `<small>⏳ ${fr ? 'Valable ' + r.valid_days + ' jours' : 'صالحة ' + r.valid_days + ' يوم'}</small>` : ''}<div class="po-p"><strong>⭐ ${r.cost}</strong></div>${can ? '' : `<small>${fr ? 'Il vous manque ' + (r.cost - pts) + ' points' : 'ناقصك ' + (r.cost - pts) + ' نقطة'}</small>`}</div>`
+      + `<div class="po-r"><button type="button" class="pb" data-rw="${safe(r.id)}"${can ? '' : ' disabled'}>${fr ? 'Échanger' : 'بدّل'}</button></div></div>`;
+  });
+  if (!(P.rewards || []).length) h += `<div class="pempty">🎁<br>${fr ? 'Les cadeaux arrivent bientôt.' : 'الهدايا قريب.'}</div>`;
+  if ((P.history || []).length) h += `<div class="pksec">${fr ? 'Historique' : 'السجل'}</div>` + P.history.map(x => `<div class="phis"><span>${safe(x.reason)}</span><b dir="ltr">${x.points > 0 ? '+' : ''}${x.points}</b></div>`).join('');
+  h += `<button type="button" class="pl" data-x>${fr ? 'Fermer' : 'سكّر'}</button></div>`;
+  const w = document.createElement('div'); w.id = 'pkw'; w.innerHTML = h; document.body.appendChild(w);
+  if (old) { w.style.animation = w.firstChild.style.animation = 'none'; w.firstChild.scrollTop = top; }
+  w.onclick = async e => {
+    const q = s => e.target.closest(s);
+    if (e.target === w || q('[data-x]')) return w.remove();
+    if (q('[data-share]')) {
+      if (navigator.share) { try { await navigator.share({text, url: link}); } catch (_) {} return; }
+      return window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + link), '_blank');
+    }
+    if (q('[data-copy]')) {
+      try { await navigator.clipboard.writeText(text + '\n' + link); sentToast(fr ? 'Copié ✅' : 'تنسخ ✅'); }
+      catch (_) { amsg({kind: 'info', icon: '🔗', msg: text + '\n' + link}); }
+      return;
+    }
+    const b = q('[data-rw]'); if (!b || b.disabled) return;
+    const r = P.rewards.find(x => x.id === b.dataset.rw); if (!r) return;
+    b.disabled = true;
+    if (!(await amsg({kind: 'ask', icon: r.icon, title: fr ? 'Confirmer' : 'تأكيد', msg: fr ? 'Échanger ' + r.cost + ' points contre « ' + r.label + ' » ?' : 'تبدّل ' + r.cost + ' نقطة بـ «' + r.label + '»؟', yes: fr ? 'Oui' : 'إيه', no: fr ? 'Non' : 'لا'}))) { b.disabled = false; return; }
+    try { await rpc('customer_redeem_reward', {p_token: getTok(), p_reward: r.id, p_cost: r.cost}); }
+    catch (er) {
+      const m = er.message || '';
+      await amsg({kind: 'sorry', msg: /points_insuffisants/.test(m) ? (fr ? 'Pas assez de points.' : 'النقاط ما تكفيش.') : /offre_introuvable|programme_ferme/.test(m) ? (fr ? 'Ce cadeau a changé.' : 'الهدية هذي تبدّلت.') : packErr(m)});
+      return openPoints();
+    }
+    await loadMe(); paintCard(); refresh();
+    await amsg({kind: 'ok', icon: r.icon, msg: r.kind === 'balance' ? (fr ? 'Le solde a été ajouté ✅' : 'الرصيد تزاد في كونتك ✅') : (fr ? 'La carte est dans « Mes cartes » ✅' : 'البطاقة ولّات في «بطاقاتي» 🎟️ ✅')});
+    openPoints();
+  };
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-pts]')) openPoints(); });
 function paintAuth() {
   $('auTitle').textContent = '🎁 ' + t('loyalTitle'); $('auSub').textContent = t('auSub');
   $('auTL').textContent = t('auHave'); $('auTR').textContent = t('auNew');
@@ -903,6 +973,7 @@ function paintAuth() {
   $('alP').placeholder = t('fPhone'); $('alW').placeholder = t('fPass'); $('auLoginGo').textContent = t('auLogin');
   $('arF').placeholder = t('fFirst'); $('arL').placeholder = t('fLast'); $('arP').placeholder = t('fPhone'); $('arC').placeholder = t('fCin');
   $('auGuest').textContent = t('guestBtn');
+  $('arR').placeholder = lang === 'fr' ? 'Code d’un ami (facultatif)' : 'كود صاحبك (اختياري)'; if (!$('arR').value) $('arR').value = savedRef();
   $('arDl').textContent = t('fDob'); $('arW').placeholder = t('fPass'); $('arW2').placeholder = t('fPass2'); $('arOkT').textContent = t('consent'); $('auRegGo').textContent = t('auCreate');
   $('auErr').textContent = '';
 }
@@ -934,8 +1005,8 @@ $('auRegGo').onclick = async () => {
   if (!$('arOk').checked) return er.textContent = t('needConsent');
   $('auRegGo').disabled = true;
   try {
-    const r = await rpc('customer_register', {p_first: f, p_last: l, p_phone: ph, p_cin: cin || null, p_dob: dob, p_pass: pw});
-    if (r && r.ok) { $('arW').value = ''; $('arW2').value = ''; try { localStorage.setItem('almas_cust_ph', ph); } catch (_) {} if (!sv.ph) { sv.ph = ph; saveSvc(); } await authDone(r.token); return; }
+    const r = await rpc('customer_register', {p_first: f, p_last: l, p_phone: ph, p_cin: cin || null, p_dob: dob, p_pass: pw, p_ref: $('arR').value.trim() || null});
+    if (r && r.ok) { try { localStorage.removeItem('almas_ref'); } catch (_) {} $('arW').value = ''; $('arW2').value = ''; try { localStorage.setItem('almas_cust_ph', ph); } catch (_) {} if (!sv.ph) { sv.ph = ph; saveSvc(); } await authDone(r.token); return; }
     er.textContent = t('badData');
   } catch (e) {
     er.textContent = /telephone_existe|duplicate|unique/i.test(e.message) ? t('phoneUsed') : /donnees_invalides/.test(e.message) ? t('badData') : t('sendFail');
@@ -1626,7 +1697,7 @@ $('lang').onclick = () => { lang = lang === 'fr' ? 'ar' : 'fr'; try { localStora
   if (appMode) {   // icône : menu + compte, et suivi de la commande en cours
     orders = loadOrders().filter(o => o.t && Date.now() - o.t < EXPMS);
     if (orders.length) { tableNo = orders[orders.length - 1].table; await Promise.race([syncStatuses(), new Promise(r => setTimeout(r, 2500))]); }
-    if (orders.every(fin)) { orders = []; saveOrders(); svReset(); tableNo = NaN; openMenu(); return; }
+    if (orders.every(fin)) { orders = []; saveOrders(); svReset(); tableNo = NaN; openMenu(); if (refIn && !getTok()) { setGuest(false); auTab = 'reg'; showAuth(); } return; }
     $('hd').textContent = tableLabel(); showOrder(); loadMe().then(() => { paintCard(); $('hd').textContent = $('oTable').textContent = tableLabel(); }); fetchMenu().then(paint).catch(() => {}); return;
   }
   if ((!takeaway && !tableNo) || (!qkey && !loadOrders().length)) {
