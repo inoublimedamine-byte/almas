@@ -1497,11 +1497,14 @@ $('bSend').onclick = async () => {
   } catch (e) {
     $('err').textContent = /cle_invalide/.test(e.message)
       ? t('badKey')
+      : /boutique_fermee/.test(e.message)
+        ? (lang === 'fr' ? 'Almas est fermé pour le moment.' : 'الماس مسكرة توا.')
       : /article_epuise/.test(e.message)
         ? (lang === 'fr' ? 'Article épuisé : ' : 'خلص: ') + (e.message.split('article_epuise:')[1] || '').replace(/\s*\(.*$/, '').trim()
         : /trop_de_commandes/.test(e.message)
           ? (takeaway ? t('tooManyTk') : t('tooMany'))
           : t('sendFail') + ' (' + e.message + ')';
+    if (/boutique_fermee/.test(e.message) && window.almasShopCheck) window.almasShopCheck();
     if (/article_epuise/.test(e.message)) fetchMenu(true).then(renderMenu).catch(() => {});
     renderMenu();
     amsg({kind: 'sorry', msg: $('err').textContent.replace(/\s*\([^)]*\)\s*$/, '')});   // le panier est en haut : l'erreur doit être visible
@@ -1945,6 +1948,7 @@ $('lang').onclick = () => { lang = lang === 'fr' ? 'ar' : 'fr'; try { localStora
 })();
 </script>
 <script src="friends.js"></script>
+<script src="shop.js"></script>
 <script>
 // Si ce menu s'ouvre DANS l'appli installée (caisse ou serveur), on affiche des boutons pour revenir sans fermer l'appli.
 // Les clients (navigateur normal) ne voient rien.

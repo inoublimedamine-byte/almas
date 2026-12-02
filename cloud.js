@@ -774,7 +774,7 @@
     const x = l[d.v].c, w = waLink(x.phone, 'عيد ميلاد سعيد ' + x.first_name + ' 🎂🎉\nكل عام وانت بخير. فريق Almas يستناك باش نحتفلو معاك ☕');
     w ? window.open(w, '_blank') : toast('ما عندوش رقم تلفون');
   };
-  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); const bp = $('bdP'); if (bp) bp.classList.toggle('hide', !u); const sp = $('soP'); if (sp) sp.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); if (window.almasBday) window.almasBday(); if (window.almasSold) window.almasSold(); } };
+  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); const bp = $('bdP'); if (bp) bp.classList.toggle('hide', !u); const sp = $('soP'); if (sp) sp.classList.toggle('hide', !u); const hp2 = $('shP'); if (hp2) hp2.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); if (window.almasBday) window.almasBday(); if (window.almasSold) window.almasSold(); if (window.almasShop) window.almasShop(); } };
   sb.auth.onAuthStateChange((_e, s) => lyShow(s && s.user));
   sb.auth.getSession().then(r => lyShow(r.data.session && r.data.session.user));
   $('lyRw').onclick = async () => {
@@ -1402,6 +1402,46 @@
   }
   if ($('soGo')) $('soGo').onclick = soOpen;
   window.almasSold = soRefresh;
+
+  // ===== 🕐 وقت العمل : وقتاش يحل ووقتاش يسكّر (توقيت تونس). كي يسكّر، المينيو تولّي «الماس مسكرة توا» والسيرفر يرفض الطلبات =====
+  if (sec) sec.insertAdjacentHTML('beforeend',
+    '<div class="panel hide" id="shP"><strong>🕐 وقت العمل</strong><div class="mini" style="margin:6px 0">تحدّد وقتاش يحل ووقتاش يسكّر. وقت التسكير، المينيو تتبدّل بصفحة «الماس مسكرة توا» وتعرض وقتاش تحل، ومحدّش ينجم يبعث كوموند</div>' +
+    '<div class="mini" id="shSt" style="margin:6px 0;font-weight:700;white-space:pre-line">…</div>' +
+    '<button class="btn gold" id="shGo">⚙️ ضبط وقت العمل</button><button class="btn light" id="shPv" style="margin-top:6px">👁 شوف صفحة «مسكرة توا»</button></div>');
+  const shT = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const shM = v => { const a = String(v || '').split(':'); const h = Number(a[0]), m = Number(a[1] || 0); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : NaN; };
+  async function shRefresh() {
+    const el = $('shSt'); if (!el) return;
+    const r = await sb.rpc('owner_shop_settings');
+    if (r.error) { el.textContent = 'ما تحمّلتش وقت العمل'; return; }
+    const d = r.data;
+    el.textContent = (d.open ? '🟢 مفتوح توّا' : '🔴 مسكّر توّا') + ' · ' + (d.on ? shT(d.open_min) + ' → ' + shT(d.close_min) : 'الساعات موقوفة (مفتوح دايما)') +
+      (d.mode === 1 ? '\n⚠️ مفتوح استثنائيا (تتجاهل الساعات)' : d.mode === 2 ? '\n⚠️ مسكّر يدويا' : '');
+  }
+  async function shOpen() {
+    const r0 = await sb.rpc('owner_shop_settings'); if (r0.error) return toast('ما تحمّلتش الإعدادات');
+    const d = r0.data, f = {};
+    const r = await dlg({
+      title: '🕐 وقت العمل',
+      html: '<label class="yrow" style="padding:6px 4px"><input type="checkbox" id="shE" style="width:auto"' + (d.on ? ' checked' : '') + '> نشغّل الساعات (وقت التسكير تتسكّر المينيو وحدها)</label>' +
+        '<div class="mini" style="margin-top:6px">يحل على الساعة</div><input class="field" type="time" id="shO" value="' + shT(d.open_min) + '">' +
+        '<div class="mini" style="margin-top:6px">يسكّر على الساعة</div><input class="field" type="time" id="shC" value="' + shT(d.close_min) + '">' +
+        '<div class="mini" style="margin-top:4px">توقيت تونس. كان وقت التسكير أصغر من وقت الفتح (مثلا 18:00 ← 02:00) معناها يعدّي نص الليل</div>' +
+        '<div class="mini" style="margin-top:8px">الحالة اليدوية</div><select class="field" id="shM"><option value="0"' + (d.mode === 0 ? ' selected' : '') + '>تلقائي (حسب الساعات)</option><option value="1"' + (d.mode === 1 ? ' selected' : '') + '>مفتوح توّا (نتجاهل الساعات)</option><option value="2"' + (d.mode === 2 ? ' selected' : '') + '>مسكّر توّا</option></select>' +
+        '<div class="mini" style="margin-top:8px">رسالة تطلع للحرفاء وقت التسكير (اختياري)</div><input class="field" id="shG" maxlength="80" placeholder="مثلا: مسكّرين لصلاة الجمعة" value="' + safe(d.msg || '') + '">',
+      buttons: [{ t: '💾 سجّل', cls: 'gold', v: 'ok' }, { t: 'سكّر', v: null }],
+      onMount: w => { ['shE', 'shO', 'shC', 'shM', 'shG'].forEach(i => f[i] = w.querySelector('#' + i)); }
+    });
+    if (!r || r.v !== 'ok') return;
+    const o = shM(f.shO.value), cl = shM(f.shC.value);
+    if (!Number.isFinite(o) || !Number.isFinite(cl)) return toast('اختار الساعات');
+    const q = await sb.rpc('owner_shop_settings', { p: { on: f.shE.checked ? 1 : 0, open_min: o, close_min: cl, mode: Number(f.shM.value), msg: f.shG.value.trim() } });
+    toast(q.error ? 'ما تسجّلتش: ' + q.error.message : '✅ تسجّل — ' + (q.data.open ? 'المحل مفتوح توّا' : 'المحل مسكّر توّا'));
+    shRefresh();
+  }
+  if ($('shGo')) $('shGo').onclick = shOpen;
+  if ($('shPv')) $('shPv').onclick = () => window.open('menu.html?shut=1', '_blank');
+  window.almasShop = shRefresh;
 
   // ===== 🎉 Happy Hour : manuel (avec durée) ou programmé (jours + heures, heure de Tunis) ; le serveur applique le prix aux commandes QR =====
   if (sec) sec.insertAdjacentHTML('beforeend',
