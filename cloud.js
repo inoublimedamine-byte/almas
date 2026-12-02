@@ -774,7 +774,7 @@
     const x = l[d.v].c, w = waLink(x.phone, 'عيد ميلاد سعيد ' + x.first_name + ' 🎂🎉\nكل عام وانت بخير. فريق Almas يستناك باش نحتفلو معاك ☕');
     w ? window.open(w, '_blank') : toast('ما عندوش رقم تلفون');
   };
-  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); } };
+  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); const bp = $('bdP'); if (bp) bp.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); if (window.almasBday) window.almasBday(); } };
   sb.auth.onAuthStateChange((_e, s) => lyShow(s && s.user));
   sb.auth.getSession().then(r => lyShow(r.data.session && r.data.session.user));
   $('lyRw').onclick = async () => {
@@ -1330,6 +1330,48 @@
   }
   if ($('ofGo')) $('ofGo').onclick = ofOpen;
   window.almasOffers = ofRefresh;
+
+  // ===== 🎂 هدية عيد الميلاد : الباترون يتحكم في المبلغ، المدة، الشروط والرسالة =====
+  if (sec) sec.insertAdjacentHTML('beforeend',
+    '<div class="panel hide" id="bdP"><strong>🎂 هدية عيد الميلاد</strong><div class="mini" style="margin:6px 0">تتحكم في مبلغ الهدية ومدتها وشروطها، وتشوف شكون عندو عيد ميلاد في 14 يوم الجاية</div>' +
+    '<div class="mini" id="bdSt" style="margin:6px 0;font-weight:700;white-space:pre-line">…</div>' +
+    '<button class="btn gold" id="bdGo">⚙️ إعدادات الهدية</button></div>');
+  const bdLine = d => (Number(d.enabled) === 1 ? '🟢 شغّالة' : '⚪ موقوفة') + ' · ' + fmtM(d.amount) + ' · ' + d.valid_days + ' أيام · ' + d.claims_year + ' هدية هالعام';
+  async function bdRefresh() {
+    const el = $('bdSt'); if (!el) return;
+    const r = await sb.rpc('owner_bday_settings');
+    el.textContent = r.error ? 'ما تحمّلتش الإعدادات' : bdLine(r.data);
+  }
+  async function bdOpen() {
+    const r0 = await sb.rpc('owner_bday_settings'); if (r0.error) return toast('ما تحمّلتش الإعدادات');
+    const d = r0.data, f = {};
+    const up = (d.upcoming || []).map(u => '<div class="yrow" style="padding:4px 6px;font-size:13px">' + (u.days === 0 ? '🎂 <b>اليوم</b>' : u.bdate.slice(8, 10) + '/' + u.bdate.slice(5, 7) + ' (بعد ' + u.days + ' ي)') + ' · ' + safe(u.first_name + ' ' + u.last_name) + ' · ' + safe(u.phone || '') + (u.qualifies ? ' ✅' : ' ⏳') + '</div>').join('') || '<div class="mini" style="padding:6px">ما فما حتى عيد ميلاد في 14 يوم الجاية</div>';
+    const num = (id, lbl, v, extra) => '<div class="mini" style="margin-top:6px">' + lbl + '</div><input class="field" id="' + id + '" inputmode="decimal" value="' + v + '" ' + (extra || '') + '>';
+    const r = await dlg({
+      title: '🎂 هدية عيد الميلاد',
+      html: '<label class="yrow" style="padding:6px 4px"><input type="checkbox" id="bdE" style="width:auto"' + (Number(d.enabled) === 1 ? ' checked' : '') + '> الهدية شغّالة</label>' +
+        num('bdA', 'مبلغ الهدية (د.ت)', (d.amount / 1000).toFixed(3)) +
+        num('bdV', 'صلاحية الهدية (أيام)', d.valid_days) +
+        num('bdM', 'عمر الحساب الأدنى (أيام) — ضد الغش', d.min_age_days) +
+        num('bdO', 'عدد الكوموندات المخلّصة الأدنى', d.min_orders) +
+        '<div class="mini" style="margin-top:6px">رسالة تطلع للحريف (اختياري)</div><textarea class="field" id="bdT" rows="2" maxlength="300" placeholder="كان فارغة: تطلع الرسالة العادية">' + safe(d.message || '') + '</textarea>' +
+        '<div class="mini" style="margin-top:8px">عيد ميلاد قريب (✅ مؤهّل · ⏳ ما زالش ما استوفاش الشروط)</div><div style="max-height:22vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff">' + up + '</div>',
+      buttons: [{ t: '💾 سجّل', cls: 'gold', v: 'ok' }, { t: 'سكّر', v: null }],
+      onMount: w => { ['bdE', 'bdA', 'bdV', 'bdM', 'bdO', 'bdT'].forEach(i => f[i] = w.querySelector('#' + i)); }
+    });
+    if (!r || r.v !== 'ok') return;
+    const n = x => parseFloat(String(x.value).replace(',', '.'));
+    const p = {
+      enabled: f.bdE.checked ? 1 : 0, amount: Math.round(n(f.bdA) * 1000), valid_days: Math.round(n(f.bdV)),
+      min_age_days: Math.round(n(f.bdM)), min_orders: Math.round(n(f.bdO)), message: f.bdT.value.trim()
+    };
+    if (Object.values(p).some(v => typeof v === 'number' && !Number.isFinite(v))) return toast('تأكد من الأرقام');
+    const q = await sb.rpc('owner_bday_settings', { p });
+    toast(q.error ? 'القيم غير صالحة (المبلغ 0.100–100 د.ت، الصلاحية 1–365 يوم)' : '✅ تسجّل');
+    bdRefresh();
+  }
+  if ($('bdGo')) $('bdGo').onclick = bdOpen;
+  window.almasBday = bdRefresh;
 
   // ===== 🎉 Happy Hour : manuel (avec durée) ou programmé (jours + heures, heure de Tunis) ; le serveur applique le prix aux commandes QR =====
   if (sec) sec.insertAdjacentHTML('beforeend',

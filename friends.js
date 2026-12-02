@@ -433,7 +433,7 @@
         const b = await call('customer_birthday_check');
         if (b && b.eligible) {
           const ok = await popup({icon: '🎂', title: L2('عيد ميلاد سعيد ' + plain(cust.me) + ' 🎉', 'Joyeux anniversaire ' + plain(cust.me) + ' 🎉'),
-            body: L2('عندنا هدية ليك: ' + money(b.amount) + ' في رصيدك، تستعملها في أي كوموند خلال 7 أيام.', 'Un cadeau vous attend : ' + money(b.amount) + ' sur votre solde, utilisable pendant 7 jours.'),
+            body: b.message || L2('عندنا هدية ليك: ' + money(b.amount) + ' في رصيدك، تستعملها في أي كوموند خلال ' + (b.valid_days || 7) + ' أيام.', 'Un cadeau vous attend : ' + money(b.amount) + ' sur votre solde, utilisable pendant ' + (b.valid_days || 7) + ' jours.'),
             btn: '🎁 ' + L2('هزّ هديتك', 'Récupérer mon cadeau'), no: L2('بعد', 'Plus tard')});
           if (ok) {
             try { await call('customer_birthday_claim'); await loadMe(); paintCard(); amsg({kind: 'ok', icon: '🎂', msg: L2('الهدية تزادت في رصيدك ✅', 'Cadeau ajouté à votre solde ✅')}); }
