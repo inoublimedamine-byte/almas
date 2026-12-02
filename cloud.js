@@ -774,7 +774,7 @@
     const x = l[d.v].c, w = waLink(x.phone, 'عيد ميلاد سعيد ' + x.first_name + ' 🎂🎉\nكل عام وانت بخير. فريق Almas يستناك باش نحتفلو معاك ☕');
     w ? window.open(w, '_blank') : toast('ما عندوش رقم تلفون');
   };
-  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); const bp = $('bdP'); if (bp) bp.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); if (window.almasBday) window.almasBday(); } };
+  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); const bp = $('bdP'); if (bp) bp.classList.toggle('hide', !u); const sp = $('soP'); if (sp) sp.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); if (window.almasBday) window.almasBday(); if (window.almasSold) window.almasSold(); } };
   sb.auth.onAuthStateChange((_e, s) => lyShow(s && s.user));
   sb.auth.getSession().then(r => lyShow(r.data.session && r.data.session.user));
   $('lyRw').onclick = async () => {
@@ -1372,6 +1372,36 @@
   }
   if ($('bdGo')) $('bdGo').onclick = bdOpen;
   window.almasBday = bdRefresh;
+
+  // ===== 🚫 المخلّص : ضغطة وحدة تخلّص أرتيكل (يتحط عليه شريط «خلص» في مينيو الحرفاء ويتمنع الطلب) =====
+  if (sec) sec.insertAdjacentHTML('beforeend',
+    '<div class="panel hide" id="soP"><strong>🚫 الأرتيكلات المخلّصة</strong><div class="mini" style="margin:6px 0">كي يخلص أرتيكل، اضغط عليه هنا: يتحط عليه شريط «خلص» عند الحرفاء ما ينجموش يطلبوه. كي يرجع، اضغط مرة أخرى</div>' +
+    '<div class="mini" id="soSt" style="margin:6px 0;font-weight:700;white-space:pre-line">…</div>' +
+    '<button class="btn gold" id="soGo">🚫 إدارة المخلّص</button></div>');
+  function soRefresh() {
+    const el = $('soSt'); if (!el) return;
+    const off = (db.items || []).filter(p => p.available === false);
+    el.textContent = off.length ? '🚫 ' + off.length + ' مخلّص: ' + off.slice(0, 6).map(p => p.name).join(' · ') + (off.length > 6 ? ' …' : '') : '✅ كل الأرتيكلات موجودة';
+  }
+  function soOpen() {
+    const draw = w => {
+      const q = (w.querySelector('#soQ').value || '').trim().toLowerCase(), box = w.querySelector('#soL');
+      const rows = (db.items || []).map((p, i) => ({ p, i })).filter(x => !q || (x.p.name + ' ' + (x.p.nameFr || '') + ' ' + (x.p.category || '')).toLowerCase().includes(q))
+        .sort((a, b) => (a.p.available === false ? 0 : 1) - (b.p.available === false ? 0 : 1));
+      box.innerHTML = rows.map(x => { const off = x.p.available === false;
+        return '<div class="yrow" style="display:flex;gap:8px;align-items:center;padding:7px 8px' + (off ? ';background:#fdeceb' : '') + '"><span style="flex:1;min-width:0"><b>' + safe(x.p.name) + '</b><br><small>' + safe(x.p.category || '') + '</small></span>' +
+          '<button class="btn ' + (off ? 'gold' : 'light') + '" data-so="' + x.i + '" style="width:auto;margin:0;padding:6px 12px;white-space:nowrap">' + (off ? '🚫 خلص' : '✅ موجود') + '</button></div>'; }).join('') || '<div class="mini" style="padding:8px">ما لقيت حتى أرتيكل</div>';
+      box.querySelectorAll('[data-so]').forEach(b => b.onclick = () => { toggleAvail(Number(b.dataset.so)); draw(w); soRefresh(); });
+    };
+    dlg({
+      title: '🚫 الأرتيكلات المخلّصة',
+      html: '<input class="field" id="soQ" placeholder="🔍 قلّب على أرتيكل" autocomplete="off"><div id="soL" style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:6px"></div>',
+      buttons: [{ t: 'سكّر', v: null }],
+      onMount: w => { w.querySelector('#soQ').oninput = () => draw(w); draw(w); }
+    });
+  }
+  if ($('soGo')) $('soGo').onclick = soOpen;
+  window.almasSold = soRefresh;
 
   // ===== 🎉 Happy Hour : manuel (avec durée) ou programmé (jours + heures, heure de Tunis) ; le serveur applique le prix aux commandes QR =====
   if (sec) sec.insertAdjacentHTML('beforeend',
