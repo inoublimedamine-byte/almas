@@ -63,6 +63,10 @@ main{max-width:640px;margin:auto;padding:12px}
 .chip.new{background:var(--red);color:#fff}.chip.ok{background:#e3f2e8;color:var(--green)}.chip.bill{background:#fff2c9;color:#7a5a00}
 .grp{font-weight:800;color:var(--brown);margin:12px 2px 6px;font-size:14px}
 .card.other{opacity:.7}
+.amw .amc.wide{max-width:420px}.amw .row2{display:flex;gap:6px}.amw .row2 .btn{margin-top:6px}
+.amw .btn.sm{min-height:40px;font-size:13px}.amw .srow .btn{margin-top:6px}
+.lk{display:inline-block;margin-inline-start:4px}.ev{padding:7px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.6}
+.st-p{color:#7a5a00}.st-a{color:var(--green)}.st-r{color:var(--red)}
 @media(prefers-reduced-motion:reduce){.ft.late{animation:none}}
 </style>
 </head>
@@ -88,7 +92,7 @@ main{max-width:640px;margin:auto;padding:12px}
       <div class="card" id="cartBox"><b>الكوموند</b><div id="cart"></div><div class="tot"><span>المجموع</span><span id="cartSum">0.000 د.ت</span></div></div>
     </section>
     <section id="vCust" class="hide"><div class="mute" style="margin-bottom:6px">كل كوموندات الحرفاء (QR، emporter، ليفريزون…). تنجم تخلّص وتتقيّد بإسمك.</div><div id="cust"></div></section>
-    <section id="vMine" class="hide"><div id="mineColl"></div><div id="mine"></div></section>
+    <section id="vMine" class="hide"><div id="inbox"></div><div id="mineColl"></div><div id="mine"></div></section>
   </div>
 </div>
 </main>
@@ -105,7 +109,7 @@ const hhmm=d=>new Date(d).toLocaleTimeString('fr-TN',{hour:'2-digit',minute:'2-d
 const H={apikey:SB_KEY,'Content-Type':'application/json'};
 if(SB_KEY.startsWith('eyJ'))H.Authorization='Bearer '+SB_KEY;
 const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2800)};
-let me=null,st=null,menu=[],cat='',table=null,cart={},floor=[],cust=[],drift=0,curTab='Floor',prevOpen=null,tickT=null,mineT=null,busy=false;
+let mineRows=[],inboxSeen=new Set(),me=null,st=null,menu=[],cat='',table=null,cart={},floor=[],cust=[],drift=0,curTab='Floor',prevOpen=null,tickT=null,mineT=null,busy=false;
 const isOpen=()=>!!(st&&st.shift);
 const owners=()=>(st&&st.owners)||{};
 
@@ -171,6 +175,7 @@ async function tick(){
   try{
     applyState(await rpc('sv_state',{p_name:me.name,p_pin:me.pin}));
     if(isOpen()){await Promise.all([loadFloor(),loadCust()])}
+    loadInbox();
   }catch(e){}finally{busy=false}
 }
 function startTimers(){clearInterval(tickT);clearInterval(mineT);tickT=setInterval(tick,10000);mineT=setInterval(()=>{if(isOpen())refresh()},30000)}
@@ -253,7 +258,10 @@ async function refresh(){
   $('mineColl').innerHTML=mc.length?'<div class="card"><b>💼 مقبوضات الوردية</b>'+mc.map(c=>'<div class="row" style="padding:4px 0"><span class="grow">'+safe(c.label)+' <span class="mute">'+hhmm(c.at)+'</span></span><b>'+money(c.amount)+'</b></div>').join('')+'</div>':'';
   $('mine').innerHTML=rows.length?rows.map(o=>{
     const age=Math.floor((Date.now()-new Date(o.created_at))/6e4),late=o.status==='open'&&age*6e4>LIMIT,due=o.total_millimes-o.paid_millimes;
-    return `<div class="card"><div class="row"><b class="grow">${safe(o.table_label)}</b><span class="mute ${late?'red':''}">${o.status==='open'?(late?'⏰ ':'')+age+' دق':'خالصة ✅'}</span></div><div class="mute">${o.items.map(i=>`<div>${safe(i.name)} × ${i.q} ${ptChipS(o,i)}</div>`).join('')}</div><div class="tot"><span>${money(o.total_millimes)}</span><span>${due>0?'الباقي '+money(due):''}</span></div>${due>0?`<button class="btn gold" data-p="${o.id}" data-d="${due}">💰 خلّص</button>`:''}</div>`}).join(''):'<div class="card mute">ما عندك حتى كوموند</div>';
+    return `<div class="card"><div class="row"><b class="grow">${safe(o.table_label)}</b><span class="mute ${late?'red':''}">${o.status==='open'?(late?'⏰ ':'')+age+' دق':o.status==='cancelled'?'❌ ملغاة':'خالصة ✅'}</span></div><div class="mute">${o.items.map(i=>`<div>${safe(i.name)} × ${i.q} ${ptChipS(o,i)}</div>`).join('')}</div><div class="tot"><span>${money(o.total_millimes)}</span><span>${due>0?'الباقي '+money(due):''}</span></div>${due>0?`<button class="btn gold" data-p="${o.id}" data-d="${due}">💰 خلّص</button>`:''}${o.status==='open'?`<div class="row2"><button class="btn light sm" data-t="${o.id}">🔁 ابعث لسيرفور</button><button class="btn light sm" data-x="${o.id}">❌ طلب إلغاء</button></div>`:''}</div>`}).join(''):'<div class="card mute">ما عندك حتى كوموند</div>';
+  mineRows=rows;
+  $('mine').querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{const o=mineRows.find(x=>String(x.id)===b.dataset.t);if(o&&await doTransfer('staff_order',String(o.id),o.table_label))refresh()});
+  $('mine').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const o=mineRows.find(x=>String(x.id)===b.dataset.x);if(o)doCancelReq('staff_order',String(o.id),'كوموند '+o.table_label)});
   $('mine').querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{
     const due=Number(b.dataset.d),v=await askAmt(due);
     if(v==null)return;const mm=toMM(v);
@@ -280,15 +288,15 @@ function drawCust(){
   const n=mineL.length+freeL.length;$('nbC').textContent=n;$('nbC').classList.toggle('hide',!n);
   const card=o=>{
     const age=Date.now()+drift-Date.parse(o.created_at),due=Math.max(0,o.total-o.loy),s=ST[o.status]||[o.status,''];
-    const canPay=o.mine||!o.owner_name;
+    const canPay=o.mine||!o.owner_name||!o.locked,ref=refOf(o);
     return `<div class="card${canPay?'':' other'}"><div class="row"><b class="grow">${safe(custLabel(o))}</b><span class="chip ${s[1]}">${s[0]}</span>${o.bill?'<span class="chip bill">🧾 الحساب</span>':''}</div>`
-      +`<div class="mute">${o.owner_name&&!o.mine?'👤 '+safe(o.owner_name)+' · ':''}${fmtAge(age)}</div>`
+      +`<div class="mute">${o.owner_name&&!o.mine?'👤 '+safe(o.owner_name)+(o.locked?' 🔒':'')+' · ':''}${fmtAge(age)}</div>`
       +`<div style="margin:6px 0">${(o.items||[]).map(i=>`<div>${safe(i.name)} × ${i.q}</div>`).join('')}</div>`
       +(o.note&&o.table_no<100?`<div class="mute">📝 ${safe(o.note)}</div>`:'')
       +(o.loy>0?`<div class="mute">🎁 خصم الوفاء: -${money(o.loy)}</div>`:'')
       +`<div class="tot"><span>${money(due)}</span><span class="mute" style="font-weight:600">الزيادات و frais تتحسب كان لزم</span></div>`
       +(canPay?`<button class="btn gold sm" data-a="pay" data-id="${safe(o.id)}">💰 خلّصت الحريف</button>`:'')
-      +((!o.mine)?`<button class="btn light sm" data-a="claim" data-id="${safe(o.id)}">${o.owner_name?'استلم من '+safe(o.owner_name):'خذها عليا'}</button>`:'')+`</div>`;
+      +((!o.mine&&!(o.owner_name&&o.locked))?`<button class="btn light sm" data-a="claim" data-id="${safe(o.id)}">${o.owner_name?'استلم من '+safe(o.owner_name):'خذها عليا'}</button>`:'')+(o.owner_name&&!o.mine&&o.locked?`<div class="mute" style="margin-top:6px">🔒 محجوزة عند ${safe(o.owner_name)} — ما تنجمش تخلّص عليها</div>`:'')+(o.table_no<100?`<button class="btn light sm" data-a="open" data-id="${safe(o.id)}">🪑 شوف الطاولة ${o.table_no}</button>`:'')+(o.mine?`<div class="row2"><button class="btn light sm" data-a="lock" data-id="${safe(o.id)}">${o.locked?'🔓 فكّ الحجز':'🔒 احجزها'}</button><button class="btn light sm" data-a="send" data-id="${safe(o.id)}">🔁 ابعث</button><button class="btn light sm" data-a="cancel" data-id="${safe(o.id)}">❌ إلغاء</button></div>`:'')+`</div>`;
   };
   let h='';
   if(mineL.length)h+='<div class="grp">⭐ متاعي ('+mineL.length+')</div>'+mineL.map(card).join('');
@@ -299,6 +307,11 @@ function drawCust(){
 $('cust').onclick=async e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;
   const o=cust.find(x=>x.id===b.dataset.id);if(!o)return;
+  const _a=b.dataset.a,_r=refOf(o),_lbl=custLabel(o);
+  if(_a==='open'){openTable(o.table_no);return}
+  if(_a==='lock'){if(await doLock(_r[0],_r[1],!o.locked))loadCust();return}
+  if(_a==='send'){if(await doTransfer(_r[0],_r[1],_lbl))loadCust();return}
+  if(_a==='cancel'){await doCancelReq('order',o.id,_lbl);return}
   if(b.dataset.a==='claim'){
     if(o.owner_name&&!await askYN(safe(custLabel(o)),'تستلمها من <b>'+safe(o.owner_name)+'</b>؟','استلم'))return;
     try{
@@ -307,6 +320,7 @@ $('cust').onclick=async e=>{
     }catch(x){toast(x.message);stopIfClosed(x)}
     return;
   }
+  if(o.owner_name&&!o.mine&&!await askYN('💰 '+safe(custLabel(o)),'هذي عند <b>'+safe(o.owner_name)+'</b>. الفلوس تتسجّل في <b>حسابك</b> و'+safe(o.owner_name)+' يتعلم.','خلّص'))return;
   const due=Math.max(0,o.total-o.loy)||o.total,v=await askAmt(due);
   if(v==null)return;const mm=toMM(v);
   if(!(mm>0))return toast('مبلغ غالط');
@@ -314,6 +328,101 @@ $('cust').onclick=async e=>{
   try{await rpc('sv_collect_order',{...A(),p_order:o.id,p_amount:mm});toast('تسجّل الخلاص بإسمك ✅');await tick()}
   catch(x){b.disabled=false;toast('ما تسجّلش: '+x.message);stopIfClosed(x)}
 };
+
+/* ===== Détail d'une table · verrou · transfert · demande d'annulation · boîte de réception ===== */
+const refOf=o=>o.table_no<100?['table',String(o.table_no)]:['order',o.id];
+async function pickColleague(title){
+  let list;try{list=await rpc('sv_colleagues',A())}catch(e){toast(e.message);stopIfClosed(e);return null}
+  if(!list.length){toast('ما فما حتى سيرفور آخر في وردية');return null}
+  return dialog('<h3>'+title+'</h3>'+list.map((c,i)=>'<button class="btn light" data-i="'+i+'">'+safe(c.name)+'</button>').join('')+'<button class="btn" data-n style="background:#bbb;color:#222">إلغاء</button>',(w,done)=>{
+    w.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>done(list[Number(b.dataset.i)]));
+    w.querySelector('[data-n]').onclick=()=>done(null);
+  });
+}
+async function doTransfer(kind,ref,label){
+  const c=await pickColleague('🔁 ابعث '+safe(label)+' لـ…');if(!c)return false;
+  if(!await askYN('🔁 '+safe(label),'تبعثها لـ <b>'+safe(c.name)+'</b>؟ يوصلو إشعار وتولّي متاعو.','ابعث'))return false;
+  try{await rpc('sv_transfer',{...A(),p_kind:kind,p_ref:ref,p_to:c.id});toast('تبعثت لـ '+c.name+' ✅');await tick();return true}
+  catch(e){toast(e.message);stopIfClosed(e);return false}
+}
+async function doLock(kind,ref,lock){
+  try{await rpc('sv_lock',{...A(),p_kind:kind,p_ref:ref,p_lock:lock});toast(lock?'🔒 محجوزة ليك — حتى واحد آخر ما ينجم يخلّص عليها':'🔓 تفكّ الحجز');await tick();return true}
+  catch(e){toast(e.message);stopIfClosed(e);return false}
+}
+async function doCancelReq(kind,ref,label){
+  const r=await dialog('<h3>❌ طلب إلغاء</h3><p>'+safe(label)+'<br><span class="mute">ما تنجمش تلغي بروحك. الطلب يمشي للكاسة والباترون يقرّر.</span></p><input class="field" style="font-size:16px;font-weight:600" placeholder="السبب (اختياري)"><button class="btn gold" data-y>ابعث الطلب</button><button class="btn light" data-n>رجوع</button>',(w,done)=>{
+    const i=w.querySelector('input');w.querySelector('[data-y]').onclick=()=>done(i.value);w.querySelector('[data-n]').onclick=()=>done(null);
+  });
+  if(r==null)return false;
+  try{await rpc('sv_request_cancel',{...A(),p_kind:kind,p_ref:ref,p_reason:r});toast('📨 الطلب مشى للباترون');loadInbox();return true}
+  catch(e){toast(e.message);stopIfClosed(e);return false}
+}
+async function openTable(no){
+  let d;try{d=await rpc('sv_table_detail',{...A(),p_table:no})}catch(e){toast(e.message);stopIfClosed(e);return}
+  const ow=d.owner,blocked=!!(ow&&!ow.mine&&ow.locked),cu=d.cust||[],sf=d.staff||[];
+  const due=cu.reduce((s,o)=>s+Math.max(0,o.total-o.loy),0)+sf.reduce((s,o)=>s+Math.max(0,o.total-o.paid),0);
+  const stl={nouvelle:'🆕 جديدة',acceptee:'تحضّر',servie:'خدمت'};
+  let h='<h3>🪑 طاولة '+no+'</h3><div class="mute" style="margin-bottom:6px">'+(ow?(ow.mine?'⭐ طاولتي':'👤 '+safe(ow.name))+(ow.locked?' 🔒 محجوزة':''):'بلا مسؤول')+'</div>';
+  h+=cu.map((o,i)=>{const dd=Math.max(0,o.total-o.loy);
+    return '<div class="srow"><div class="row"><b class="grow">📲 حريف · '+(stl[o.status]||o.status)+(o.bill?' · 🧾 الحساب':'')+'</b><b>'+money(dd)+'</b></div>'
+    +(o.items||[]).map(x=>'<div>'+safe(x.name)+' × '+x.q+'</div>').join('')
+    +(o.loy>0?'<div class="mute">🎁 خصم الوفاء -'+money(o.loy)+'</div>':'')
+    +'<div class="row2"><button class="btn gold sm" data-a="cpay" data-i="'+i+'"'+(blocked?' disabled':'')+'>'+(blocked?'🔒 محجوزة':'💰 خلّصت الحريف')+'</button><button class="btn light sm" data-a="ccancel" data-i="'+i+'">❌ إلغاء</button></div></div>'}).join('');
+  h+=sf.map((o,i)=>{const dd=Math.max(0,o.total-o.paid);
+    return '<div class="srow"><div class="row"><b class="grow">🧑‍🍳 '+(o.mine?'كوموندي':safe(o.by))+'</b><b>'+money(dd)+'</b></div>'
+    +(o.items||[]).map(x=>'<div>'+safe(x.name)+' × '+(x.q||x.qty||1)+'</div>').join('')
+    +(o.paid>0?'<div class="mute">مخلّص '+money(o.paid)+' من '+money(o.total)+'</div>':'')
+    +'<div class="row2">'+(dd>0?'<button class="btn gold sm" data-a="spay" data-i="'+i+'"'+(blocked&&!o.mine?' disabled':'')+'>'+(blocked&&!o.mine?'🔒 محجوزة':'💰 خلّص')+'</button>':'')+'<button class="btn light sm" data-a="scancel" data-i="'+i+'">❌ إلغاء</button></div></div>'}).join('');
+  if(!cu.length&&!sf.length)h+='<div class="srow mute" style="text-align:center">فارغة — ما فيها حتى كوموند</div>';
+  else h+='<div class="tot"><span>الباقي</span><span>'+money(due)+'</span></div>';
+  h+='<button class="btn gold" data-a="new">➕ كوموند جديدة للطاولة</button>';
+  if(!ow||!ow.mine)h+=blocked?'<div class="mute" style="margin:8px 0">🔒 الطاولة محجوزة عند '+safe(ow.name)+' — هو اللي يبعثهالك</div>':'<button class="btn light" data-a="take">🙋 '+(ow?'استلم الطاولة من '+safe(ow.name):'خذها عليا')+'</button>';
+  else h+='<div class="row2"><button class="btn light sm" data-a="lock">'+(ow.locked?'🔓 فكّ الحجز':'🔒 احجزها (متاعي برك)')+'</button><button class="btn light sm" data-a="send">🔁 ابعثها لسيرفور</button></div>';
+  if(cu.length||sf.length)h+='<button class="btn light sm" data-a="tcancel">❌ طلب إلغاء الطاولة كاملة</button>';
+  h+='<button class="btn light" data-a="close">سكّر</button>';
+  return dialog(h,(w,done)=>{
+    w.querySelector('.amc').classList.add('wide');
+    const redo=()=>{done(null);openTable(no)};
+    w.addEventListener('click',async e=>{
+      const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;
+      const a=b.dataset.a,i=Number(b.dataset.i);
+      if(a==='close')return done(null);
+      if(a==='new'){if(await ensureTable(no)){done(null);table=no;drawTables();upd();showTab('New')}return}
+      if(a==='take'){try{await rpc('sv_take_table',{...A(),p_table:no});toast('استلمت طاولة '+no+' ✅');await tick();redo()}catch(x){toast(x.message);stopIfClosed(x)}return}
+      if(a==='lock'){if(await doLock('table',String(no),!ow.locked))redo();return}
+      if(a==='send'){if(await doTransfer('table',String(no),'طاولة '+no))done(null);return}
+      if(a==='tcancel'){await doCancelReq('table',String(no),'طاولة '+no+' كاملة');return}
+      if(a==='ccancel'){await doCancelReq('order',cu[i].id,'كوموند حريف — طاولة '+no);return}
+      if(a==='scancel'){await doCancelReq('staff_order',sf[i].id,'كوموند '+(sf[i].mine?'متاعي':safe(sf[i].by))+' — طاولة '+no);return}
+      if(a==='cpay'||a==='spay'){
+        const o=a==='cpay'?cu[i]:sf[i],dd=a==='cpay'?(Math.max(0,o.total-o.loy)||o.total):Math.max(0,o.total-o.paid);
+        const other=a==='cpay'?(ow&&!ow.mine):!o.mine;
+        const who=a==='cpay'?(ow&&ow.name):o.by;
+        if(other&&!await askYN('💰 طاولة '+no,'هذي عند <b>'+safe(who)+'</b>. الفلوس تتسجّل في <b>حسابك</b> و'+safe(who)+' يتعلم.','خلّص'))return;
+        const v=await askAmt(dd);if(v==null)return;const mm=toMM(v);if(!(mm>0))return toast('مبلغ غالط');
+        try{
+          if(a==='cpay')await rpc('sv_collect_order',{...A(),p_order:o.id,p_amount:mm});
+          else await rpc('sv_collect_staff_order',{...A(),p_order:o.id,p_amount:Math.min(dd,mm)});
+          toast('تسجّل الخلاص بإسمك ✅');await tick();redo();
+        }catch(x){toast('ما تسجّلش: '+x.message);stopIfClosed(x)}
+      }
+    });
+  });
+}
+async function loadInbox(){
+  if(!me)return;
+  let ev;try{ev=await rpc('sv_inbox',A())}catch(e){return}
+  const fresh=ev.filter(x=>!x.seen&&x.kind!=='cancel_req'&&!inboxSeen.has(x.id));
+  if(fresh.length){
+    fresh.forEach(x=>inboxSeen.add(x.id));
+    notify(fresh[0].text+(fresh.length>1?' (+'+(fresh.length-1)+')':''));
+    rpc('sv_inbox_ack',{...A(),p_ids:fresh.map(x=>x.id)}).catch(()=>{});
+  }
+  const el=$('inbox');if(!el)return;
+  const stc={pending:['⏳ يستنى الباترون','st-p'],approved:['✅ تمّت الموافقة','st-a'],refused:['🚫 مرفوض','st-r']};
+  el.innerHTML=ev.length?'<div class="card"><b>📥 الإشعارات والطلبات</b>'+ev.slice(0,12).map(x=>{const s=x.kind==='cancel_req'?stc[x.status]:null;
+    return '<div class="ev"><span class="mute">'+hhmm(x.at)+'</span> '+safe(x.kind==='cancel_req'?'❌ طلبت إلغاء '+(x.label||''):x.text)+(s?' <b class="'+s[1]+'">'+s[0]+'</b>':'')+'</div>'}).join('')+'</div>':'';
+}
 
 /* ===== الطواول ===== */
 const fmtAge=ms=>{const m=Math.max(0,Math.floor(ms/6e4));return m<60?m+' دق':Math.floor(m/60)+'س'+String(m%60).padStart(2,'0')};
@@ -353,7 +462,7 @@ function drawFloor(){
   $('floor').innerHTML=floor.map(t=>{
     const age=t.since?Date.now()+drift-Date.parse(t.since):0,late=t.state==='busy'&&age>LIMIT,o=ow[t.no];
     return `<div class="ft ${t.state}${late?' late':''}${o?(o.mine?' mine':' other'):''}" data-n="${t.no}"><div class="fn">${t.no}</div><div class="fs">${LBL[t.state]||''}</div>`
-      +`<div class="fo">${o?(o.mine?'⭐ طاولتي':'👤 '+safe(o.name)):''}</div>`
+      +`<div class="fo">${o?(o.mine?'⭐ طاولتي':'👤 '+safe(o.name))+(o.locked?' 🔒':''):''}</div>`
       +(t.state==='busy'&&t.since?`<div class="fa">${late?'⏰ ':'⏱ '}${fmtAge(age)}</div>`:'')
       +`<div class="fb">${t.call_at?'🔔':''}${t.bill?'🧾':''}${t.new_orders>0?'🆕'+t.new_orders:''}</div>`
       +(t.state==='dirty'&&(!o||o.mine)?`<button class="btn" data-clean="${t.no}">✨ نظّفتها</button>`:'')+`</div>`}).join('')||'<div class="card mute">ما فما حتى طاولة</div>';
@@ -370,7 +479,7 @@ $('floor').onclick=async e=>{
   if(c){try{await rpc('staff_clean_table',{...A(),p_no:Number(c.dataset.clean)});toast('✨ تنظّفت');loadFloor()}catch(x){toast('ما تسجّلش. عاود جرّب');stopIfClosed(x)}return}
   const t=e.target.closest('[data-n]');if(!t)return;
   const no=Number(t.dataset.n);
-  if(await ensureTable(no)){table=no;drawTables();upd();showTab('New')}
+  openTable(no);
 };
 
 /* ===== Onglets ===== */

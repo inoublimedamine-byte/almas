@@ -1,38 +1,41 @@
-// Edge Function « notify-staff » : push vers le(s) serveur(s) concerné(s)
-// Déploiement : supabase functions deploy notify-staff --no-verify-jwt
-// Secrets requis : SV_PUSH_SECRET (même valeur que 'sv_push_secret' dans private_config),
-//                  VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (les mêmes que pour les clients), VAPID_SUBJECT (mailto:...)
+// Edge Function « notify-staff » (déjà déployée sur Supabase, v2) : push vers le(s) serveur(s) concerné(s)
+// - to_staff fourni  => uniquement ce serveur (transfert, encaissement par un collègue, décision d'annulation...)
+// - sinon table_no   => le serveur responsable de la table ; sinon tous les serveurs en vordia
+// Le secret d'appel est lu dans private_config ('sv_push_secret'), les clés VAPID sont les mêmes que notify-customers.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 
+const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+const VPUB = Deno.env.get('VAPID_PUBLIC') ?? Deno.env.get('VAPID_PUBLIC_KEY')!;
+const VPRIV = Deno.env.get('VAPID_PRIVATE') ?? Deno.env.get('VAPID_PRIVATE_KEY')!;
+webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') ?? 'mailto:admin@almas.tn', VPUB, VPRIV);
+
 Deno.serve(async (req) => {
-  if (req.headers.get('x-sv-secret') !== Deno.env.get('SV_PUSH_SECRET')) return new Response('forbidden', { status: 403 });
-  const { kind, table_no, text } = await req.json().catch(() => ({}));
+  const { data: cfg } = await sb.from('private_config').select('v').eq('k', 'sv_push_secret').maybeSingle();
+  const secret = cfg?.v;
+  if (!secret || req.headers.get('x-sv-secret') !== secret) return new Response('forbidden', { status: 403 });
+  const { kind, table_no, text, to_staff } = await req.json().catch(() => ({}));
   if (!text) return new Response('bad request', { status: 400 });
 
-  const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  webpush.setVapidDetails(
-    Deno.env.get('VAPID_SUBJECT') ?? 'mailto:admin@almas.tn',
-    Deno.env.get('VAPID_PUBLIC_KEY')!,
-    Deno.env.get('VAPID_PRIVATE_KEY')!,
-  );
-
-  // 1) le serveur responsable de la table ; 2) sinon tous les serveurs en vordia
   let staffIds: string[] = [];
-  if (table_no) {
-    const { data } = await sb.from('sv_assign').select('shift_id, sv_shifts!inner(staff_id, ended_at)').eq('table_no', table_no);
-    staffIds = (data ?? []).filter((r: any) => !r.sv_shifts.ended_at).map((r: any) => r.sv_shifts.staff_id);
-  }
-  if (!staffIds.length) {
-    const { data } = await sb.from('sv_shifts').select('staff_id').is('ended_at', null);
-    staffIds = (data ?? []).map((r: any) => r.staff_id);
+  if (to_staff) {
+    staffIds = [String(to_staff)];
+  } else {
+    if (table_no) {
+      const { data } = await sb.from('sv_assign').select('shift_id, staff_shifts!inner(staff_id, ended_at)').eq('table_no', table_no);
+      staffIds = (data ?? []).filter((r: any) => !r.staff_shifts.ended_at).map((r: any) => r.staff_shifts.staff_id);
+    }
+    if (!staffIds.length) {
+      const { data } = await sb.from('staff_shifts').select('staff_id').is('ended_at', null);
+      staffIds = (data ?? []).map((r: any) => r.staff_id);
+    }
   }
   if (!staffIds.length) return new Response(JSON.stringify({ sent: 0 }));
 
   const { data: subs } = await sb.from('sv_push').select('endpoint,p256dh,auth').in('staff_id', staffIds);
   const payload = JSON.stringify({
     kind: 'staff', title: 'Almas', body: text, url: './serveur.html',
-    tag: `sv-${kind}-${table_no ?? 'x'}`,
+    tag: `sv-${kind}-${table_no ?? to_staff ?? 'x'}-${Date.now() % 100000}`,
   });
   let sent = 0;
   await Promise.all((subs ?? []).map(async (s: any) => {
