@@ -1,4 +1,4 @@
-const CACHE='almas-v21';
+const CACHE='almas-v22';
 const SHELL=['./','./index.html','./serveur.html','./manifest.webmanifest','./manifest-serveur.webmanifest','./icon-192.png','./icon-512.png','./bell.mp3','./friends.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
@@ -23,7 +23,7 @@ self.addEventListener('push',e=>{
   const gift=d.kind==='gift'||/menu\.html/.test(d.url||'');   // client (cadeau / bon) : on affiche toujours la notification
   if(gift&&d.url&&!/inbox=/.test(d.url))d.url+=(d.url.indexOf('?')<0?'?':'&')+'inbox=1';
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
-    if(!gift&&cs.some(c=>c.visibilityState==='visible'))return; // caisse ouverte à l'écran : la cloche in-app sonne déjà
+    if(!gift&&cs.some(c=>c.visibilityState==='visible'&&(d.kind!=='staff'||/serveur\.html/.test(c.url))))return; // app ouverte à l'écran : la cloche/alerte in-app sonne déjà
     return self.registration.showNotification(d.title||(gift?'🎁 Almas':'📲 كوموند جديدة'),{
       body:d.body||'',tag:d.tag||(gift?'almas-gift':'almas-order'),renotify:true,requireInteraction:!gift,
       vibrate:gift?[200,100,200]:[300,150,300,150,300],icon:'./icon-192.png',badge:'./icon-192.png',

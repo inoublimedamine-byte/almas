@@ -1401,40 +1401,123 @@
     renderTables(); toast('✨ ' + tl(id) + ' نظيفة'); tsSync();
   };
 
-  // ===== 💼 ورديات السيرفورات: كل سيرفور عندو fond وكاستو، والباترون يحاسبو في آخر الوردية =====
+  // ===== 💼 ورديات السيرفورات v2 : أنت اللي تحل الوردية وتسكّرها من الكاسة =====
+  // السيرفور يخلّص الحرفاء بإسمو (طاولات + emporter + ليفريزون…) وأنت تحاسبو في الآخر.
   if (sec) sec.insertAdjacentHTML('beforeend',
-    '<div class="panel hide" id="shfP"><strong>💼 ورديات السيرفورات (الكاستو)</strong><div class="mini" style="margin:6px 0">كل سيرفور يبدا وردية بـ fond. المقبوض اللي يسجّلو يتحسب. في الآخر تحاسبو: تعدّ الفلوس وتشوف الفارق</div>' +
+    '<div class="panel hide" id="shfP"><strong>💼 ورديات السيرفورات</strong><div class="mini" style="margin:6px 0">أنت اللي تحل الوردية وتسكّرها. السيرفور يخلّص الحرفاء بإسمو، وفي الآخر تحاسبو: تعدّ الفلوس وتشوف الفارق</div>' +
     '<div class="mini" id="shfSt" style="margin:6px 0;font-weight:700">…</div><button class="btn gold" id="shfGo">💼 الورديات والمحاسبة</button></div>');
   const shfM = v => money((Number(v) || 0) / 1000);
   const shfT = d => new Date(d).toLocaleTimeString('fr-TN', { hour: '2-digit', minute: '2-digit' });
+  // « 1-4, 7 » => [1,2,3,4,7]
+  const parseTables = txt => {
+    const out = new Set();
+    String(txt || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).split(/[,،;\s]+/).forEach(p => {
+      const m = /^(\d+)(?:-(\d+))?$/.exec(p); if (!m) return;
+      const a = +m[1], b = m[2] ? +m[2] : a;
+      for (let i = Math.min(a, b); i <= Math.max(a, b) && i < 100; i++) out.add(i);
+    });
+    return [...out];
+  };
+  let shfSeen = null;
+  async function shfData() { const r = await sb.rpc('owner_sv_overview'); return r.error ? null : r.data; }
   async function shfRefresh() {
     const el = $('shfSt'); if (!el || !user) return;
-    const r = await sb.rpc('owner_shifts');
-    if (r.error) { el.textContent = 'ما تحمّلتش الورديات'; return; }
-    const op = (r.data || []).filter(x => !x.ended_at);
-    el.textContent = op.length ? '💼 ' + op.length + ' وردية مفتوحة: ' + op.map(x => x.staff).join(' · ') : 'ما فما حتى وردية مفتوحة';
+    const d = await shfData();
+    if (!d) { el.textContent = 'ما تحمّلتش الورديات. شغّل sv-v2.sql في Supabase'; return; }
+    const op = d.open || [], pend = d.pending || [];
+    el.textContent = (op.length ? '💼 ' + op.length + ' وردية مفتوحة: ' + op.map(x => x.staff).join(' · ') : 'ما فما حتى وردية مفتوحة') + (pend.length ? ' · 💰 ' + pend.length + ' خلاص يستنى التسجيل' : '');
+    if (shfSeen) {   // تنبيه كي سيرفور يخلّص حريف أو طاولة
+      const fresh = pend.filter(x => !shfSeen.has(x.id));
+      if (fresh.length) { beep(); toast('💰 ' + fresh[0].staff + ' خلّص ' + fresh[0].label + ' — ' + shfM(fresh[0].amount) + (fresh.length > 1 ? ' (+' + (fresh.length - 1) + ')' : '')); }
+    }
+    shfSeen = new Set(pend.map(x => x.id));
+    const b = $('shfGo'); if (b) b.textContent = '💼 الورديات والمحاسبة' + (pend.length ? ' (' + pend.length + ')' : '');
+  }
+  // نسجّل خلاص السيرفور في الكاسة : ننحّي الأرتيكلات من تذكرة الطاولة ونزيدو الكوموند للإحصائيات (الفلوس عند السيرفور، تدخل الكاسة كي نحاسبو)
+  function applyColl(c) {
+    const t = db.tables.find(x => x.id === c.table_no);
+    if (t && Array.isArray(t.items)) {
+      (c.items || []).forEach(it => {
+        let left = it.q;
+        t.items.filter(x => !x.fee && !x.loy && !x.payfee && (x.name === it.name || String(x.name).indexOf(it.name + ' (') === 0)).forEach(x => {
+          if (left <= 0) return; const k = Math.min(x.q, left); x.q -= k; left -= k;
+        });
+        t.items = t.items.filter(x => x.q > 0);
+      });
+      if (!t.items.some(x => !x.fee && !x.loy && !x.payfee)) {
+        t.items = []; delete t.since;
+        if (t.takeaway) db.tables = db.tables.filter(x => x !== t);
+      }
+    }
+    const amt = (Number(c.amount) || 0) / 1000;
+    db.orders.unshift({ id: newOrderId(), date: new Date().toISOString(), day: dayKey(), customer: c.label + ' · ' + c.staff,
+      items: (c.items || []).map(i => ({ pid: null, name: i.name, price: (Number(i.p) || 0) / 1000, q: i.q })),
+      total: amt, paid: amt, credit: false, by: c.staff });
+  }
+  async function applyPending(list) {
+    if (!list.length) return true;
+    const r = await sb.rpc('owner_sv_applied', { p_ids: list.map(c => c.id) });
+    if (r.error) { toast('ما تسجّلتش: ' + r.error.message); return false; }
+    list.forEach(applyColl); persist();
+    return true;
   }
   async function shfOpen() {
-    const r = await sb.rpc('owner_shifts');
-    if (r.error) return toast('ما تحمّلتش الورديات');
-    const L = r.data || [], op = L.filter(x => !x.ended_at), cl = L.filter(x => x.ended_at).slice(0, 8);
-    const rows = op.map(s => '<div class="yrow" style="padding:8px 4px"><b>' + safe(s.staff) + '</b> · بدا ' + shfT(s.started_at) + '<br><small>fond ' + shfM(s.fond) + ' + مقبوض ' + shfM(s.collected) + '</small><br><b>لازم يكون في الكاسة: ' + shfM(s.expected) + '</b></div>').join('') || '<div class="mini" style="padding:8px">ما فما حتى وردية مفتوحة</div>';
-    const hist = cl.length ? '<div class="mini" style="margin-top:8px;font-weight:700">آخر المحاسبات</div>' + cl.map(s => '<div class="mini" style="padding:3px 0">' + safe(s.staff) + ' · لازم ' + shfM(s.expected) + ' · عدّيت ' + shfM(s.counted) + ' · الفارق ' + shfM((s.counted || 0) - (s.expected || 0)) + '</div>').join('') : '';
-    const d = await dlg({ title: '💼 الورديات', html: '<div style="max-height:52vh;overflow:auto">' + rows + hist + '</div>', buttons: op.map((s, i) => ({ t: '🏁 حاسب ' + s.staff, cls: 'gold', v: i })).concat([{ t: 'سكّر', v: null }]) });
-    if (!d || d.v == null) return;
-    const s = op[d.v];
-    const v = await askText('🏁 محاسبة ' + s.staff, 'قداش عدّيت في الكاسة؟ (لازم ' + shfM(s.expected) + ')', (s.expected / 1000).toFixed(3));
-    if (v == null) return;
-    const mm = Math.round(parseFloat(String(v).replace(',', '.')) * 1000);
-    if (!(mm >= 0)) return toast('مبلغ غالط');
-    const q = await sb.rpc('owner_close_shift', { p_shift: s.id, p_counted: mm, p_note: null });
-    if (q.error) return toast('ما تسكّرتش الوردية: ' + q.error.message);
-    const x = q.data || {};
-    await dlg({ title: '✅ تسكّرت وردية ' + s.name, msg: 'لازم: ' + shfM(x.expected) + '\nعدّيت: ' + shfM(x.counted) + '\nالفارق: ' + shfM(x.diff) + (x.diff === 0 ? ' ✅' : x.diff < 0 ? ' (ناقص)' : ' (زايد)'), buttons: [{ t: 'باهي', cls: 'gold', v: 'ok' }] });
+    for (;;) {
+      const d = await shfData();
+      if (!d) return toast('ما تحمّلتش الورديات. شغّل sv-v2.sql في Supabase');
+      const op = d.open || [], pend = d.pending || [], rec = d.recent || [], cl = d.closed || [];
+      const rows = op.map(s => '<div class="yrow" style="padding:8px 4px"><b>' + safe(s.staff) + '</b> · بدا ' + shfT(s.started_at) + '<br><small>fond ' + shfM(s.fond) + ' + مقبوض ' + shfM(s.collected) + '</small><br><small>🪑 ' + ((s.tables || []).length ? s.tables.join('، ') : 'بلا طواول محدّدة') + '</small><br><b>لازم يكون في الكاسة: ' + shfM(s.expected) + '</b></div>').join('') || '<div class="mini" style="padding:8px">ما فما حتى وردية مفتوحة</div>';
+      const pn = pend.length ? '<div class="mini" style="margin-top:8px;font-weight:700">💰 خلاص يستنى التسجيل في الكاسة</div>' + pend.map(c => '<div class="mini" style="padding:3px 0">' + safe(c.staff) + ' · ' + safe(c.label) + ' · ' + shfM(c.amount) + '</div>').join('') : '';
+      const rc = rec.length ? '<div class="mini" style="margin-top:8px;font-weight:700">آخر الخلاصات (شكون خلّص شنوّة)</div>' + rec.slice(0, 10).map(c => '<div class="mini" style="padding:3px 0">' + shfT(c.at) + ' · ' + safe(c.staff) + ' · ' + safe(c.label) + ' · ' + shfM(c.amount) + (c.applied ? ' ✅' : ' ⏳') + '</div>').join('') : '';
+      const hist = cl.length ? '<div class="mini" style="margin-top:8px;font-weight:700">آخر المحاسبات</div>' + cl.map(s => '<div class="mini" style="padding:3px 0">' + safe(s.staff) + ' · لازم ' + shfM(s.expected) + ' · عدّيت ' + shfM(s.counted) + ' · الفارق ' + shfM(s.diff) + '</div>').join('') : '';
+      const btns = [{ t: '➕ حل وردية', cls: 'gold', v: { a: 'new' } }];
+      if (pend.length) btns.push({ t: '✅ سجّل الخلاص في الكاسة (' + pend.length + ')', cls: 'gold', v: { a: 'apply' } });
+      op.forEach(s => { btns.push({ t: '🏁 حاسب ' + s.staff, cls: 'gold', v: { a: 'close', s } }); btns.push({ t: '🪑 طواول ' + s.staff, v: { a: 'tables', s } }); });
+      btns.push({ t: 'سكّر', v: null });
+      const r = await dlg({ title: '💼 الورديات', html: '<div style="max-height:52vh;overflow:auto">' + rows + pn + rc + hist + '</div>', buttons: btns });
+      if (!r || !r.v) break;
+      const a = r.v.a;
+      if (a === 'apply') { if (await applyPending(pend)) toast('✅ تسجّلت في الكاسة'); continue; }
+      if (a === 'new') {
+        const free = (d.staff || []).filter(x => !op.some(o => o.staff === x.name));
+        if (!free.length) { toast('كل السيرفورات عندهم وردية (ولا ما فما سيرفور مسجّل)'); continue; }
+        const p = await dlg({ title: '➕ حل وردية', msg: 'اختار السيرفور', buttons: free.map(x => ({ t: x.name, v: x.id })).concat([{ t: 'إلغاء', v: null }]) });
+        if (!p || p.v == null) continue;
+        const sv = free.find(x => x.id === p.v);
+        const fv = await askText('💼 fond الكاسة — ' + sv.name, 'قداش fond تعطيه؟ (بالدينار)', '0.000'); if (fv == null) continue;
+        const fond = Math.round(parseFloat(String(fv).replace(',', '.')) * 1000);
+        if (!(fond >= 0)) { toast('مبلغ غالط'); continue; }
+        const tv = await askText('🪑 الطواول متاعو', 'اكتب أرقام الطواول (مثال: 1-4, 7). فارغ = من غير تقسيم', ''); if (tv == null) continue;
+        const q = await sb.rpc('owner_sv_open', { p_staff: sv.id, p_fond: fond, p_tables: parseTables(tv) });
+        if (q.error) toast('ما تحلّتش: ' + q.error.message); else toast('✅ تحلّت وردية ' + sv.name);
+        continue;
+      }
+      const s = r.v.s;
+      if (a === 'tables') {
+        const tv = await askText('🪑 طواول ' + s.staff, 'اكتب أرقام الطواول (مثال: 1-4, 7)', (s.tables || []).join(', ')); if (tv == null) continue;
+        const q = await sb.rpc('owner_sv_assign', { p_shift: s.id, p_tables: parseTables(tv) });
+        toast(q.error ? 'ما تسجّلتش: ' + q.error.message : '✅ تسجّلت الطواول');
+        continue;
+      }
+      if (a === 'close') {
+        const mine = pend.filter(c => c.shift === s.id);
+        if (mine.length && !(await applyPending(mine))) continue;   // نسجّل خلاصو في الكاسة قبل المحاسبة
+        const v = await askText('🏁 محاسبة ' + s.staff, 'قداش عدّيت في الكاسة؟ (لازم ' + shfM(s.expected) + ')', (s.expected / 1000).toFixed(3)); if (v == null) continue;
+        const mm = Math.round(parseFloat(String(v).replace(',', '.')) * 1000);
+        if (!(mm >= 0)) { toast('مبلغ غالط'); continue; }
+        const q = await sb.rpc('owner_sv_close', { p_shift: s.id, p_counted: mm, p_note: null });
+        if (q.error) { toast('ما تسكّرتش الوردية: ' + q.error.message); continue; }
+        const x = q.data || {};
+        const net = Math.max(0, (x.counted || 0) - (x.fond || 0));
+        if (net > 0) { recordIn(net / 1000, '💼 ' + x.name); persist(); }   // الفلوس اللي سلّمهالك السيرفور تدخل كاستك
+        await dlg({ title: '✅ تسكّرت وردية ' + x.name, msg: 'لازم: ' + shfM(x.expected) + '\nعدّيت: ' + shfM(x.counted) + '\nالفارق: ' + shfM(x.diff) + (x.diff === 0 ? ' ✅' : x.diff < 0 ? ' (ناقص)' : ' (زايد)') + (x.open_orders > 0 ? '\n⚠️ عندو ' + x.open_orders + ' كوموند مفتوحة ما تخلّصتش' : ''), buttons: [{ t: 'باهي', cls: 'gold', v: 'ok' }] });
+      }
+    }
     shfRefresh();
   }
   if ($('shfGo')) $('shfGo').onclick = shfOpen;
   window.almasShifts = shfRefresh;
+  setTimeout(shfRefresh, 4000); setInterval(shfRefresh, 20000);
 
   // ===== ⏱ وقت التحضير : الباترون يحدّد لكل أرتيكل كم دقيقة يتحضّر (السيرفور والحريف والكاسة يشوفو العدّاد) =====
   if (sec) sec.insertAdjacentHTML('beforeend',
