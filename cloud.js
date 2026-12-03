@@ -219,6 +219,7 @@
       }
     }
     if (up.error) return;
+    try { for (const p of db.items) if (p.combo && p.desc) await sb.from('menu_items').update({ description: p.desc }).eq('local_id', p.id); } catch (_) {}   // 🎁 composition du combo
     await sb.from('menu_items').delete().not('local_id', 'in', '(' + rows.map(r => r.local_id).join(',') + ')');
     // types (sous-catégories) + remarques par catégorie -> table menu_cats (voir almas-v5.sql)
     const cu = await sb.from('menu_cats').upsert(crows, { onConflict: 'name' });
@@ -1306,7 +1307,8 @@
   if (sec) sec.insertAdjacentHTML('beforeend',
     '<div class="panel hide" id="ofP"><strong>📣 عروض اليوم</strong><div class="mini" style="margin:6px 0">تكتب عرض قصير (مثلا «كريب + قهوة بـ 7 د»)، ويطلع في نافذة عايمة أول ما الحريف يحل المينيو</div>' +
     '<div class="mini" id="ofSt" style="margin:6px 0;font-weight:700;white-space:pre-line">…</div>' +
-    '<button class="btn gold" id="ofGo">➕ عرض جديد / إدارة العروض</button></div>');
+    '<button class="btn gold" id="ofGo">➕ عرض جديد / إدارة العروض</button>' +
+    '<button class="btn gold" id="ofCb" style="margin-top:6px">🎁 كومبو (2 أرتيكل أو أكثر بسوم واحد)</button></div>');
   async function ofRefresh() {
     const el = $('ofSt'); if (!el) return;
     const r = await sb.from('daily_offers').select('title,ends_at').eq('active', true).order('created_at', { ascending: false }).limit(10);
@@ -1368,6 +1370,81 @@
   }
   if ($('ofGo')) $('ofGo').onclick = ofOpen;
   window.almasOffers = ofRefresh;
+
+  // ===== 🎁 كومبو : 2 أرتيكل أو أكثر بسوم واحد. يطلع في كاتيغوري «عروض اليوم» ويتباع من الحريف والسيرفور والكاسة، والمخزون ينقص من مكوّناتو =====
+  const CB_CAT = 'عروض اليوم';
+  const cbList = () => (db.items || []).filter(p => Array.isArray(p.combo) && p.combo.length);
+  async function cbNew() {
+    const base = (db.items || []).filter(p => !p.combo);
+    const st = { t: '', p: '', q: {}, d: 'today', n: true };
+    for (;;) {
+      const rows = base.map(p => '<div class="yrow cbrow" data-s="' + safe((p.name + ' ' + (p.category || '')).toLowerCase()) + '" style="display:flex;gap:8px;align-items:center;padding:6px 8px"><span style="flex:1;min-width:0"><b>' + safe(p.name) + '</b><br><small>' + safe(p.category || '') + ' · ' + money(p.price) + '</small></span>' +
+        '<input type="number" min="0" max="20" inputmode="numeric" data-q="' + safe(String(p.id)) + '" value="' + (st.q[String(p.id)] || 0) + '" style="width:56px;padding:6px;text-align:center;border:1px solid var(--line);border-radius:8px;font:inherit"></div>').join('');
+      let w0;
+      const r = await dlg({
+        title: '🎁 كومبو جديد',
+        html: '<input class="field" id="cbT" maxlength="60" placeholder="إسم الكومبو (مثلا: قهوة + كرواسون)" value="' + safe(st.t) + '">' +
+          '<input class="field" id="cbP" type="number" inputmode="decimal" step="any" min="0" placeholder="سوم الكومبو بالدينار (مثلا 7)" value="' + safe(st.p) + '">' +
+          '<div class="mini" style="margin:4px 0">اختار الأرتيكلات والكمية (0 = ما يدخلش). لازم 2 أو أكثر</div>' +
+          '<input class="field" id="cbQ" placeholder="🔍 قلّب على أرتيكل" autocomplete="off">' +
+          '<div id="cbL" style="max-height:28vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:6px">' + (rows || '<div class="mini" style="padding:8px">ما فما حتى أرتيكل</div>') + '</div>' +
+          '<div class="mini" id="cbS" style="margin:8px 0;font-weight:700"></div>' +
+          '<div class="mini">مدة العرض</div><select class="field" id="cbD"><option value="today">حتى نهاية اليوم</option><option value="24">24 ساعة</option><option value="72">3 أيام</option><option value="168">أسبوع</option><option value="0">بلا حد (حتى تنحّيه)</option></select>' +
+          '<label class="yrow" style="padding:6px 4px"><input type="checkbox" id="cbN" style="width:auto"' + (st.n ? ' checked' : '') + '> 📣 انشر نافذة وإشعار للحرفاء</label>',
+        buttons: [{ t: '🎁 انشر الكومبو', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }],
+        onMount: w => {
+          w0 = w; w.querySelector('#cbD').value = st.d;
+          const sum = () => {
+            let tot = 0, n = 0; w.querySelectorAll('input[data-q]').forEach(i => { const q = Math.max(0, Math.min(20, Math.round(Number(i.value) || 0))), p = base.find(x => String(x.id) === i.dataset.q); if (q && p) { tot += p.price * q; n += q; } });
+            const pr = Number(String(w.querySelector('#cbP').value).replace(',', '.')) || 0;
+            w.querySelector('#cbS').textContent = n ? 'المجموع العادي: ' + money(tot) + ' (' + n + ' أرتيكل)' + (pr > 0 ? (pr < tot ? ' · الحريف يوفّر ' + money(tot - pr) : ' · ⚠️ السوم أكبر من المجموع العادي') : '') : '';
+          };
+          w.querySelectorAll('input[data-q]').forEach(i => { i.oninput = sum; }); w.querySelector('#cbP').oninput = sum; sum();
+          const q = w.querySelector('#cbQ'); q.oninput = () => { const s = q.value.trim().toLowerCase(); w.querySelectorAll('.cbrow').forEach(e => { e.style.display = !s || e.dataset.s.includes(s) ? '' : 'none'; }); };
+        }
+      });
+      if (w0) {   // نحفظو اللي كتبو باش ما يضيعش كان فما غلطة
+        st.t = w0.querySelector('#cbT').value.trim(); st.p = w0.querySelector('#cbP').value; st.d = w0.querySelector('#cbD').value; st.n = w0.querySelector('#cbN').checked;
+        st.q = {}; w0.querySelectorAll('input[data-q]').forEach(i => { const q = Math.max(0, Math.min(20, Math.round(Number(i.value) || 0))); if (q) st.q[i.dataset.q] = q; });
+      }
+      if (!r || r.v !== 'ok') return;
+      const price = Number(String(st.p).replace(',', '.')), comps = base.filter(p => st.q[String(p.id)]).map(p => ({ pid: p.id, q: st.q[String(p.id)] }));
+      if (!st.t) { toast('اكتب إسم الكومبو'); continue; }
+      if (!(price > 0)) { toast('اكتب سوم صحيح'); continue; }
+      if (comps.reduce((s, k) => s + k.q, 0) < 2) { toast('اختار 2 أرتيكل على الأقل'); continue; }
+      let ends = null;
+      if (st.d === 'today') { const e = new Date(); e.setHours(23, 59, 59, 0); ends = e.getTime(); }
+      else if (Number(st.d) > 0) ends = Date.now() + Number(st.d) * 3600e3;
+      const desc = comps.map(k => { const p = base.find(x => x.id === k.pid); return (p ? p.name : '') + (k.q > 1 ? ' ×' + k.q : ''); }).join(' + ');
+      if (!categories.includes(CB_CAT)) { categories.unshift(CB_CAT); saveCats(); }
+      db.items.push({ id: uid(), name: st.t, price, category: CB_CAT, img: '', sub: '', combo: comps, desc, comboEnds: ends });
+      persist();
+      toast('🎁 الكومبو تنشر في «' + CB_CAT + '»');
+      if (st.n) {
+        const endIso = ends ? new Date(ends).toISOString() : null;
+        const ins = await sb.from('daily_offers').insert({ title: st.t, body: desc + ' — ' + money(price), icon: '🎁', ends_at: endIso, target_kind: 'cat', target: CB_CAT });
+        if (ins.error) toast('النافذة ما تنشرتش: ' + ins.error.message);
+        else { try { await pushGift('🎁 ' + st.t, desc + ' — ' + money(price), null); } catch (_) {} ofRefresh(); }
+      }
+      return;
+    }
+  }
+  async function cbOpen() {
+    for (;;) {
+      const L = cbList();
+      const r = await dlg({
+        title: '🎁 الكومبوات (عروض اليوم)',
+        html: L.length ? '<div style="max-height:40vh;overflow:auto">' + L.map(p => '<div class="yrow" style="padding:6px 8px"><b>' + safe(p.name) + '</b> · ' + money(p.price) + '<br><small>' + safe(p.desc || '') + (p.comboEnds ? ' · حتى ' + new Date(p.comboEnds).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ' · بلا حد') + '</small></div>').join('') + '</div>' : '<div class="mini">ما فما حتى كومبو</div>',
+        buttons: [{ t: '➕ كومبو جديد', cls: 'gold', v: 'new' }].concat(L.map(p => ({ t: '🗑 نحّي ' + p.name, v: { del: p.id } }))).concat([{ t: 'سكّر', v: null }])
+      });
+      if (!r || !r.v) break;
+      if (r.v === 'new') { await cbNew(); continue; }
+      if (r.v.del) { db.items = db.items.filter(p => p.id !== r.v.del); persist(); toast('🗑 الكومبو تنحّى'); }
+    }
+  }
+  if ($('ofCb')) $('ofCb').onclick = cbOpen;
+  // الكومبو يتنحّى وحدو كي تخلص مدّتو
+  setInterval(() => { try { const n = db.items.length; db.items = db.items.filter(p => !(p.combo && p.comboEnds && p.comboEnds < Date.now())); if (db.items.length !== n) persist(); } catch (_) {} }, 60000);
 
   // ===== 🎂 هدية عيد الميلاد : الباترون يتحكم في المبلغ، المدة، الشروط والرسالة =====
   if (sec) sec.insertAdjacentHTML('beforeend',

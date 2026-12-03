@@ -1227,7 +1227,7 @@ const loadOrders = () => { try { const v = JSON.parse(localStorage.getItem(LS));
 })();
 
 
-const EMO = [[/caf|expr|capp|nes/i,'☕'],[/th[eé]|tea|ma3|menth/i,'🍵'],[/froid|glac|cold|smooth|milk/i,'🧊'],[/jus|juice|orange/i,'🍊'],[/dess|g[aâ]t|cake|crep|pat/i,'🍰'],[/sand|burger|pizza|snack|tacos/i,'🥪']];
+const EMO = [[/عروض|offre|combo/i,'🎁'],[/caf|expr|capp|nes/i,'☕'],[/th[eé]|tea|ma3|menth/i,'🍵'],[/froid|glac|cold|smooth|milk/i,'🧊'],[/jus|juice|orange/i,'🍊'],[/dess|g[aâ]t|cake|crep|pat/i,'🍰'],[/sand|burger|pizza|snack|tacos/i,'🥪']];
 const emo = c => (EMO.find(([r]) => r.test(c)) || [0,'🍽️'])[1];
 const rmTxt = s => { const p = String(s).split('|'); return (lang === 'fr' && p[1] ? p[1] : p[0]).trim(); };
 const rmAr = s => String(s).split('|')[0].trim();
