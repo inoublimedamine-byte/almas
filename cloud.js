@@ -776,7 +776,7 @@
     const x = l[d.v].c, w = waLink(x.phone, 'عيد ميلاد سعيد ' + x.first_name + ' 🎂🎉\nكل عام وانت بخير. فريق Almas يستناك باش نحتفلو معاك ☕');
     w ? window.open(w, '_blank') : toast('ما عندوش رقم تلفون');
   };
-  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); const bp = $('bdP'); if (bp) bp.classList.toggle('hide', !u); const sp = $('soP'); if (sp) sp.classList.toggle('hide', !u); const tp = $('tmP'); if (tp) tp.classList.toggle('hide', !u); const hp2 = $('shP'); if (hp2) hp2.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); if (window.almasBday) window.almasBday(); if (window.almasSold) window.almasSold(); if (window.almasPrep) window.almasPrep(); if (window.almasShop) window.almasShop(); } };
+  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); const bp = $('bdP'); if (bp) bp.classList.toggle('hide', !u); const sp = $('soP'); if (sp) sp.classList.toggle('hide', !u); const tp = $('tmP'); if (tp) tp.classList.toggle('hide', !u); const sfp = $('shfP'); if (sfp) sfp.classList.toggle('hide', !u); const hp2 = $('shP'); if (hp2) hp2.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); if (window.almasBday) window.almasBday(); if (window.almasSold) window.almasSold(); if (window.almasPrep) window.almasPrep(); if (window.almasShifts) window.almasShifts(); if (window.almasShop) window.almasShop(); } };
   sb.auth.onAuthStateChange((_e, s) => lyShow(s && s.user));
   sb.auth.getSession().then(r => lyShow(r.data.session && r.data.session.user));
   $('lyRw').onclick = async () => {
@@ -1374,6 +1374,67 @@
   }
   if ($('bdGo')) $('bdGo').onclick = bdOpen;
   window.almasBday = bdRefresh;
+
+  // ===== 🟢🔴🔵 حالة الطواول (خضراء فارغة ونظيفة · حمراء فيها كوموندات · زرقاء تحتاج نظافة) تتبعث للسيرفور =====
+  let tsTimer = null, tsBusy = false;
+  async function tsSync() {
+    if (!user || tsBusy || !db || !db.tables) return;
+    tsBusy = true;
+    try {
+      const arr = db.tables.filter(t => !t.takeaway && t.id < 100).map(t => ({ no: t.id, busy: !!(t.items && t.items.length), since: t.since || null }));
+      const r = await sb.rpc('owner_table_sync', { p: arr });
+      if (r.error || !Array.isArray(r.data)) return;
+      const m = {}; r.data.forEach(x => { m[x.no] = x.state; });
+      let ch = false;
+      db.tables.forEach(t => { if (t.takeaway || t.id >= 100) return; const d = m[t.id] === 'dirty'; if (!!t.dirty !== d) { t.dirty = d; ch = true; } });
+      if (ch) { try { localStorage.setItem(key, JSON.stringify(db)); } catch (_) {} renderTables(); }
+    } catch (_) {} finally { tsBusy = false; }
+  }
+  const tsLater = () => { clearTimeout(tsTimer); tsTimer = setTimeout(tsSync, 1500); };
+  { const persistTs = persist; persist = function () { const r = persistTs.apply(this, arguments); tsLater(); return r; }; }
+  setInterval(tsSync, 15000);
+  window.almasClean = async id => {
+    const r = await sb.rpc('owner_clean_table', { p_no: id });
+    if (r.error) return toast('ما تنظفتش. عاود جرّب');
+    const t = db.tables.find(x => x.id === id); if (t) t.dirty = false;
+    try { localStorage.setItem(key, JSON.stringify(db)); } catch (_) {}
+    renderTables(); toast('✨ ' + tl(id) + ' نظيفة'); tsSync();
+  };
+
+  // ===== 💼 ورديات السيرفورات: كل سيرفور عندو fond وكاستو، والباترون يحاسبو في آخر الوردية =====
+  if (sec) sec.insertAdjacentHTML('beforeend',
+    '<div class="panel hide" id="shfP"><strong>💼 ورديات السيرفورات (الكاستو)</strong><div class="mini" style="margin:6px 0">كل سيرفور يبدا وردية بـ fond. المقبوض اللي يسجّلو يتحسب. في الآخر تحاسبو: تعدّ الفلوس وتشوف الفارق</div>' +
+    '<div class="mini" id="shfSt" style="margin:6px 0;font-weight:700">…</div><button class="btn gold" id="shfGo">💼 الورديات والمحاسبة</button></div>');
+  const shfM = v => money((Number(v) || 0) / 1000);
+  const shfT = d => new Date(d).toLocaleTimeString('fr-TN', { hour: '2-digit', minute: '2-digit' });
+  async function shfRefresh() {
+    const el = $('shfSt'); if (!el || !user) return;
+    const r = await sb.rpc('owner_shifts');
+    if (r.error) { el.textContent = 'ما تحمّلتش الورديات'; return; }
+    const op = (r.data || []).filter(x => !x.ended_at);
+    el.textContent = op.length ? '💼 ' + op.length + ' وردية مفتوحة: ' + op.map(x => x.staff).join(' · ') : 'ما فما حتى وردية مفتوحة';
+  }
+  async function shfOpen() {
+    const r = await sb.rpc('owner_shifts');
+    if (r.error) return toast('ما تحمّلتش الورديات');
+    const L = r.data || [], op = L.filter(x => !x.ended_at), cl = L.filter(x => x.ended_at).slice(0, 8);
+    const rows = op.map(s => '<div class="yrow" style="padding:8px 4px"><b>' + safe(s.staff) + '</b> · بدا ' + shfT(s.started_at) + '<br><small>fond ' + shfM(s.fond) + ' + مقبوض ' + shfM(s.collected) + '</small><br><b>لازم يكون في الكاسة: ' + shfM(s.expected) + '</b></div>').join('') || '<div class="mini" style="padding:8px">ما فما حتى وردية مفتوحة</div>';
+    const hist = cl.length ? '<div class="mini" style="margin-top:8px;font-weight:700">آخر المحاسبات</div>' + cl.map(s => '<div class="mini" style="padding:3px 0">' + safe(s.staff) + ' · لازم ' + shfM(s.expected) + ' · عدّيت ' + shfM(s.counted) + ' · الفارق ' + shfM((s.counted || 0) - (s.expected || 0)) + '</div>').join('') : '';
+    const d = await dlg({ title: '💼 الورديات', html: '<div style="max-height:52vh;overflow:auto">' + rows + hist + '</div>', buttons: op.map((s, i) => ({ t: '🏁 حاسب ' + s.staff, cls: 'gold', v: i })).concat([{ t: 'سكّر', v: null }]) });
+    if (!d || d.v == null) return;
+    const s = op[d.v];
+    const v = await askText('🏁 محاسبة ' + s.staff, 'قداش عدّيت في الكاسة؟ (لازم ' + shfM(s.expected) + ')', (s.expected / 1000).toFixed(3));
+    if (v == null) return;
+    const mm = Math.round(parseFloat(String(v).replace(',', '.')) * 1000);
+    if (!(mm >= 0)) return toast('مبلغ غالط');
+    const q = await sb.rpc('owner_close_shift', { p_shift: s.id, p_counted: mm, p_note: null });
+    if (q.error) return toast('ما تسكّرتش الوردية: ' + q.error.message);
+    const x = q.data || {};
+    await dlg({ title: '✅ تسكّرت وردية ' + s.name, msg: 'لازم: ' + shfM(x.expected) + '\nعدّيت: ' + shfM(x.counted) + '\nالفارق: ' + shfM(x.diff) + (x.diff === 0 ? ' ✅' : x.diff < 0 ? ' (ناقص)' : ' (زايد)'), buttons: [{ t: 'باهي', cls: 'gold', v: 'ok' }] });
+    shfRefresh();
+  }
+  if ($('shfGo')) $('shfGo').onclick = shfOpen;
+  window.almasShifts = shfRefresh;
 
   // ===== ⏱ وقت التحضير : الباترون يحدّد لكل أرتيكل كم دقيقة يتحضّر (السيرفور والحريف والكاسة يشوفو العدّاد) =====
   if (sec) sec.insertAdjacentHTML('beforeend',
