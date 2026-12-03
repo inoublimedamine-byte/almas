@@ -459,7 +459,7 @@ async function showClose(Z,saved){
  if(!r||!r.v)return;
  if(r.v==='save'){
   if(db.tables&&db.tables.some(t=>t.items&&t.items.length)&&!(await askConfirm('طواول محلولة','مازال فما طواول فيها كوموندات ما تخلّصتش. تسكّر النهار كيما هو؟','سكّر')))return;
-  db.closures=db.closures||[];Z.date=new Date().toISOString();Z.seq=db.closures.filter(z=>z.day===Z.day).length+1;db.closures.push(Z);persist();toast('تسجّلت تذكرة الإغلاق ✅ — النهار رجع لـ0 (الكريدي باقي)');tgReport(Z);return showClose(Z,true);
+  db.closures=db.closures||[];Z.tlog=(db.tlog||[]).slice();db.tlog=[];db.tlogCut=Date.now();Z.date=new Date().toISOString();Z.seq=db.closures.filter(z=>z.day===Z.day).length+1;db.closures.push(Z);persist();toast('تسجّلت تذكرة الإغلاق ✅ — النهار رجع لـ0 (الكريدي باقي)');tgReport(Z);return showClose(Z,true);
  }
  if(r.v==='tg')tgReport(Z);else if(r.v==='print')printHtml(closeBody(Z));
  else if(r.v==='wa')window.open('https://wa.me/?text='+encodeURIComponent(closeText(Z)),'_blank');

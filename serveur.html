@@ -115,7 +115,8 @@ main{padding:12px 12px 8px}
   <div id="work" class="hide">
     <div class="card hide" id="nbn"><div class="row"><div class="grow"><b>🔔 فعّل الإشعارات</b><div class="mute">باش يوصلك تنبيه كي طاولة تنادي ولا تجي كوموند، حتى كان التطبيق مسكّر</div></div><button class="btn gold sm" id="nbnGo" style="width:auto;margin:0;padding:0 14px">فعّل</button></div></div>
     <div class="card" id="caisse"></div>
-    <section id="vFloor"><div class="sec-h">🪑 الطواول</div><div class="sec-s">اضغط على طاولة باش تشوف الكوموندات متاعها ولا تخلّص.</div><div class="legend"><span><i style="background:#28784c"></i>فارغة ونظيفة</span><span><i style="background:#b9443b"></i>فيها كوموندات</span><span><i style="background:#2a62b8"></i>تحتاج نظافة</span><span>⭐ طاولتي</span></div><div class="fg" id="floor"></div></section>
+    <div id="pauseBox"></div>
+    <section id="vFloor"><div class="sec-h">🪑 الطواول</div><div class="sec-s">اضغط على طاولة باش تشوف الكوموندات متاعها ولا تخلّص.</div><div class="legend"><span><i style="background:#28784c"></i>فارغة ونظيفة</span><span><i style="background:#b9443b"></i>فيها كوموندات</span><span><i style="background:#2a62b8"></i>تحتاج نظافة</span><span>⭐ طاولتي</span></div><div id="rqBar"></div><div class="fg" id="floor"></div></section>
     <section id="vNew" class="hide">
       <div class="sec-h">➕ كوموند جديدة</div>
       <div class="step"><i>1</i>اختار الطاولة</div><div class="tg" id="tg"></div>
@@ -219,17 +220,17 @@ async function tick(){
   try{
     applyState(await rpc('sv_state',{p_name:me.name,p_pin:me.pin}));
     if(isOpen()){await Promise.all([loadFloor(),loadCust()])}
-    loadInbox();
+    loadInbox();loadReqs();loadPause();
   }catch(e){}finally{busy=false}
 }
 function startTimers(){clearInterval(tickT);clearInterval(mineT);tickT=setInterval(tick,10000);mineT=setInterval(()=>{if(isOpen())refresh()},30000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
-function loadAll(){refresh();loadFloor();loadCust()}
+function loadAll(){refresh();loadFloor();loadCust();loadPause();loadReqs()}
 const stopIfClosed=e=>{if(/مسكّرة/.test(e&&e.message))tick();return e};
 
 function drawCaisse(){
-  const s=st.shift,drawer=(s.fond||0)+(s.collected||0);
-  $('caisse').innerHTML='<div class="row"><div class="grow"><b style="font-size:20px">'+money(drawer)+'</b><div class="mute">في الكاسة متاعي (وردية '+hhmm(s.started_at)+')</div></div><div style="text-align:end;font-size:13px"><div>fond '+money(s.fond)+'</div><div class="green">+ '+money(s.collected)+' مقبوض</div><div class="mute">'+((s.tables||[]).length?'طواولي: '+s.tables.join('، '):'بلا طواول محدّدة')+'</div></div></div>';
+  const s=st.shift,hd=(pz&&pz.handed)||0,net=(s.collected||0)-hd,drawer=(s.fond||0)+net;
+  $('caisse').innerHTML='<div class="row"><div class="grow"><b style="font-size:20px">'+money(drawer)+'</b><div class="mute">في الكاسة متاعي (وردية '+hhmm(s.started_at)+')</div></div><div style="text-align:end;font-size:13px"><div>fond '+money(s.fond)+'</div><div class="green">+ '+money(s.collected)+' مقبوض</div><div class="mute">'+((s.tables||[]).length?'طواولي: '+s.tables.join('، '):'بلا طواول محدّدة')+(hd>0?'</div><div class="mute">سلّمت '+money(hd)+' للكاسة</div>':'</div>')+'</div></div>'+(net>=100000?'<div class="red" style="margin-top:8px;font-weight:800">💵 عندك '+money(net)+' مقبوض — اجي للكاسة وسلّم الفلوس (يبقى عندك fond)</div>':'');
 }
 function drawClosed(){
   const l=st.last;
@@ -429,7 +430,7 @@ async function openTable(no){
   if(!cu.length&&!sf.length&&!ci.length)h+='<div class="srow mute" style="text-align:center">فارغة — ما فيها حتى كوموند</div>';
   else h+='<div class="tot"><span>الباقي</span><span>'+money(due+(cp?0:cit))+'</span></div>';
   h+='<button class="btn gold" data-a="new">➕ كوموند جديدة للطاولة</button>';
-  if(!ow||!ow.mine)h+=blocked?'<div class="mute" style="margin:8px 0">🔒 الطاولة محجوزة عند '+safe(ow.name)+' — هو اللي يبعثهالك</div>':'<button class="btn light" data-a="take">🙋 '+(ow?'استلم الطاولة من '+safe(ow.name):'خذها عليا')+'</button>';
+  if(!ow||!ow.mine)h+=blocked?'<div class="mute" style="margin:8px 0">🔒 الطاولة محجوزة عند '+safe(ow.name)+' — هو اللي يبعثهالك</div>':(ci.length?(reqs.some(r=>r.table_no===no&&r.status==='pending')?'<div class="mute" style="margin:8px 0">⏳ طلبك يستنى موافقة الكاسة</div>':'<button class="btn light" data-a="req">🙋 اطلب الطاولة من الكاسة</button>'):'<button class="btn light" data-a="take">🙋 '+(ow?'استلم الطاولة من '+safe(ow.name):'خذها عليا')+'</button>');
   else h+='<div class="row2"><button class="btn light sm" data-a="lock">'+(ow.locked?'🔓 فكّ الحجز':'🔒 احجزها (متاعي برك)')+'</button><button class="btn light sm" data-a="send">🔁 ابعثها لسيرفور</button></div>';
   if(cu.length||sf.length)h+='<button class="btn light sm" data-a="tcancel">❌ طلب إلغاء الطاولة كاملة</button>';
   h+='<button class="btn light" data-a="close">سكّر</button>';
@@ -441,6 +442,7 @@ async function openTable(no){
       const a=b.dataset.a,i=Number(b.dataset.i);
       if(a==='close')return done(null);
       if(a==='new'){if(await ensureTable(no)){done(null);table=no;drawTables();upd();showTab('New')}return}
+      if(a==='req'){if(!await askYN('🙋 طاولة '+no,'هذي الطاولة فيها أرتيكلات من الكاسة. تطلب من الكاسة تعطيهالك؟','ابعث الطلب'))return;try{await rpc('sv_request_table',{...A(),p_table:no});toast('📨 الطلب مشى للكاسة');await loadReqs();redo()}catch(x){toast(x.message);stopIfClosed(x)}return}
       if(a==='take'){try{await rpc('sv_take_table',{...A(),p_table:no});toast('استلمت طاولة '+no+' ✅');await tick();redo()}catch(x){toast(x.message);stopIfClosed(x)}return}
       if(a==='kpay'){
         if(ow&&!ow.mine&&!await askYN('💰 طاولة '+no,'هذي عند <b>'+safe(ow.name)+'</b>. الفلوس تتسجّل في <b>حسابك</b> و'+safe(ow.name)+' يتعلم.','كمّل'))return;
@@ -466,6 +468,78 @@ async function openTable(no){
     });
   });
 }
+let reqs=[],reqPrev=null;
+async function loadReqs(){
+  if(!me||!isOpen())return;
+  let r;try{r=await rpc('sv_my_requests',A())}catch(e){return}
+  reqs=r||[];
+  if(reqPrev)reqs.forEach(x=>{const p=reqPrev[x.id];if(p==='pending'&&x.status==='approved'){notify('✅ الكاسة وافقت — طاولة '+x.table_no+' ولات متاعك');loadFloor()}else if(p==='pending'&&x.status==='refused')notify('🚫 الكاسة رفضت طلب طاولة '+x.table_no)});
+  reqPrev={};reqs.forEach(x=>reqPrev[x.id]=x.status);
+}
+/* ===== ⏸ بوز : 10 دق max، مرتين في الوردية. وقت البوز يتجمّد وطاولاتك تتفكّ باش الكاسة ولا سيرفور آخر يخدم فيها ===== */
+let pz=null;
+const pzOn=name=>!!(pz&&name&&(pz.active||[]).some(a=>a.staff===name));
+const pzTxt=end=>{const s=Math.max(0,Math.ceil((end-(Date.now()+drift))/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function pzFrozen(name,since){
+  if(!pz||!name||!since)return 0;const now=Date.now()+drift;let s=0;
+  (pz.pauses||[]).forEach(p=>{if(p.staff!==name||!p.from)return;const a=Math.max(Date.parse(p.from),since),b=Math.min(p.to?Date.parse(p.to):now,now);if(b>a)s+=b-a});
+  return s;
+}
+const pzTurn=x=>!!(x&&x.my&&x.my.status==='queued'&&x.my.pos===1&&(x.active||[]).length<x.max);
+async function loadPause(){
+  if(!me||!isOpen())return;
+  let r;try{r=await rpc('sv_pause_state',A())}catch(e){return}
+  const was=pz;pz=r;drawPause();
+  if(was&&was.my&&was.my.status==='active'&&!(r.my&&r.my.status==='active')){notify('⏰ البوز خلص — ارجع للخدمة');loadFloor()}
+  if(pzTurn(r)&&!pzTurn(was))notify('⏸ دورك في البوز — اضغط «ابدا البوز»');
+  if((was&&was.handed)!==(r.handed))drawCaisse();
+  drawFloor();
+}
+function drawPause(){
+  const el=$('pauseBox');if(!el)return;
+  if(!pz||!isOpen()){el.innerHTML='';return}
+  const m=pz.my,left=2-(pz.used||0),me_id=st&&st.staff_id;let h='';
+  if(m&&m.status==='active')h+='<div class="card" style="border:2px solid var(--blue);background:#dfeafb"><div class="row"><b class="grow">⏸ إنت في بوز</b><b class="pzc" data-end="'+Date.parse(m.ends_at)+'" style="font-size:24px">'+pzTxt(Date.parse(m.ends_at))+'</b></div><div class="mute">وقت البوز ما يتحسبش على طاولاتك، والكاسة ولا سيرفور آخر يخدم في بقعتك.</div><button class="btn gold sm" data-pz="end">▶️ رجعت</button></div>';
+  else if(m&&m.status==='queued'){const t=pzTurn(pz);h+='<div class="card"><b>'+(t?'✅ دورك جا':'⏳ في الدور #'+m.pos)+'</b><div class="mute">'+(t?'تنجم تبدا البوز توّا (10 دق)':'مازال '+safe((pz.active||[]).map(a=>a.staff).join('، ')||'غيرك')+' في بوز')+'</div>'+(t?'<button class="btn gold sm" data-pz="start">⏸ ابدا البوز</button>':'')+'<button class="btn light sm" data-pz="end">إلغاء الطلب</button></div>'}
+  else h+='<div class="card"><div class="row"><div class="grow"><b>⏸ بوز</b><div class="mute">10 دق max · باقي ليك '+Math.max(0,left)+' من 2'+((pz.active||[]).length>=pz.max?' · البوز مشغول توّا (تدخل في الدور)':'')+'</div></div><button class="btn light sm" style="width:auto;margin:0;padding:0 14px" data-pz="req"'+(left<=0?' disabled':'')+'>اطلب بوز</button></div></div>';
+  (pz.active||[]).filter(a=>a.staff_id!==me_id).forEach(a=>{h+='<div class="card" style="background:#dfeafb"><div class="row"><b class="grow">⏸ '+safe(a.staff)+' في بوز</b><b class="pzc" data-end="'+Date.parse(a.ends_at)+'">'+pzTxt(Date.parse(a.ends_at))+'</b></div><div class="mute">تنجم تخدم على طاولاتو ('+((a.tables||[]).join('، ')||'—')+') حتى يرجع</div></div>'});
+  el.innerHTML=h;
+}
+$('pauseBox').onclick=async e=>{
+  const b=e.target.closest('[data-pz]');if(!b||b.disabled)return;const a=b.dataset.pz;b.disabled=true;
+  try{
+    if(a==='req'){if(!await askYN('⏸ بوز','تطلب بوز (10 دق max)؟ وقت طاولاتك يتجمّد وتتفكّ الحجوزات باش غيرك يخدم عليها.','اطلب')){b.disabled=false;return}await rpc('sv_pause_request',A())}
+    else if(a==='start')await rpc('sv_pause_start',A());
+    else await rpc('sv_pause_end',A());
+    await loadPause();await tick();
+  }catch(x){toast(x.message);b.disabled=false;stopIfClosed(x)}
+};
+setInterval(()=>document.querySelectorAll('.pzc').forEach(e=>{const t=pzTxt(Number(e.dataset.end));if(e.textContent!==t)e.textContent=t}),1000);
+
+/* ===== 🙋 طلب طواول من الكاسة (اختيار متعدّد) ===== */
+async function requestDlg(pre){
+  const L=floor.filter(t=>t.caisse);
+  if(!L.length){toast('ما فما حتى طاولة عند الكاسة');return}
+  const pend=new Set(reqs.filter(r=>r.status==='pending').map(r=>r.table_no)),sel=new Set(pre&&!pend.has(pre)?[pre]:[]);
+  return dialog('<h3>🙋 اطلب طواول من الكاسة</h3><p class="mute">اختار طاولة ولا برشا مرة وحدة، والكاسة توافق</p><div class="tg" id="rqL"></div><button class="btn light sm" data-all>اختار الكل</button><button class="btn gold" data-y></button><button class="btn light" data-n>إلغاء</button>',(w,done)=>{
+    const free=L.filter(t=>!pend.has(t.no)).map(t=>t.no);
+    const draw=()=>{
+      w.querySelector('#rqL').innerHTML=L.map(t=>{const p=pend.has(t.no);return '<button data-t="'+t.no+'" class="'+(sel.has(t.no)?'on':'')+'"'+(p?' disabled':'')+'>'+t.no+(p?'<br><small>⏳</small>':'')+'</button>'}).join('');
+      const y=w.querySelector('[data-y]');y.textContent=sel.size?'ابعث الطلب ('+sel.size+')':'اختار طاولة';y.disabled=!sel.size;
+      w.querySelector('[data-all]').textContent=sel.size===free.length&&free.length?'نحّي الكل':'اختار الكل';
+      w.querySelectorAll('#rqL button').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.t);sel.has(n)?sel.delete(n):sel.add(n);draw()});
+    };
+    w.querySelector('[data-all]').onclick=()=>{if(sel.size===free.length)sel.clear();else free.forEach(n=>sel.add(n));draw()};
+    w.querySelector('[data-n]').onclick=()=>done(null);
+    w.querySelector('[data-y]').onclick=async()=>{
+      const y=w.querySelector('[data-y]');y.disabled=true;let ok=0;
+      for(const n of sel){try{await rpc('sv_request_table',{...A(),p_table:n});ok++}catch(e){toast(e.message);stopIfClosed(e)}}
+      if(ok)toast('📨 '+ok+' طلب مشى للكاسة');await loadReqs();drawFloor();done(true);
+    };
+    draw();
+  });
+}
+$('rqBar').onclick=e=>{if(e.target.closest('[data-rq]'))requestDlg()};
 async function loadInbox(){
   if(!me)return;
   let ev;try{ev=await rpc('sv_inbox',A())}catch(e){return}
@@ -521,9 +595,9 @@ function custAlerts(){
 function drawFloor(){
   const ow=owners();
   $('floor').innerHTML=floor.map(t=>{
-    const age=t.since?Date.now()+drift-Date.parse(t.since):0,late=t.state==='busy'&&age>LIMIT,o=ow[t.no];
+    const o=ow[t.no],age=t.since?Date.now()+drift-Date.parse(t.since)-pzFrozen(o&&o.name,Date.parse(t.since)):0,late=t.state==='busy'&&age>LIMIT;
     return `<div class="ft ${t.state}${late?' late':''}${o?(o.mine?' mine':' other'):''}" data-n="${t.no}"><div class="fn">${t.no}</div><div class="fs">${LBL[t.state]||''}</div>`
-      +`<div class="fo">${o?(o.mine?'⭐ طاولتي':'👤 '+safe(o.name))+(o.locked?' 🔒':''):''}</div>`
+      +`<div class="fo">${o?(o.mine?'⭐ طاولتي':'👤 '+safe(o.name))+(o.locked?' 🔒':'')+(pzOn(o.name)?' ⏸':''):(t.caisse?(reqs.some(r=>r.table_no===t.no&&r.status==='pending')?'⏳ الطلب':'🙋 اطلبها'):'')}</div>`
       +(t.state==='busy'&&t.since?`<div class="fa">${late?'⏰ ':'⏱ '}${fmtAge(age)}</div>`:'')
       +`<div class="fb">${callMine(t)?'🔔':''}${t.bill?'🧾':''}${t.new_orders>0?'🆕'+t.new_orders:''}</div>`
       +(t.state==='dirty'&&(!o||o.mine)&&!t.caisse?`<button class="btn" data-clean="${t.no}">✨ نظّفتها</button>`:'')+`</div>`}).join('')||'<div class="card mute">ما فما حتى طاولة</div>';
