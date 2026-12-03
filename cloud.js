@@ -1316,13 +1316,14 @@
   }
   async function ofOpen() {
     let f = {};
+    let ofMi = []; try { const q = await sb.from('menu_items').select('id,name,category').order('sort'); ofMi = q.data || []; } catch (_) {}
     const draw = async w => {
       const box = w.querySelector('#ofL'); if (!box) return;
       const r = await sb.from('daily_offers').select('*').order('created_at', { ascending: false }).limit(15);
       const now = Date.now();
       box.innerHTML = (r.data || []).map(o => {
         const live = o.active && (!o.ends_at || new Date(o.ends_at).getTime() > now);
-        return '<div class="yrow" style="display:flex;gap:6px;align-items:center;padding:6px"><span style="flex:1;min-width:0">' + (live ? '🟢 ' : '⚪ ') + safe(o.icon) + ' <b>' + safe(o.title) + '</b>' + (o.ends_at ? '<br><small>' + new Date(o.ends_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) + '</small>' : '') + '</span>' +
+        return '<div class="yrow" style="display:flex;gap:6px;align-items:center;padding:6px"><span style="flex:1;min-width:0">' + (live ? '🟢 ' : '⚪ ') + safe(o.icon) + ' <b>' + safe(o.title) + '</b>' + (o.target ? ' 🎯' : '') + (o.ends_at ? '<br><small>' + new Date(o.ends_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) + '</small>' : '') + '</span>' +
           '<button class="btn light" data-ofd="' + o.id + '" style="width:auto;margin:0;padding:6px 10px">🗑</button></div>';
       }).join('') || '<div class="mini">ما فما حتى عرض</div>';
       box.querySelectorAll('[data-ofd]').forEach(b => b.onclick = async () => {
@@ -1339,10 +1340,13 @@
         '<input class="field" id="ofI" maxlength="4" value="🎉" style="max-width:80px;text-align:center">' +
         '<input class="field" id="ofT" maxlength="80" placeholder="العنوان (مثلا: كريب + قهوة بـ 7 د)">' +
         '<textarea class="field" id="ofB" rows="2" maxlength="300" placeholder="تفاصيل (اختياري)"></textarea>' +
+        '<div class="mini">🎯 كي الحريف يضغط على العرض يمشيلو لـ</div><select class="field" id="ofX"><option value="">— بلا رابط (رسالة برك) —</option>' +
+          (categories || []).map(k => '<option value="cat:' + safe(k) + '">📂 قسم: ' + safe(k) + '</option>').join('') +
+          (ofMi || []).map(p => '<option value="item:' + safe(String(p.id)) + '">🍽 ' + safe(p.name) + '</option>').join('') + '</select>' +
         '<div class="mini">مدة العرض</div><select class="field" id="ofD"><option value="today">حتى نهاية اليوم</option><option value="24">24 ساعة</option><option value="72">3 أيام</option><option value="168">أسبوع</option><option value="0">بلا حد (حتى تنحّيه)</option></select>' +
         '<label class="yrow" style="padding:6px 4px"><input type="checkbox" id="ofN" style="width:auto" checked> 📣 ابعث إشعار للحرفاء</label>',
       buttons: [{ t: '📣 انشر', cls: 'gold', v: 'ok' }, { t: 'سكّر', v: null }],
-      onMount: w => { f.i = w.querySelector('#ofI'); f.t = w.querySelector('#ofT'); f.b = w.querySelector('#ofB'); f.d = w.querySelector('#ofD'); f.n = w.querySelector('#ofN'); draw(w); }
+      onMount: w => { f.i = w.querySelector('#ofI'); f.t = w.querySelector('#ofT'); f.b = w.querySelector('#ofB'); f.d = w.querySelector('#ofD'); f.x = w.querySelector('#ofX'); f.n = w.querySelector('#ofN'); draw(w); }
     });
     ofRefresh();
     if (!r || r.v !== 'ok') return;
@@ -1352,7 +1356,8 @@
     if (f.d.value === 'today') { const e = new Date(); e.setHours(23, 59, 59, 0); ends = e.toISOString(); }
     else if (Number(f.d.value) > 0) ends = new Date(Date.now() + Number(f.d.value) * 3600e3).toISOString();
     const body = f.b.value.trim() || null, icon = f.i.value.trim() || '🎉';
-    const ins = await sb.from('daily_offers').insert({ title, body, icon, ends_at: ends });
+    const xv = f.x ? f.x.value : '', xi = xv.indexOf(':');
+    const ins = await sb.from('daily_offers').insert({ title, body, icon, ends_at: ends, target_kind: xi > 0 ? xv.slice(0, xi) : null, target: xi > 0 ? xv.slice(xi + 1) : null });
     if (ins.error) return toast('ما تنشرش: ' + ins.error.message);
     toast('📣 العرض تنشر');
     ofRefresh();

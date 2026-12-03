@@ -2011,5 +2011,79 @@ $('lang').onclick = () => { lang = lang === 'fr' ? 'ar' : 'fr'; try { localStora
   } catch (_) {}
 })();
 </script>
+<script>
+/* 📣 عروض اليوم : نافذة عايمة (تتسكّر) + ضغطة على «شوف العرض» تمشي مباشرة للقسم / الأرتيكل ونورّيهولو باش يختارو */
+(function () {
+  if (window.__almasOfferPop) return; window.__almasOfferPop = 1;
+  var SEEN = 'almas_offers_seen', TXT = {
+    ar: { go: 'شوف العرض 🎯', close: 'سكّر', gone: 'العرض هذا ما عادش متوفّر توّا.' },
+    fr: { go: 'Voir l’offre 🎯', close: 'Fermer', gone: 'Cette offre n’est plus disponible pour le moment.' }
+  };
+  var tx = function (k) { return (TXT[typeof lang !== 'undefined' && lang === 'fr' ? 'fr' : 'ar'])[k]; };
+  var today = function () { return new Date().toISOString().slice(0, 10); };
+  var seenGet = function () { try { return JSON.parse(localStorage.getItem(SEEN) || '{}') || {}; } catch (_) { return {}; } };
+  var seenSet = function (id) { try { var m = seenGet(), d = today(); Object.keys(m).forEach(function (k) { if (m[k] !== d) delete m[k]; }); m[id] = d; localStorage.setItem(SEEN, JSON.stringify(m)); } catch (_) {} };
+  var st = document.createElement('style');
+  st.textContent = '#ofPop{position:fixed;inset:0;z-index:99998;display:grid;place-items:center;padding:18px;background:#0b1a368c;animation:ofF .2s}' +
+    '#ofPop .oc{position:relative;width:min(92vw,380px);background:#fffaf1;border:2px solid #d9b45b;border-radius:22px;padding:26px 20px 18px;text-align:center;box-shadow:0 14px 40px #0006;animation:ofP .28s;cursor:pointer}' +
+    '#ofPop .oc.nl{cursor:default}#ofPop .oi{font-size:54px;line-height:1}#ofPop h3{margin:10px 0 6px;font-size:21px;color:#392518}' +
+    '#ofPop p{margin:0 0 14px;color:#5a4a3a;font-size:15px;line-height:1.5;white-space:pre-line}' +
+    '#ofPop .ox{position:absolute;top:8px;inset-inline-end:10px;width:34px;height:34px;border-radius:50%;border:0;background:#0b1a3614;color:#392518;font-size:20px;cursor:pointer}' +
+    '#ofPop .og{display:block;width:100%;padding:13px;border:0;border-radius:14px;background:#392518;color:#ffe5b7;font:800 16px inherit;cursor:pointer}' +
+    '#ofPop .oz{display:block;width:100%;margin-top:8px;padding:10px;border:0;background:none;color:#7a6a5a;font:600 14px inherit;cursor:pointer}' +
+    '@keyframes ofF{from{opacity:0}to{opacity:1}}@keyframes ofP{from{opacity:0;transform:translateY(16px) scale(.94)}to{opacity:1;transform:none}}' +
+    '.tile.ofHl{animation:ofG 1s ease-in-out 3;border-color:#d9b45b!important}@keyframes ofG{0%,100%{box-shadow:0 0 0 0 #d9b45b00}50%{box-shadow:0 0 0 8px #d9b45bcc}}';
+  document.head.appendChild(st);
+
+  // 🎯 تمشي للقسم ولا للأرتيكل
+  window.almasGoOffer = function (kind, target) {
+    try {
+      var all = [].concat(items || [], gone || []);
+      if (kind === 'item') {
+        var it = all.find(function (i) { return String(i.id) === String(target); });
+        if (!it || it.available === false || (gone || []).some(function (g) { return String(g.id) === String(target); })) { amsg({ kind: 'sorry', msg: tx('gone') }); return; }
+        cat = it.category; sub = '*'; renderMenu();
+        var el = document.querySelector('#list .tile[data-id="' + String(target).replace(/"/g, '') + '"]');
+        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('ofHl'); setTimeout(function () { el.classList.remove('ofHl'); }, 3500); }
+      } else if (kind === 'cat') {
+        if (!all.some(function (i) { return i.category === target; })) { amsg({ kind: 'sorry', msg: tx('gone') }); return; }
+        cat = target; sub = '*'; renderMenu();
+        var l = $('catTitle') || $('list'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    } catch (_) {}
+  };
+
+  var queue = [], showing = false;
+  function next() {
+    var o = queue.shift(); if (!o) { showing = false; return; }
+    showing = true; seenSet(o.id);
+    var has = !!(o.target_kind && o.target), w = document.createElement('div'); w.id = 'ofPop';
+    w.innerHTML = '<div class="oc' + (has ? '' : ' nl') + '"><button class="ox" type="button" aria-label="' + safe(tx('close')) + '">✕</button><div class="oi">' + safe(o.icon || '🎉') + '</div><h3>' + safe(o.title) + '</h3>' +
+      (o.body ? '<p>' + safe(o.body) + '</p>' : '') + (has ? '<button class="og" type="button">' + tx('go') + '</button>' : '') + '<button class="oz" type="button">' + tx('close') + '</button></div>';
+    var done = function (go) { w.remove(); if (go && has) window.almasGoOffer(o.target_kind, o.target); setTimeout(next, go ? 0 : 250); };
+    w.querySelector('.ox').onclick = function (e) { e.stopPropagation(); done(false); };
+    w.querySelector('.oz').onclick = function (e) { e.stopPropagation(); done(false); };
+    if (has) { w.querySelector('.og').onclick = function (e) { e.stopPropagation(); done(true); }; w.querySelector('.oc').onclick = function () { done(true); }; }
+    w.onclick = function (e) { if (e.target === w) done(false); };
+    document.body.appendChild(w);
+  }
+  var loaded = false;
+  async function load() {
+    loaded = true;
+    try {
+      var r = await rpc('customer_offers_get', {}), m = seenGet(), d = today();
+      queue = (Array.isArray(r) ? r : []).filter(function (o) { return o && o.title && m[o.id] !== d; });
+      if (queue.length && !showing) next();
+    } catch (_) {}
+  }
+  // نستنّاو حتى المينيو يتحلّ ويتحمّل، بعد نورّيو مرة وحدة
+  var tm = setInterval(function () {
+    try {
+      var v = $('vMenu');
+      if (!loaded && v && !v.classList.contains('hide') && items && items.length) { clearInterval(tm); load(); }
+    } catch (_) {}
+  }, 1200);
+})();
+</script>
 </body>
 </html>
