@@ -1421,7 +1421,7 @@
   let shfSeen = null;
   async function shfData() { const r = await sb.rpc('owner_sv_overview'); return r.error ? null : r.data; }
   async function shfBoard() { const r = await sb.rpc('owner_sv_board'); return r.error ? { tables: [], claims: [], events: [], cancels: [] } : r.data; }
-  let cxSeen = null;
+  let cxSeen = null, lateSeen = new Set(), shfFilter = '';
   async function shfRefresh() {
     const el = $('shfSt'); if (!el || !user) return;
     const d = await shfData();
@@ -1439,6 +1439,11 @@
       if (nw.length) { beep(); toast('❌ ' + nw[0].by + ' يطلب إلغاء ' + nw[0].label + (nw.length > 1 ? ' (+' + (nw.length - 1) + ')' : '')); }
     }
     cxSeen = new Set(cx.map(x => x.id));
+    const late = (bd.tables || []).filter(t => t.due > 0 && Date.now() - new Date(t.since) > 60 * 6e4 && !lateSeen.has(t.no + '|' + t.since));
+    if (late.length) {   // طاولة محلولة من فوق الساعة ومازالت ما تخلّصتش
+      late.forEach(t => lateSeen.add(t.no + '|' + t.since));
+      if (lateSeen.size > 1 || cxSeen) { beep(); toast('⏰ طاولة ' + late[0].no + ' فوق الساعة' + (late[0].owner ? ' عند ' + late[0].owner : ' (بلا مسؤول)') + (late.length > 1 ? ' (+' + (late.length - 1) + ')' : '')); }
+    }
     const nTot = pend.length + cx.length;
     const b = $('shfGo'); if (b) b.textContent = '💼 الورديات والمحاسبة' + (nTot ? ' (' + nTot + ')' : '') + (cx.length ? ' ❌' + cx.length : '');
   }
@@ -1474,11 +1479,11 @@
     for (;;) {
       const d = await shfData();
       if (!d) return toast('ما تحمّلتش الورديات. شغّل sv-v2.sql في Supabase');
-      const bo = await shfBoard(), bt = bo.tables || [], bcl = bo.claims || [], bev = bo.events || [], cxl = bo.cancels || [];
+      const bo = await shfBoard(), bt = (bo.tables || []).filter(t => !shfFilter || String(t.no) === shfFilter || String(t.owner || '').toLowerCase().includes(shfFilter.toLowerCase())), bcl = bo.claims || [], bev = bo.events || [], cxl = bo.cancels || [];
       const op = d.open || [], pend = d.pending || [], rec = d.recent || [], cl = d.closed || [];
       const ago = t => { const m = Math.max(0, Math.floor((Date.now() - new Date(t)) / 6e4)); return m < 60 ? m + ' دق' : Math.floor(m / 60) + 'س' + String(m % 60).padStart(2, '0'); };
       const cxh = cxl.length ? '<div class="mini" style="margin-top:8px;font-weight:700;color:#b9443b">❌ طلبات إلغاء تستنى قرارك</div>' + cxl.map(c => '<div class="mini" style="padding:3px 0">' + shfT(c.at) + ' · ' + safe(c.text || (c.by + ' — ' + c.label)) + '</div>').join('') : '';
-      const tbh = '<div class="mini" style="margin-top:8px;font-weight:700">🪑 الطواول المحلولة (' + bt.length + ') — عند شكون</div>' + (bt.length ? bt.map(t => '<div class="mini" style="padding:3px 0">طاولة <b>' + t.no + '</b> · ' + (t.owner ? '👤 ' + safe(t.owner) + (t.locked ? ' 🔒' : '') : '⚠️ بلا مسؤول') + ' · ' + t.n + ' كوموند · ' + shfM(t.due) + ' · ' + ago(t.since) + (t.moved ? ' · 🔁 من ' + safe(t.moved.from || '?') + ' ← ' + safe(t.moved.to || '?') : '') + '</div>').join('') : '<div class="mini">ما فما حتى طاولة محلولة</div>')
+      const tbh = '<div class="mini" style="margin-top:8px;font-weight:700">🪑 الطواول المحلولة (' + bt.length + ') — عند شكون' + (shfFilter ? ' · 🔎 ' + safe(shfFilter) : '') + '</div>' + (bt.length ? bt.map(t => '<div class="mini" style="padding:3px 0">طاولة <b>' + t.no + '</b> · ' + (t.owner ? '👤 ' + safe(t.owner) + (t.locked ? ' 🔒' : '') : '⚠️ بلا مسؤول') + ' · ' + t.n + ' كوموند · ' + shfM(t.due) + ' · ' + ago(t.since) + (t.moved ? ' · 🔁 من ' + safe(t.moved.from || '?') + ' ← ' + safe(t.moved.to || '?') : '') + '</div>').join('') : '<div class="mini">ما فما حتى طاولة محلولة</div>')
         + (bcl.length ? '<div class="mini" style="margin-top:6px;font-weight:700">🥡 Emporter/ليفريزون عند سيرفور</div>' + bcl.map(c => '<div class="mini" style="padding:3px 0">' + safe((/\| ([^\n]+)/.exec(c.note || '') || [])[1] || ('#' + c.table_no)) + ' · 👤 ' + safe(c.owner) + (c.locked ? ' 🔒' : '') + ' · ' + shfM(c.total) + '</div>').join('') : '');
       const evi = { transfer: '🔁', collect_other: '💰', lock: '🔒', unlock: '🔓', take: '🙋', cancel_ok: '✅', cancel_no: '🚫' };
       const evh = bev.length ? '<div class="mini" style="margin-top:8px;font-weight:700">🔁 آخر التحويلات والخلاصات بين السيرفورات</div>' + bev.slice(0, 12).map(e => '<div class="mini" style="padding:3px 0">' + shfT(e.at) + ' · ' + (evi[e.kind] || '•') + ' ' + safe(e.text || e.label || '') + '</div>').join('') : '';
@@ -1490,11 +1495,28 @@
       cxl.forEach(c => { btns.push({ t: '✅ وافق على إلغاء ' + c.label + ' (' + c.by + ')', cls: 'gold', v: { a: 'cx_ok', c } }); btns.push({ t: '🚫 ارفض إلغاء ' + c.label, v: { a: 'cx_no', c } }); });
       if (pend.length) btns.push({ t: '✅ سجّل الخلاص في الكاسة (' + pend.length + ')', cls: 'gold', v: { a: 'apply' } });
       op.forEach(s => { btns.push({ t: '🏁 حاسب ' + s.staff, cls: 'gold', v: { a: 'close', s } }); btns.push({ t: '🪑 طواول ' + s.staff, v: { a: 'tables', s } }); });
+      btns.push({ t: shfFilter ? '🔎 نحّي البحث (' + shfFilter + ')' : '🔎 ابحث على طاولة / سيرفور', v: { a: 'find' } });
+      btns.push({ t: '📊 تقرير اليوم لكل سيرفور', v: { a: 'report' } });
       btns.push({ t: 'سكّر', v: null });
       const r = await dlg({ title: '💼 الورديات', html: '<div style="max-height:52vh;overflow:auto">' + cxh + tbh + rows + pn + evh + rc + hist + '</div>', buttons: btns });
       if (!r || !r.v) break;
       const a = r.v.a;
       if (a === 'apply') { if (await applyPending(pend)) toast('✅ تسجّلت في الكاسة'); continue; }
+      if (a === 'find') {
+        if (shfFilter) { shfFilter = ''; continue; }
+        const f = await askText('🔎 ابحث', 'رقم الطاولة ولا إسم السيرفور', ''); shfFilter = f ? String(f).trim() : ''; continue;
+      }
+      if (a === 'report') {
+        const q = await sb.rpc('owner_sv_report', {});
+        if (q.error) { toast('ما تحمّلش التقرير: ' + q.error.message); continue; }
+        const rp = q.data || {}, ss = rp.staff || [], tot = ss.reduce((m, x) => m + (x.total || 0), 0);
+        const body = ss.length ? ss.map(x => '<div class="yrow" style="padding:8px 4px"><b>' + safe(x.name) + '</b> · ' + shfM(x.total) + '<br><small>' + x.ops + ' خلاص · ' + x.tables + ' طاولة/كوموند · متوسط ' + shfM(x.avg) + '</small>'
+          + (x.on_others || x.by_others ? '<br><small>💰 خلّص على غيرو ' + x.on_others + ' مرّة · غيرو خلّص عليه ' + shfM(x.by_others) + '</small>' : '')
+          + (x.sent || x.cancels ? '<br><small>🔁 بعث ' + x.sent + ' · ❌ طلبات إلغاء ' + x.cancels + '</small>' : '')
+          + (x.diff ? '<br><small>الفارق في المحاسبة: ' + shfM(x.diff) + '</small>' : '') + '</div>').join('') : '<div class="mini">ما فما حتى خلاص اليوم</div>';
+        await dlg({ title: '📊 تقرير ' + (rp.day || 'اليوم'), html: '<div style="max-height:52vh;overflow:auto">' + body + '<div class="mini" style="margin-top:8px;font-weight:700">المجموع: ' + shfM(tot) + '</div></div>', buttons: [{ t: 'سكّر', v: null }] });
+        continue;
+      }
       if (a === 'cx_ok' || a === 'cx_no') {
         const c = r.v.c, ok = a === 'cx_ok';
         const q = await sb.rpc('owner_sv_cancel_resolve', { p_event: c.id, p_approve: ok });
@@ -1532,12 +1554,20 @@
       if (a === 'close') {
         const mine = pend.filter(c => c.shift === s.id);
         if (mine.length && !(await applyPending(mine))) continue;   // نسجّل خلاصو في الكاسة قبل المحاسبة
+        let toShift = null;
+        const others = op.filter(x => x.id !== s.id);
+        if (others.length) {   // طواول السيرفور اللي يسكّر تمشي لسيرفور آخر
+          const p = await dlg({ title: '🔁 طواول ' + s.staff, msg: 'تحب تبعث طواولو وكوموندانو لسيرفور آخر قبل ما تسكّر؟', buttons: others.map(x => ({ t: x.staff, v: x.id })).concat([{ t: 'لا، ما نبعثش', v: 'none' }, { t: 'إلغاء', v: null }]) });
+          if (!p || p.v == null) continue;
+          if (p.v !== 'none') toShift = p.v;
+        }
         const v = await askText('🏁 محاسبة ' + s.staff, 'قداش عدّيت في الكاسة؟ (لازم ' + shfM(s.expected) + ')', (s.expected / 1000).toFixed(3)); if (v == null) continue;
         const mm = Math.round(parseFloat(String(v).replace(',', '.')) * 1000);
         if (!(mm >= 0)) { toast('مبلغ غالط'); continue; }
-        const q = await sb.rpc('owner_sv_close', { p_shift: s.id, p_counted: mm, p_note: null });
+        const q = await sb.rpc('owner_sv_close', { p_shift: s.id, p_counted: mm, p_note: null, p_to_shift: toShift });
         if (q.error) { toast('ما تسكّرتش الوردية: ' + q.error.message); continue; }
         const x = q.data || {};
+        if (x.moved_to) toast('🔁 الطواول مشاو لـ ' + x.moved_to);
         const net = Math.max(0, (x.counted || 0) - (x.fond || 0));
         if (net > 0) { recordIn(net / 1000, '💼 ' + x.name); persist(); }   // الفلوس اللي سلّمهالك السيرفور تدخل كاستك
         await dlg({ title: '✅ تسكّرت وردية ' + x.name, msg: 'لازم: ' + shfM(x.expected) + '\nعدّيت: ' + shfM(x.counted) + '\nالفارق: ' + shfM(x.diff) + (x.diff === 0 ? ' ✅' : x.diff < 0 ? ' (ناقص)' : ' (زايد)') + (x.open_orders > 0 ? '\n⚠️ عندو ' + x.open_orders + ' كوموند مفتوحة ما تخلّصتش' : ''), buttons: [{ t: 'باهي', cls: 'gold', v: 'ok' }] });

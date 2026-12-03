@@ -109,7 +109,7 @@ const hhmm=d=>new Date(d).toLocaleTimeString('fr-TN',{hour:'2-digit',minute:'2-d
 const H={apikey:SB_KEY,'Content-Type':'application/json'};
 if(SB_KEY.startsWith('eyJ'))H.Authorization='Bearer '+SB_KEY;
 const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2800)};
-let mineRows=[],inboxSeen=new Set(),me=null,st=null,menu=[],cat='',table=null,cart={},floor=[],cust=[],drift=0,curTab='Floor',prevOpen=null,tickT=null,mineT=null,busy=false;
+let notes={},mineRows=[],inboxSeen=new Set(),me=null,st=null,menu=[],cat='',table=null,cart={},floor=[],cust=[],drift=0,curTab='Floor',prevOpen=null,tickT=null,mineT=null,busy=false;
 const isOpen=()=>!!(st&&st.shift);
 const owners=()=>(st&&st.owners)||{};
 
@@ -137,6 +137,12 @@ const askNum=(title,msg,def)=>dialog('<h3>'+title+'</h3><p>'+msg+'</p><input cla
 const askAmt=due=>askNum('💰 خلاص الحريف','قداش خلّص الحريف؟<br><span class="mute">المتبقي '+money(due)+'</span>',(due/1000).toFixed(3));
 const askYN=(title,msg,yes)=>dialog('<h3>'+title+'</h3><p>'+msg+'</p><button class="btn gold" data-y>'+(yes||'نعم')+'</button><button class="btn light" data-n>إلغاء</button>',(w,done)=>{
   w.querySelector('[data-y]').onclick=()=>done(true);w.querySelector('[data-n]').onclick=()=>done(null);
+});
+const NOTE_CHIPS=['بلا سكر','سكر خفيف','بلا حليب','سخون برشة','بارد برشة','بلا ثلج'];
+const askNote=(name,def)=>dialog('<h3>📝 '+safe(name)+'</h3><p class="mute">ملاحظة للتحضير (تظهر مع الكوموند)</p><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:6px">'+NOTE_CHIPS.map(c=>'<button class="btn light sm" style="width:auto;padding:0 12px;margin:0" data-c="'+c+'">'+c+'</button>').join('')+'</div><input class="field" style="font-size:16px;font-weight:600" maxlength="60" value="'+safe(def)+'" placeholder="اكتب ملاحظة…"><button class="btn gold" data-y>تأكيد</button><button class="btn light" data-n>إلغاء</button>',(w,done)=>{
+  const i=w.querySelector('input');
+  w.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c;i.value=i.value.includes(c)?i.value:(i.value?i.value+'، ':'')+c});
+  w.querySelector('[data-y]').onclick=()=>done(i.value);w.querySelector('[data-n]').onclick=()=>done(null);
 });
 const toMM=v=>Math.round(parseFloat(String(v).replace(',','.'))*1000);
 
@@ -227,12 +233,18 @@ async function ensureTable(no){
 }
 function drawItems(){
   $('items').innerHTML=menu.filter(m=>(m.category||'Boisson chaude')===cat).map(m=>`<div class="card row"><div class="grow"><b>${safe(m.name)}</b><div class="mute green">${money(m.price_millimes)}</div>${m.prep_min>0?`<span class="pt">⏱ ${m.prep_min} دق</span>`:''}</div><div class="q"><button data-m="${m.local_id}" data-d="-1">−</button><b>${cart[m.local_id]||0}</b><button class="a" data-m="${m.local_id}" data-d="1">+</button></div></div>`).join('');
-  $('items').querySelectorAll('button').forEach(b=>b.onclick=()=>{const id=b.dataset.m;cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d));if(!cart[id])delete cart[id];drawItems();upd()});
+  $('items').querySelectorAll('button').forEach(b=>b.onclick=()=>{const id=b.dataset.m;cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d));if(!cart[id]){delete cart[id];delete notes[id]}drawItems();upd()});
 }
-const lines=()=>Object.entries(cart).map(([id,q])=>{const m=menu.find(x=>String(x.local_id)===id);return m&&{pid:m.local_id,name:m.name,price:m.price_millimes/1000,q,mm:m.price_millimes*q}}).filter(Boolean);
+const lines=()=>Object.entries(cart).map(([id,q])=>{const m=menu.find(x=>String(x.local_id)===id);return m&&{pid:m.local_id,note:notes[id]||'',name:m.name+(notes[id]?' ('+notes[id]+')':''),price:m.price_millimes/1000,q,mm:m.price_millimes*q}}).filter(Boolean);
 function upd(){
   const L=lines(),tot=L.reduce((s,l)=>s+l.mm,0);
-  $('cart').innerHTML=L.length?L.map(l=>`<div class="row" style="padding:4px 0"><span class="grow">${l.q} × ${safe(l.name)}</span><span>${money(l.mm)}</span></div>`).join(''):'<div class="mute">فارغة</div>';
+  $('cart').innerHTML=L.length?L.map(l=>`<div class="row" style="padding:4px 0"><span class="grow">${l.q} × ${safe(l.name)}</span><button data-nt="${l.pid}" style="border:0;background:#efe5d7;border-radius:10px;min-width:42px;min-height:38px">📝</button><span>${money(l.mm)}</span></div>`).join(''):'<div class="mute">فارغة</div>';
+  $('cart').querySelectorAll('[data-nt]').forEach(b=>b.onclick=async()=>{
+    const id=String(b.dataset.nt),m=menu.find(x=>String(x.local_id)===id);if(!m)return;
+    const v=await askNote(m.name,notes[id]||'');if(v==null)return;
+    if(v.trim())notes[id]=v.trim().slice(0,60);else delete notes[id];
+    upd();
+  });
   $('cartSum').textContent=money(tot);
   $('send').disabled=!L.length||!table;
   $('send').textContent=!table?'اختار طاولة':L.length?'ابعث الكوموند — طاولة '+table:'ابعث الكوموند';
@@ -243,7 +255,7 @@ $('send').onclick=async()=>{
   try{
     await rpc('staff_send_order',{...A(),p_table:'طاولة '+table,p_items:L.map(({pid,name,price,q})=>({pid,name,price,q})),p_total:L.reduce((s,l)=>s+l.mm,0)});
     if(!owners()[table])rpc('sv_take_table',{...A(),p_table:table}).catch(()=>{});
-    cart={};drawItems();upd();toast('تبعثت ✅');refresh();
+    cart={};notes={};drawItems();upd();toast('تبعثت ✅');refresh();
   }catch(e){toast('ما تبعثتش: '+e.message);stopIfClosed(e);upd()}
 };
 
