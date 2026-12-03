@@ -361,6 +361,7 @@ header p{margin:2px 0 0;font-size:12px}
 .packbtn{width:100%;margin:8px 0 4px;padding:10px;border-radius:12px;border:1.5px dashed #b0752a;background:#fff3d6;color:#7a4a12;font:inherit;font-weight:800;cursor:pointer}.packbtn.on{background:#b0752a;color:#fff;border-style:solid}
 </style>
 <style>.tile .rtg{display:block;margin-top:2px;font-size:12px;font-weight:800;color:#b07a14}.tile .rtg small{color:var(--muted);font-weight:600;font-size:11px}.tile .so{position:absolute;z-index:1;top:34%;inset-inline:0;padding:4px 0;text-align:center;background:#b3261e;color:#fff;font:800 14px Cairo,sans-serif;letter-spacing:.3px;pointer-events:none;box-shadow:0 2px 8px #0005}.tile.off{cursor:not-allowed}.tile.off .ph,.tile.off>b,.tile.off .row,.tile.off .rtg{filter:grayscale(1);opacity:.5}.tile.off .plus{display:none}.tile .fav{position:absolute;top:8px;inset-inline-start:8px;z-index:2;width:34px;height:34px;border-radius:50%;background:#fffffff2;box-shadow:0 2px 6px #0003;display:grid;place-items:center;font-size:21px;line-height:1;color:#8c7b66;-webkit-tap-highlight-color:transparent;user-select:none}.tile .fav.on{color:#d1303c;animation:favpop .3s ease-out}@keyframes favpop{50%{transform:scale(1.35)}}@media (prefers-reduced-motion:reduce){.tile .fav.on{animation:none}}</style>
+<style>.pt{display:block;width:max-content;max-width:100%;margin:3px auto 0;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:800;background:#e3f2e8;color:#28784c;font-variant-numeric:tabular-nums}.line .pt{margin:3px 0 0}</style>
 </head>
 <body>
 <header><p id="hd">المنيو</p><img class="logo" src="logo.jpg" alt="Almas Salon de Thé"><button type="button" id="lang">FR</button><div id="slogan" class="hide"></div></header>
@@ -1218,7 +1219,7 @@ const favBtn = (i, ids) => { const on = ids.includes(String(i.id)); return `<spa
 let favNow = [];
 const tileHtml = i => `<button type="button" class="tile${i.available === false ? ' off' : ''}" ${i.available === false ? 'data-off' : 'data-id'}="${i.id}">${favBtn(i, favNow)}${i.available === false ? `<span class="so">${lang === 'fr' ? 'Épuisé' : 'خلص'}</span>` : ''}
       <div class="ph">${i.image_url ? `<img loading="lazy" src="${safe(i.image_url)}" alt="${safe(i.name)}" onerror="this.replaceWith('${emo(i.category)}')">` : emo(i.category)}<span class="bd hide"></span></div>
-      <b>${safe(nm(i))}</b>${i.rc > 0 ? `<span class="rtg">★ ${i.rt} <small>(${i.rc})</small></span>` : ''}<span class="row"><small>${i.po > i.price_millimes ? `<s style="opacity:.55;margin-inline-end:4px">${money(i.po)}</s><b style="color:var(--red)">${money(i.price_millimes)}</b>` : money(i.price_millimes)}</small><span class="plus" aria-hidden="true">+</span></span></button>`;
+      <b>${safe(nm(i))}</b>${i.prep_min > 0 ? `<span class="pt">⏱ ${i.prep_min} ${lang === 'fr' ? 'min' : 'دق'}</span>` : ''}${i.rc > 0 ? `<span class="rtg">★ ${i.rt} <small>(${i.rc})</small></span>` : ''}<span class="row"><small>${i.po > i.price_millimes ? `<s style="opacity:.55;margin-inline-end:4px">${money(i.po)}</s><b style="color:var(--red)">${money(i.price_millimes)}</b>` : money(i.price_millimes)}</small><span class="plus" aria-hidden="true">+</span></span></button>`;
 function renderMenu() {
   favNow = favIds();
   const favs = favItems(), cats = [...(favs.length ? [FAV] : []), ...new Set([...items, ...gone].map(i => i.category))];
@@ -1664,6 +1665,16 @@ function renderPay(open, done) {
   bt.textContent = cur ? (fr ? '✏️ Modifier' : '✏️ بدّل') : (fr ? '💳 Choisir comment payer' : '💳 اختار كيفاش تخلّص');
   bt.onclick = () => payPick(); b.appendChild(bt);
 }
+// ⏱ وقت التحضير: كل أرتيكل عندو عدّاده (يبدا من قبول الكوموند ويتوقّف كي تتخدّم)
+const prepOf = (o, l) => { const it = itemOf(l.id); if (it && it.prep_min != null) return Number(it.prep_min) || 0; const x = o.tm && o.tm.lines.find(z => z.name === l.name); return x ? Number(x.prep_min) || 0 : 0; };
+const ptTxtC = e => { const d = e - Date.now(); if (d > 0) { const s = Math.ceil(d / 1000); return '⏱ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); } return lang === 'fr' ? '⌛ bientôt prêt' : '⌛ قريب يكون جاهز'; };
+function ptChip(o, l) {
+  if (o.status === 'servie' || o.status === 'payee' || o.status === 'annulee') return '';
+  const p = prepOf(o, l); if (!p) return '';
+  if (o.status === 'acceptee' && o.tm && o.tm.acc) { const end = o.tm.acc + p * 6e4 - o.tm.off; return '<span class="pt" data-end="' + end + '">' + ptTxtC(end) + '</span>'; }
+  return '<span class="pt">⏱ ' + (lang === 'fr' ? '~' + p + ' min' : 'حوالي ' + p + ' دق') + '</span>';
+}
+setInterval(() => document.querySelectorAll('.pt[data-end]').forEach(e => { const t = ptTxtC(Number(e.dataset.end)); if (e.textContent !== t) e.textContent = t; }), 1000);
 function paint() {
   const live = orders.filter(o => o.status !== 'annulee');
   const open = live.filter(o => !fin(o));
@@ -1673,7 +1684,7 @@ function paint() {
   $('oStatus').textContent = done ? (live.length ? STATUS.payee : STATUS.annulee) : (asked ? t('billReady') : livWay ? STATUS.livGo : bureau ? t('dvOrders') : t('tableOrders'));
   $('oLines').innerHTML = orders.map((o, i) =>
     `<div class="mute" style="margin:12px 4px 6px"><b>${t('orderN')}${i + 1}</b>${o.lab ? ' · ' + safe(o.lab) : ''} — <b${o.status === 'servie' && o.svc === 'liv' ? ' style="color:var(--green)"' : ''}>${safe(stTxt(o))}</b></div>` +
-    o.lines.map(l => `<div class="line"${o.status === 'annulee' ? ' style="opacity:.45"' : ''}>${(itemOf(l.id) || {}).image_url ? `<img src="${safe(itemOf(l.id).image_url)}" alt="">` : ''}<div class="nm"><b>${safe(lang === 'fr' && l.nameFr ? l.nameFr : l.name)}</b>${l.rem && l.rem.length ? `<span class="rm">${l.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}<small>${money(l.price + (l.ex || 0))}</small></div><b>× ${l.qty}</b></div>`).join('') + (o.disc && o.status !== 'annulee' ? `<div class="line" style="color:var(--green);font-weight:800"><div class="nm"><b>${o.pk ? '🎟️ ' + (lang === 'fr' ? 'Payé par la carte (' + o.pk + ')' : 'من البطاقة (' + o.pk + ')') : '🎁 ' + (lang === 'fr' ? 'Solde cadeau utilisé' : 'رصيد الهدية')}</b></div><b>-${money(o.disc)}</b></div>` : '')
+    o.lines.map(l => `<div class="line"${o.status === 'annulee' ? ' style="opacity:.45"' : ''}>${(itemOf(l.id) || {}).image_url ? `<img src="${safe(itemOf(l.id).image_url)}" alt="">` : ''}<div class="nm"><b>${safe(lang === 'fr' && l.nameFr ? l.nameFr : l.name)}</b>${l.rem && l.rem.length ? `<span class="rm">${l.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}<small>${money(l.price + (l.ex || 0))}</small>${ptChip(o, l)}</div><b>× ${l.qty}</b></div>`).join('') + (o.disc && o.status !== 'annulee' ? `<div class="line" style="color:var(--green);font-weight:800"><div class="nm"><b>${o.pk ? '🎟️ ' + (lang === 'fr' ? 'Payé par la carte (' + o.pk + ')' : 'من البطاقة (' + o.pk + ')') : '🎁 ' + (lang === 'fr' ? 'Solde cadeau utilisé' : 'رصيد الهدية')}</b></div><b>-${money(o.disc)}</b></div>` : '')
   ).join('');
   $('oTotal').textContent = money(live.reduce((s, o) => s + o.total + (o.ex || 0) - (o.disc || 0), 0));
   $('bBill').classList.toggle('hide', done || asked || !!bureau || !!svc);
@@ -1708,6 +1719,7 @@ async function syncStatuses() {
       if (!r) { o.status = 'annulee'; return; }
       if (r.s_status === 'servie' && o.status !== 'servie') served(o.svc === 'liv');
       o.status = r.s_status; o.total = r.s_total; o.bill = r.s_bill; o.pay = r.s_pay || null; o.proof = !!r.s_proof;
+      if (o.status === 'acceptee' || o.status === 'servie') { try { const tr = await rpc('order_timers', {p_id: o.id}); if (tr && tr.accepted_at) o.tm = {acc: Date.parse(tr.accepted_at), off: Date.parse(tr.now) - Date.now(), lines: tr.lines || []}; } catch (_) {} }
     } catch (_) {}
   }));
   saveOrders();
@@ -1807,7 +1819,7 @@ setInterval(() => { if (fresh && document.visibilityState === 'visible') loadHH(
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && fresh) loadHH().then(ch => { if (ch) { renderMenu(); refresh(); } }); });
 let fresh = false;
 async function fetchMenu(quiet) {
-  const cols = ['id,name,name_fr,price_millimes,category,subcategory,image_url,description', 'id,name,name_fr,price_millimes,category,image_url,description',
+  const cols = ['id,name,name_fr,price_millimes,category,subcategory,image_url,description,prep_min', 'id,name,name_fr,price_millimes,category,subcategory,image_url,description', 'id,name,name_fr,price_millimes,category,image_url,description',
     'id,name,price_millimes,category,image_url,description', 'id,name,price_millimes,category'];   // colonnes pas encore créées : version précédente
   const catsP = api('menu_cats?select=name,subs,remarks&order=sort').catch(() => null);
   let list = null, err = null;

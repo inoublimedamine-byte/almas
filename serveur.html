@@ -46,7 +46,8 @@ main{max-width:640px;margin:auto;padding:12px}
 .amw{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:22px;background:rgba(36,22,12,.7);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .amw .amc{width:100%;max-width:340px;background:var(--card);border:2px solid var(--gold);border-radius:22px;padding:20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.45)}
 .amw h3{margin:0 0 6px;font-size:21px;color:var(--dark)}.amw p{margin:0 0 8px;line-height:1.7;font-weight:600}.amw .field{text-align:center;font-size:22px;font-weight:800}
-</style></head>
+</style><style>.pt{display:inline-block;margin:3px 0 0;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:800;background:#e3f2e8;color:#28784c;font-variant-numeric:tabular-nums}.pt.late{background:#b9443b;color:#fff}.pt.ok{background:#e8e8e8;color:#555}</style>
+</head>
 <body>
 <header><div><b>☕ Almas</b><small id="who">السيرفور</small></div><button id="out" class="hide" style="background:none;border:1px solid #ddc9ad;color:#ddc9ad;border-radius:10px;padding:7px 12px;font:inherit">خروج</button></header>
 <main>
@@ -101,7 +102,7 @@ $('lGo').onclick=()=>login($('lN').value.trim(),$('lC').value.trim());
 $('out').onclick=()=>{localStorage.removeItem(LS);location.reload()};
 
 async function loadMenu(){
-  const r=await fetch(SB_URL+'/rest/v1/menu_items?select=local_id,name,price_millimes,category&available=eq.true&order=sort',{headers:H});
+  const r=await fetch(SB_URL+'/rest/v1/menu_items?select=local_id,name,price_millimes,category,prep_min&available=eq.true&order=sort',{headers:H});
   menu=r.ok?await r.json():[];
   const cs=[...new Set(menu.map(m=>m.category||'Boisson chaude'))];cat=cs[0]||'';
   $('cats').innerHTML=cs.map(c=>`<button data-c="${safe(c)}" class="${c===cat?'on':''}">${safe(c)}</button>`).join('');
@@ -113,7 +114,7 @@ function drawTables(){
   $('tg').querySelectorAll('button').forEach(b=>b.onclick=()=>{table=Number(b.dataset.t);drawTables();upd()});
 }
 function drawItems(){
-  $('items').innerHTML=menu.filter(m=>(m.category||'Boisson chaude')===cat).map(m=>`<div class="card row"><div class="grow"><b>${safe(m.name)}</b><div class="mute green">${money(m.price_millimes)}</div></div><div class="q"><button data-m="${m.local_id}" data-d="-1">−</button><b>${cart[m.local_id]||0}</b><button class="a" data-m="${m.local_id}" data-d="1">+</button></div></div>`).join('');
+  $('items').innerHTML=menu.filter(m=>(m.category||'Boisson chaude')===cat).map(m=>`<div class="card row"><div class="grow"><b>${safe(m.name)}</b><div class="mute green">${money(m.price_millimes)}</div>${m.prep_min>0?`<span class="pt">⏱ ${m.prep_min} دق</span>`:''}</div><div class="q"><button data-m="${m.local_id}" data-d="-1">−</button><b>${cart[m.local_id]||0}</b><button class="a" data-m="${m.local_id}" data-d="1">+</button></div></div>`).join('');
   $('items').querySelectorAll('button').forEach(b=>b.onclick=()=>{const id=b.dataset.m;cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d));if(!cart[id])delete cart[id];drawItems();upd()});
 }
 const lines=()=>Object.entries(cart).map(([id,q])=>{const m=menu.find(x=>String(x.local_id)===id);return m&&{pid:m.local_id,name:m.name,price:m.price_millimes/1000,q,mm:m.price_millimes*q}}).filter(Boolean);
@@ -132,6 +133,9 @@ $('send').onclick=async()=>{
     cart={};drawItems();upd();toast('تبعثت ✅');refresh();
   }catch(e){toast('ما تبعثتش: '+e.message);upd()}
 };
+function ptTxt(e){const d=e-Date.now();if(d>0){const s=Math.ceil(d/1000);return '⏱ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}return '⏰ +'+Math.max(1,Math.ceil(-d/6e4))+' د'}
+setInterval(()=>document.querySelectorAll('.pt[data-end]').forEach(e=>{const end=Number(e.dataset.end),t=ptTxt(end);if(e.textContent!==t)e.textContent=t;e.classList.toggle('late',end<Date.now())}),1000);
+function ptChipS(o,i){if(o.status!=='open')return '';const m=menu.find(x=>String(x.local_id)===String(i.pid)),p=m?Number(m.prep_min)||0:0;if(!p)return '';const end=new Date(o.created_at).getTime()+p*6e4;return `<span class="pt${end<Date.now()?' late':''}" data-end="${end}">${ptTxt(end)}</span>`}
 async function refresh(){
   if(!me)return;
   let rows;try{rows=await rpc('staff_my_orders',{p_name:me.name,p_pin:me.pin})}catch(e){return}
@@ -139,7 +143,7 @@ async function refresh(){
   const open=rows.filter(o=>o.status==='open');$('sumOpen').textContent=open.length;
   $('mine').innerHTML=rows.length?rows.map(o=>{
     const age=Math.floor((Date.now()-new Date(o.created_at))/6e4),late=o.status==='open'&&age*6e4>LIMIT,due=o.total_millimes-o.paid_millimes;
-    return `<div class="card"><div class="row"><b class="grow">${safe(o.table_label)}</b><span class="mute ${late?'red':''}">${o.status==='open'?(late?'⏰ ':'')+age+' دق':'خالصة ✅'}</span></div><div class="mute">${o.items.map(i=>safe(i.name)+' × '+i.q).join('، ')}</div><div class="tot"><span>${money(o.total_millimes)}</span><span>${due>0?'الباقي '+money(due):''}</span></div>${due>0?`<button class="btn gold" data-p="${o.id}" data-d="${due}">💰 خلّص</button>`:''}</div>`}).join(''):'<div class="card mute">ما عندك حتى كوموند</div>';
+    return `<div class="card"><div class="row"><b class="grow">${safe(o.table_label)}</b><span class="mute ${late?'red':''}">${o.status==='open'?(late?'⏰ ':'')+age+' دق':'خالصة ✅'}</span></div><div class="mute">${o.items.map(i=>`<div>${safe(i.name)} × ${i.q} ${ptChipS(o,i)}</div>`).join('')}</div><div class="tot"><span>${money(o.total_millimes)}</span><span>${due>0?'الباقي '+money(due):''}</span></div>${due>0?`<button class="btn gold" data-p="${o.id}" data-d="${due}">💰 خلّص</button>`:''}</div>`}).join(''):'<div class="card mute">ما عندك حتى كوموند</div>';
   $('mine').querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{
     const due=Number(b.dataset.d),v=await askAmt(due);
     if(v==null)return;const mm=Math.round(parseFloat(String(v).replace(',','.'))*1000);

@@ -198,6 +198,7 @@
       image_url: p.img || null,
       name_fr: (p.nameFr || '').trim() || null,
       subcategory: (p.sub || '').trim() || null,
+      prep_min: Math.max(0, Math.min(240, Math.round(Number(p.prep) || 0))),
       available: p.available !== false, sort: Math.max(0, categories.indexOf(p.category || 'Boisson chaude')) * 1000 + i
     }));
     // ingrédients / suppléments / piquant : rangés dans la colonne remarks sous forme « §{json} » (pas de nouvelle colonne à créer)
@@ -211,7 +212,7 @@
     if (!force && sig === lastSig) return;
     let up = await sb.from('menu_items').upsert(rows, { onConflict: 'local_id' });
     const drop = [];   // colonnes pas encore créées (image_url, name_fr) : on synchronise sans elles
-    for (const col of ['subcategory', 'name_fr', 'image_url']) {
+    for (const col of ['prep_min', 'subcategory', 'name_fr', 'image_url']) {
       if (up.error && new RegExp(col).test(up.error.message || '')) {
         drop.push(col);
         up = await sb.from('menu_items').upsert(rows.map(r => { const x = { ...r }; drop.forEach(d => delete x[d]); return x; }), { onConflict: 'local_id' });
@@ -422,7 +423,7 @@
           const pid = (l.menu_items && l.menu_items.local_id) || null, price = l.price_millimes / 1000;
           const add = (rem, q, ex) => {
             const pr = price + (ex || 0), e = pid && t.items.find(c => c.pid === pid && c.price === pr && (c.rem || '') === rem);
-            let c = e; if (e) e.q += q; else { c = { pid, name: rem ? l.name + ' (' + rem + ')' : l.name, price: pr, q, rem }; t.items.push(c); }
+            let c = e; if (e) e.q += q; else { c = { pid, name: rem ? l.name + ' (' + rem + ')' : l.name, price: pr, q, rem, prep: ((db.items.find(p => p.id === pid) || {}).prep || 0), at: Date.now() }; t.items.push(c); }
             if (pid) stockAdd(c, q);   // stock décompté dès l'acceptation
           };
           let left = l.qty;
@@ -499,6 +500,7 @@
       const u = await sb.from('orders').update({ status: 'servie' }).eq('table_no', tn).eq('status', 'acceptee').select('id');
       if (u.error) { b.disabled = false; return toast('ما تبدلتش الحالة. عاود جرّب'); }
       toast('✅ ' + tl(tn) + ': تخدمت');
+      { const tt = db.tables.find(x => x.id === tn); if (tt) { tt.items.forEach(i => { if (i.at && !i.done) i.done = Date.now(); }); persist(); if (activeTable === tn) renderTableDetail(); } }
       b.remove();
     };
     // 🎁 Solde cadeau : si un client connecté de cette table a du solde, bouton pour le déduire de l'addition
@@ -774,7 +776,7 @@
     const x = l[d.v].c, w = waLink(x.phone, 'عيد ميلاد سعيد ' + x.first_name + ' 🎂🎉\nكل عام وانت بخير. فريق Almas يستناك باش نحتفلو معاك ☕');
     w ? window.open(w, '_blank') : toast('ما عندوش رقم تلفون');
   };
-  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); const bp = $('bdP'); if (bp) bp.classList.toggle('hide', !u); const sp = $('soP'); if (sp) sp.classList.toggle('hide', !u); const hp2 = $('shP'); if (hp2) hp2.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); if (window.almasBday) window.almasBday(); if (window.almasSold) window.almasSold(); if (window.almasShop) window.almasShop(); } };
+  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); const bp = $('bdP'); if (bp) bp.classList.toggle('hide', !u); const sp = $('soP'); if (sp) sp.classList.toggle('hide', !u); const tp = $('tmP'); if (tp) tp.classList.toggle('hide', !u); const hp2 = $('shP'); if (hp2) hp2.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); if (window.almasBday) window.almasBday(); if (window.almasSold) window.almasSold(); if (window.almasPrep) window.almasPrep(); if (window.almasShop) window.almasShop(); } };
   sb.auth.onAuthStateChange((_e, s) => lyShow(s && s.user));
   sb.auth.getSession().then(r => lyShow(r.data.session && r.data.session.user));
   $('lyRw').onclick = async () => {
@@ -1372,6 +1374,43 @@
   }
   if ($('bdGo')) $('bdGo').onclick = bdOpen;
   window.almasBday = bdRefresh;
+
+  // ===== ⏱ وقت التحضير : الباترون يحدّد لكل أرتيكل كم دقيقة يتحضّر (السيرفور والحريف والكاسة يشوفو العدّاد) =====
+  if (sec) sec.insertAdjacentHTML('beforeend',
+    '<div class="panel hide" id="tmP"><strong>⏱ وقت التحضير</strong><div class="mini" style="margin:6px 0">تحدّد لكل أرتيكل كم دقيقة يتحضّر. 0 = من غير عدّاد. الحريف يشوفو في المينيو، والسيرفور والكاسة يشوفو العدّاد التنازلي</div>' +
+    '<div class="mini" id="tmSt" style="margin:6px 0;font-weight:700">…</div>' +
+    '<button class="btn gold" id="tmGo">⏱ ضبط الأوقات</button></div>');
+  function tmRefresh() {
+    const el = $('tmSt'); if (!el) return;
+    const n = (db.items || []).filter(p => Number(p.prep) > 0).length;
+    el.textContent = n ? '⏱ ' + n + ' أرتيكل عندو وقت تحضير' : 'ما حدّدتش حتى وقت توّا';
+  }
+  async function tmOpen() {
+    let box;
+    const rows = (db.items || []).map((p, i) => '<div class="yrow tmrow" data-s="' + safe((p.name + ' ' + (p.nameFr || '') + ' ' + (p.category || '')).toLowerCase()) + '" style="display:flex;gap:8px;align-items:center;padding:7px 8px"><span style="flex:1;min-width:0"><b>' + safe(p.name) + '</b><br><small>' + safe(p.category || '') + '</small></span>' +
+      '<input type="number" min="0" max="240" inputmode="numeric" data-tm="' + i + '" value="' + (Number(p.prep) || 0) + '" style="width:64px;padding:6px;text-align:center;border:1px solid var(--line);border-radius:8px;font:inherit"><small>دق</small></div>').join('');
+    const r = await dlg({
+      title: '⏱ وقت التحضير',
+      html: '<input class="field" id="tmQ" placeholder="🔍 قلّب على أرتيكل" autocomplete="off"><div id="tmL" style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:6px">' + (rows || '<div class="mini" style="padding:8px">ما فما حتى أرتيكل</div>') + '</div>',
+      buttons: [{ t: '💾 سجّل', cls: 'gold', v: 'ok' }, { t: 'سكّر', v: null }],
+      onMount: w => {
+        box = w.querySelector('#tmL');
+        const q = w.querySelector('#tmQ');
+        q.oninput = () => { const s = q.value.trim().toLowerCase(); box.querySelectorAll('.tmrow').forEach(e => { e.style.display = !s || e.dataset.s.includes(s) ? '' : 'none'; }); };
+      }
+    });
+    if (!r || r.v !== 'ok' || !box) return;
+    let ch = 0;
+    box.querySelectorAll('input[data-tm]').forEach(inp => {
+      const p = db.items[Number(inp.dataset.tm)]; if (!p) return;
+      const v = Math.max(0, Math.min(240, Math.round(Number(inp.value) || 0)));
+      if ((Number(p.prep) || 0) !== v) { p.prep = v; ch++; }
+    });
+    if (ch) { persist(); if (typeof syncMenu === 'function') syncMenu(true); }
+    toast(ch ? '✅ تسجّلت أوقات التحضير' : 'ما تبدّل شي'); tmRefresh();
+  }
+  if ($('tmGo')) $('tmGo').onclick = tmOpen;
+  window.almasPrep = tmRefresh;
 
   // ===== 🚫 المخلّص : ضغطة وحدة تخلّص أرتيكل (يتحط عليه شريط «خلص» في مينيو الحرفاء ويتمنع الطلب) =====
   if (sec) sec.insertAdjacentHTML('beforeend',
