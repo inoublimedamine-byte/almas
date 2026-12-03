@@ -704,11 +704,43 @@ $('svBk').onclick = () => {
 $('cbBk').onclick = () => { cartOpen = false; refresh(); };
 $('fabCart').onclick = () => $('svBk').click();   // bouton panier flottant : même action que 🛒
 let wCool = false;
+// 🔔 choisir le serveur (photo + nom) avant de l'appeler ; renvoie l'id, 'any' (n'importe lequel) ou null (annulé)
+function pickWaiter(list) {
+  return new Promise(res => {
+    const fr = lang === 'fr', old = document.getElementById('wpk'); if (old) old.remove();
+    const w = document.createElement('div'); w.id = 'wpk';
+    w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000a;display:flex;align-items:flex-end;justify-content:center';
+    const esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const av = x => x.photo ? '<img src="' + esc(x.photo) + '" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);flex:none">' : '<div style="width:56px;height:56px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:26px;flex:none">🧑‍🍳</div>';
+    const row = 'display:flex;align-items:center;gap:12px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;text-align:start;font:inherit;color:var(--ink);cursor:pointer';
+    w.innerHTML = '<div style="background:var(--bg);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:80vh;overflow:auto">'
+      + '<h3 style="margin:0 0 4px;text-align:center">🔔 ' + (fr ? 'Quel serveur appeler ?' : 'شكون السيرفور اللي تحب نعيّطلو ؟') + '</h3>'
+      + '<p style="margin:0 0 12px;text-align:center;color:var(--muted);font-size:14px">' + (fr ? 'Choisissez un serveur ou le premier disponible' : 'اختار سيرفور ولا خلّي أي واحد يجي') + '</p>'
+      + list.map((x, i) => '<button type="button" data-i="' + i + '" style="' + row + '">' + av(x) + '<span style="flex:1"><b style="font-size:17px">' + esc(x.name) + '</b>' + (x.mine ? '<br><small style="color:var(--green)">' + (fr ? 'Responsable de votre table' : 'مسؤول على طاولتك') + '</small>' : '') + '</span><span style="font-size:22px">🔔</span></button>').join('')
+      + '<button type="button" data-i="any" style="' + row + 'justify-content:center;font-weight:700">' + (fr ? '👋 N\'importe quel serveur' : '👋 أي سيرفور') + '</button>'
+      + '<button type="button" data-i="no" style="width:100%;background:none;border:0;padding:10px;color:var(--muted);font:inherit;cursor:pointer">' + (fr ? 'Annuler' : 'إلغاء') + '</button></div>';
+    const done = v => { w.remove(); res(v); };
+    w.addEventListener('click', e => {
+      if (e.target === w) return done(null);
+      const b = e.target.closest('button[data-i]'); if (!b) return;
+      const i = b.dataset.i; done(i === 'no' ? null : i === 'any' ? 'any' : list[Number(i)].id);
+    });
+    document.body.appendChild(w);
+  });
+}
 $('fabWaiter').onclick = async () => {   // 🔔 appeler le serveur (client sur place avec QR de table)
   const fr = lang === 'fr';
   if (wCool) return amsg({kind: 'info', icon: '🔔', msg: fr ? 'Le serveur arrive, merci de patienter 🙏' : 'السيرفور جاي لعندك، استنى شوية 🙏'});
-  if (!(await amsg({kind: 'ask', icon: '🔔', msg: fr ? 'Voulez-vous appeler un serveur à votre table ?' : 'تحب نناديلك سيرفور للطاولة ؟', yes: fr ? 'Oui' : 'نعم', no: fr ? 'Non' : 'لا'}))) return;
-  try { await rpc('call_waiter', {p_table: tableNo, p_key: qkey}); wCool = true; setTimeout(() => { wCool = false; }, 60000); amsg({kind: 'info', icon: '🔔', msg: fr ? 'Le serveur arrive, un instant 🙏' : 'السيرفور جاي لعندك توّا 🙏'}); }
+  let list = []; try { list = (await rpc('public_waiters', {p_table: tableNo, p_key: qkey})) || []; } catch (_) {}
+  let who = null;
+  if (list.length) { who = await pickWaiter(list); if (who === null) return; }
+  else if (!(await amsg({kind: 'ask', icon: '🔔', msg: fr ? 'Voulez-vous appeler un serveur à votre table ?' : 'تحب نناديلك سيرفور للطاولة ؟', yes: fr ? 'Oui' : 'نعم', no: fr ? 'Non' : 'لا'}))) return;
+  const sel = list.find(x => x.id === who);
+  try {
+    const ok = await rpc('call_waiter', {p_table: tableNo, p_key: qkey, p_staff: sel ? sel.id : null});
+    wCool = true; setTimeout(() => { wCool = false; }, 60000);
+    amsg({kind: 'info', icon: '🔔', msg: sel ? (fr ? sel.name + ' arrive, un instant 🙏' : sel.name + ' جاي لعندك توّا 🙏') : (fr ? 'Le serveur arrive, un instant 🙏' : 'السيرفور جاي لعندك توّا 🙏')});
+  }
   catch (_) { amsg({kind: 'sorry', icon: '😔', msg: fr ? 'Impossible d\'appeler le serveur pour le moment.' : 'ما نجمناش نعيّطو للسيرفور توّا. عاود جرّب.'}); }
 };
 { let fabT; addEventListener('scroll', () => { const fs = document.querySelectorAll('#fabCart,#fabWaiter,#fabPack,#fabGift'); fs.forEach(f => f.classList.add('away')); clearTimeout(fabT); fabT = setTimeout(() => fs.forEach(f => f.classList.remove('away')), 450); }, {passive: true}); }   // caché pendant le défilement, revient à l'arrêt

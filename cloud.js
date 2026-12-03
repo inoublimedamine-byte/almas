@@ -343,7 +343,7 @@
       if (n.completed_at && !n.reward_sent) { beep(); toast('🎁 حريف كمّل 10 كوموندات — شوف الوفاء في الإعدادات'); }
       if (typeof lyRefresh === 'function') lyRefresh();
     }).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'waiter_calls' }, p => {
-      const n = p.new || {}; ring(); toast('🔔 ' + tl(n.table_no) + ' تنادي السيرفور');
+      const n = p.new || {}, w = n.staff_id && staff.find(x => x.id === n.staff_id); ring(); toast('🔔 ' + tl(n.table_no) + (w ? ' تنادي ' + w.name : ' تنادي السيرفور'));
     }).subscribe();
   }
   // 💳 طريقة الدفع اللي اختارها الحريف (orders.pay_method)
@@ -670,6 +670,25 @@
     loop();
   }
 
+  // 📷 photo réduite (256 px, JPEG) → data-URL, pour les serveurs
+  window.almasPhoto = file => new Promise((ok, ko) => {
+    const fr = new FileReader();
+    fr.onerror = () => ko(new Error('read'));
+    fr.onload = () => {
+      const im = new Image();
+      im.onerror = () => ko(new Error('img'));
+      im.onload = () => {
+        const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+        const m = Math.min(im.width, im.height), sx = (im.width - m) / 2, sy = (im.height - m) / 2;
+        c.getContext('2d').drawImage(im, sx, sy, m, m, 0, 0, S, S);
+        ok(c.toDataURL('image/jpeg', 0.72));
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+  const stAv = (ph, sz) => ph ? '<img src="' + ph + '" alt="" style="width:' + sz + 'px;height:' + sz + 'px;border-radius:50%;object-fit:cover;flex:none;margin-inline-end:8px">' : '<span style="width:' + sz + 'px;height:' + sz + 'px;border-radius:50%;background:#0002;display:inline-grid;place-items:center;flex:none;margin-inline-end:8px">🧑‍🍳</span>';
+  window.almasStAv = stAv;
   // --- Serveurs : fiches (nom, code, téléphone, email), WhatsApp, rappel > 1 h ---
   const LIMIT = 60 * 60 * 1000;
   let staff = [];
@@ -680,11 +699,23 @@
     '<div class="panel hide" id="stP"><strong>👥 السيرفورات</strong><div id="stList" style="margin:6px 0"></div>' +
     '<button class="btn gold" id="stAdd">➕ زيد سيرفور</button><button class="btn light" id="stChk">⏰ كوموندات/طواول فوق الساعة</button></div>');
   async function loadStaff() {
-    const r = await sb.from('staff').select('id,name,phone,email,active').or('active.is.null,active.eq.true').order('name');
+    const r = await sb.from('staff').select('id,name,phone,email,active,photo').or('active.is.null,active.eq.true').order('name');
     if (r.error) { $('stList').innerHTML = '<div class="mini" style="color:var(--red)">ما تحمّلتش القائمة: ' + safe(r.error.message) + '</div>'; return; }
     staff = r.data || [];
-    $('stList').innerHTML = staff.length ? staff.map(s => '<div class="row"><div class="grow"><strong>' + safe(s.name) + '</strong><small>' + safe([s.phone, s.email].filter(Boolean).join(' · ') || 'بلا رقم') + '</small></div>' +
-      '<button class="btn light" style="width:auto;margin:0" data-wa="' + s.id + '">💬</button><button class="btn light" style="width:auto;margin:0 0 0 6px;color:var(--red)" data-del="' + s.id + '">🗑️</button></div>').join('') : '<div class="mini">ما فما حتى سيرفور</div>';
+    $('stList').innerHTML = staff.length ? staff.map(s => '<div class="row">' + stAv(s.photo, 40) + '<div class="grow"><strong>' + safe(s.name) + '</strong><small>' + safe([s.phone, s.email].filter(Boolean).join(' · ') || 'بلا رقم') + '</small></div>' +
+      '<button class="btn light" style="width:auto;margin:0" data-ph="' + s.id + '">📷</button><button class="btn light" style="width:auto;margin:0 0 0 6px" data-wa="' + s.id + '">💬</button><button class="btn light" style="width:auto;margin:0 0 0 6px;color:var(--red)" data-del="' + s.id + '">🗑️</button></div>').join('') : '<div class="mini">ما فما حتى سيرفور</div>';
+    $('stList').querySelectorAll('[data-ph]').forEach(b => b.onclick = () => {
+      const s = staff.find(x => x.id === b.dataset.ph), inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = async () => {
+        const f = inp.files && inp.files[0]; if (!f) return;
+        try {
+          const url = await window.almasPhoto(f), q = await sb.rpc('owner_set_staff_photo', { p_staff: s.id, p_photo: url });
+          toast(q.error ? 'ما تسجّلتش التصويرة' : '📷 تسجّلت تصويرة ' + s.name); loadStaff();
+        } catch (_) { toast('ما نجمتش نقرا التصويرة'); }
+      };
+      inp.click();
+    });
     $('stList').querySelectorAll('[data-wa]').forEach(b => b.onclick = () => {
       const s = staff.find(x => x.id === b.dataset.wa), l = waLink(s && s.phone, 'السلام ' + s.name);
       l ? window.open(l, '_blank') : toast('ما عندوش رقم تلفون');
@@ -1381,7 +1412,12 @@
     if (!user || tsBusy || !db || !db.tables) return;
     tsBusy = true;
     try {
-      const arr = db.tables.filter(t => !t.takeaway && t.id < 100).map(t => ({ no: t.id, busy: !!(t.items && t.items.length), since: t.since || null }));
+      db.tables.forEach(t => { if (t.caisse && !(t.items && t.items.length)) t.caisse = false; });   // « عند الكاسة » ينتهي كي تتفرّغ الطاولة
+      const arr = db.tables.filter(t => !t.takeaway && t.id < 100).map(t => {
+        const busy = !!(t.items && t.items.length);
+        return { no: t.id, busy, since: t.since || null, caisse: busy && !!t.caisse,
+          items: busy ? t.items.map(c => ({ name: c.name, q: c.q, p: Math.round((Number(c.price) || 0) * 1000) })) : [] };   // السيرفور يشوف أرتيكلات الكاسة
+      });
       const r = await sb.rpc('owner_table_sync', { p: arr });
       if (r.error || !Array.isArray(r.data)) return;
       const m = {}; r.data.forEach(x => { m[x.no] = x.state; });
@@ -1390,6 +1426,24 @@
       if (ch) { try { localStorage.setItem(key, JSON.stringify(db)); } catch (_) {} renderTables(); }
     } catch (_) {} finally { tsBusy = false; }
   }
+  // 🧑‍🍳 كوموندات السيرفورات تبان في نفس الطاولة في الكاسة (نفس الطواول في القهوة)
+  let svOrd = {}, svSig = '';
+  window.svTable = no => svOrd[no] || [];
+  async function svOrdLoad() {
+    if (!user) return;
+    const r = await sb.from('staff_orders').select('id,table_label,items,total_millimes,paid_millimes,created_at,staff_id').eq('status', 'open');
+    if (r.error) return;
+    if (!staff.length) await loadStaff();
+    const m = {};
+    (r.data || []).forEach(o => {
+      const x = /^طاولة (\d+)$/.exec(o.table_label || ''); if (!x) return;
+      const no = +x[1], s = staff.find(z => z.id === o.staff_id);
+      (m[no] = m[no] || []).push({ id: o.id, by: s ? s.name : '؟', items: Array.isArray(o.items) ? o.items : [], total: o.total_millimes || 0, due: Math.max(0, (o.total_millimes || 0) - (o.paid_millimes || 0)), at: o.created_at });
+    });
+    const sig = JSON.stringify(m);
+    if (sig !== svSig) { svSig = sig; svOrd = m; try { renderTables(); renderTableDetail(); } catch (_) {} }
+  }
+  setInterval(svOrdLoad, 10000); setTimeout(svOrdLoad, 3000);
   const tsLater = () => { clearTimeout(tsTimer); tsTimer = setTimeout(tsSync, 1500); };
   { const persistTs = persist; persist = function () { const r = persistTs.apply(this, arguments); tsLater(); return r; }; }
   setInterval(tsSync, 15000);
@@ -1487,7 +1541,7 @@
         + (bcl.length ? '<div class="mini" style="margin-top:6px;font-weight:700">🥡 Emporter/ليفريزون عند سيرفور</div>' + bcl.map(c => '<div class="mini" style="padding:3px 0">' + safe((/\| ([^\n]+)/.exec(c.note || '') || [])[1] || ('#' + c.table_no)) + ' · 👤 ' + safe(c.owner) + (c.locked ? ' 🔒' : '') + ' · ' + shfM(c.total) + '</div>').join('') : '');
       const evi = { transfer: '🔁', collect_other: '💰', lock: '🔒', unlock: '🔓', take: '🙋', cancel_ok: '✅', cancel_no: '🚫' };
       const evh = bev.length ? '<div class="mini" style="margin-top:8px;font-weight:700">🔁 آخر التحويلات والخلاصات بين السيرفورات</div>' + bev.slice(0, 12).map(e => '<div class="mini" style="padding:3px 0">' + shfT(e.at) + ' · ' + (evi[e.kind] || '•') + ' ' + safe(e.text || e.label || '') + '</div>').join('') : '';
-      const rows = op.map(s => '<div class="yrow" style="padding:8px 4px"><b>' + safe(s.staff) + '</b> · بدا ' + shfT(s.started_at) + '<br><small>fond ' + shfM(s.fond) + ' + مقبوض ' + shfM(s.collected) + '</small><br><small>🪑 ' + ((s.tables || []).length ? s.tables.join('، ') : 'بلا طواول محدّدة') + '</small><br><b>لازم يكون في الكاسة: ' + shfM(s.expected) + '</b></div>').join('') || '<div class="mini" style="padding:8px">ما فما حتى وردية مفتوحة</div>';
+      const rows = op.map(s => '<div class="yrow" style="padding:8px 4px"><div style="display:flex;align-items:center">' + stAv(s.photo, 44) + '<div><b>' + safe(s.staff) + '</b> · بدا ' + shfT(s.started_at) + '<br><small>fond ' + shfM(s.fond) + ' + مقبوض ' + shfM(s.collected) + '</small><br><small>🪑 ' + ((s.tables || []).length ? s.tables.join('، ') : 'بلا طواول محدّدة') + '</small><br><b>لازم يكون في الكاسة: ' + shfM(s.expected) + '</b></div></div></div>').join('') || '<div class="mini" style="padding:8px">ما فما حتى وردية مفتوحة</div>';
       const pn = pend.length ? '<div class="mini" style="margin-top:8px;font-weight:700">💰 خلاص يستنى التسجيل في الكاسة</div>' + pend.map(c => '<div class="mini" style="padding:3px 0">' + safe(c.staff) + ' · ' + safe(c.label) + ' · ' + shfM(c.amount) + '</div>').join('') : '';
       const rc = rec.length ? '<div class="mini" style="margin-top:8px;font-weight:700">آخر الخلاصات (شكون خلّص شنوّة)</div>' + rec.slice(0, 10).map(c => '<div class="mini" style="padding:3px 0">' + shfT(c.at) + ' · ' + safe(c.staff) + ' · ' + safe(c.label) + ' · ' + shfM(c.amount) + (c.applied ? ' ✅' : ' ⏳') + '</div>').join('') : '';
       const hist = cl.length ? '<div class="mini" style="margin-top:8px;font-weight:700">آخر المحاسبات</div>' + cl.map(s => '<div class="mini" style="padding:3px 0">' + safe(s.staff) + ' · لازم ' + shfM(s.expected) + ' · عدّيت ' + shfM(s.counted) + ' · الفارق ' + shfM(s.diff) + '</div>').join('') : '';

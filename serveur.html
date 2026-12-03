@@ -53,7 +53,7 @@ main{max-width:640px;margin:auto;padding:12px}
 .fg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ft{border:2px solid;border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;min-height:104px}
 .ft.free{background:#e3f2e8;border-color:#28784c;color:#17482c}.ft.busy{background:#fbe3e0;border-color:#b9443b;color:#6e1f19}.ft.dirty{background:#dfeafb;border-color:#2a62b8;color:#173f82}
-.ft.other{opacity:.55;border-style:dashed}.ft.mine{box-shadow:0 0 0 3px rgba(215,173,112,.8)}
+.ft.caisse{background:#eee;border-color:#8b7b68;color:#5a4d3f;opacity:.7;border-style:dashed}.tg button.s-caisse{border-color:#8b7b68;background:#eee;opacity:.55}.ft.other{opacity:.55;border-style:dashed}.ft.mine{box-shadow:0 0 0 3px rgba(215,173,112,.8)}
 .ft .fn{font-size:26px;font-weight:800;line-height:1.1}.ft .fs{font-size:12px;font-weight:700}.ft .fa{font-size:12px;margin-top:2px;font-weight:700}.ft .fb{font-size:14px;min-height:18px}.ft .fo{font-size:11px;font-weight:800;min-height:14px}
 .ft.late{animation:fl 1.2s ease-in-out infinite}@keyframes fl{50%{box-shadow:0 0 0 4px rgba(185,68,59,.35)}}
 .ft .btn{min-height:36px;margin-top:6px;font-size:13px;background:#2a62b8;color:#fff}
@@ -68,10 +68,41 @@ main{max-width:640px;margin:auto;padding:12px}
 .lk{display:inline-block;margin-inline-start:4px}.ev{padding:7px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.6}
 .st-p{color:#7a5a00}.st-a{color:var(--green)}.st-r{color:var(--red)}
 @media(prefers-reduced-motion:reduce){.ft.late{animation:none}}
+
+/* ===== 🎨 تصميم أوضح وأسهل (v2) ===== */
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom));font-size:16px}
+header{padding:calc(12px + env(safe-area-inset-top)) 14px 12px;border-radius:0 0 22px 22px;gap:10px}
+header .hd{display:flex;align-items:center;gap:10px;min-width:0}
+header .hd b{font-size:18px}
+#who{font-size:15px;color:#ffe5b7;font-weight:800;display:flex;align-items:center}
+#shiftSt{display:block;font-size:12px;color:#ddc9ad;margin-top:2px}
+main{padding:12px 12px 8px}
+#caisse.card{background:linear-gradient(135deg,#fff7e8,#fffdf9);border:1px solid var(--gold)}
+.nav{position:fixed;inset:auto 0 0 0;z-index:50;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(57,37,24,.08)}
+.nav button{position:relative;border:0;background:none;border-radius:14px;padding:6px 2px 4px;font:inherit;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px}
+.nav button .ic{font-size:23px;line-height:1}.nav button .tx{font-size:12px;font-weight:800}
+.nav button.on{background:var(--dark);color:#ffe5b7}
+.nav .nb{position:absolute;top:2px;inset-inline-start:calc(50% + 8px);background:var(--red);color:#fff;border-radius:999px;font-size:11px;min-width:19px;height:19px;line-height:19px;padding:0 4px;font-weight:800}
+.bar{bottom:calc(66px + env(safe-area-inset-bottom));padding:8px 12px;border-top:1px solid var(--line);box-shadow:0 -3px 12px rgba(57,37,24,.08);z-index:49}
+.sec-h{font-size:17px;font-weight:800;color:var(--dark);margin:2px 2px 2px}
+.sec-s{font-size:13px;color:var(--muted);margin:0 2px 10px;line-height:1.6}
+.legend{gap:6px;margin:0 0 10px}.legend span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-weight:700}
+.fg{grid-template-columns:repeat(3,1fr);gap:10px}
+.ft{border-radius:18px;padding:12px 6px;min-height:118px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 2px 6px rgba(57,37,24,.06)}
+.ft .fn{font-size:34px}.ft .fs{font-size:13px}.ft .fa{font-size:13px}.ft .fo{font-size:12px}.ft .fb{font-size:18px}
+.tg{grid-template-columns:repeat(4,1fr);gap:10px}.tg button{min-height:62px;font-size:22px;border-radius:14px;border-width:2px}
+.step{display:flex;align-items:center;gap:8px;font-weight:800;margin:12px 2px 6px;color:var(--dark)}
+.step i{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--dark);color:#ffe5b7;display:grid;place-items:center;font-size:13px}
+.cats{grid-template-columns:repeat(3,1fr);gap:8px}.cats button{min-height:48px;font-size:14px}
+.q button{width:46px;height:46px;font-size:24px}
+.card{border-radius:16px;padding:14px}
+.amw .amc{border-radius:24px}.amw .srow{padding:12px 0}
+.amw .btn{min-height:52px;font-size:16px}.amw .btn.sm{min-height:46px;font-size:14px}
+.amw .grptt{font-weight:800;color:var(--brown);font-size:13px;margin:10px 0 2px;text-align:start}
 </style>
 </head>
 <body>
-<header><div><b>☕ Almas</b><small id="who">السيرفور</small></div><button id="cfg" class="hide" aria-label="إعدادات">⚙️</button></header>
+<header><div class="hd"><div><b>☕ Almas</b><span id="who">السيرفور</span><span id="shiftSt"></span></div></div><button id="cfg" class="hide" aria-label="إعدادات">⚙️</button></header>
 <main>
 <div id="login" class="card">
   <b>دخول السيرفور</b>
@@ -84,18 +115,20 @@ main{max-width:640px;margin:auto;padding:12px}
   <div id="work" class="hide">
     <div class="card hide" id="nbn"><div class="row"><div class="grow"><b>🔔 فعّل الإشعارات</b><div class="mute">باش يوصلك تنبيه كي طاولة تنادي ولا تجي كوموند، حتى كان التطبيق مسكّر</div></div><button class="btn gold sm" id="nbnGo" style="width:auto;margin:0;padding:0 14px">فعّل</button></div></div>
     <div class="card" id="caisse"></div>
-    <div class="tabs"><button id="tFloor" class="on">الطواول</button><button id="tNew">كوموند جديدة</button><button id="tCust">الحرفاء<span class="nb hide" id="nbC">0</span></button><button id="tMine">متاعي</button></div>
-    <section id="vFloor"><div class="legend"><span><i style="background:#28784c"></i>فارغة ونظيفة</span><span><i style="background:#b9443b"></i>فيها كوموندات</span><span><i style="background:#2a62b8"></i>تحتاج نظافة</span><span>⭐ طاولتي</span></div><div class="fg" id="floor"></div></section>
+    <section id="vFloor"><div class="sec-h">🪑 الطواول</div><div class="sec-s">اضغط على طاولة باش تشوف الكوموندات متاعها ولا تخلّص.</div><div class="legend"><span><i style="background:#28784c"></i>فارغة ونظيفة</span><span><i style="background:#b9443b"></i>فيها كوموندات</span><span><i style="background:#2a62b8"></i>تحتاج نظافة</span><span>⭐ طاولتي</span></div><div class="fg" id="floor"></div></section>
     <section id="vNew" class="hide">
-      <div class="mute">اختار الطاولة</div><div class="tg" id="tg"></div>
+      <div class="sec-h">➕ كوموند جديدة</div>
+      <div class="step"><i>1</i>اختار الطاولة</div><div class="tg" id="tg"></div>
+      <div class="step"><i>2</i>زيد الأصناف</div>
       <div class="cats" id="cats"></div><div id="items"></div>
       <div class="card" id="cartBox"><b>الكوموند</b><div id="cart"></div><div class="tot"><span>المجموع</span><span id="cartSum">0.000 د.ت</span></div></div>
     </section>
-    <section id="vCust" class="hide"><div class="mute" style="margin-bottom:6px">كل كوموندات الحرفاء (QR، emporter، ليفريزون…). تنجم تخلّص وتتقيّد بإسمك.</div><div id="cust"></div></section>
-    <section id="vMine" class="hide"><div id="inbox"></div><div id="mineColl"></div><div id="mine"></div></section>
+    <section id="vCust" class="hide"><div class="sec-h">🧾 كوموندات الحرفاء</div><div class="sec-s">الكوموندات الجاية من QR (طاولات، emporter، ليفريزون). كي تخلّص على حريف، الفلوس تتقيّد بإسمك.</div><div id="cust"></div></section>
+    <section id="vMine" class="hide"><div class="sec-h">👤 متاعي</div><div class="sec-s">الرسائل، شنوّة خلّصت، وكوموندات الي بعثتهم.</div><div id="inbox"></div><div id="mineColl"></div><div id="mine"></div></section>
   </div>
 </div>
 </main>
+<nav class="nav hide" id="nav"><button id="tFloor" class="on"><span class="ic">🪑</span><span class="tx">الطواول</span></button><button id="tNew"><span class="ic">➕</span><span class="tx">كوموند</span></button><button id="tCust"><span class="ic">🧾</span><span class="tx">الحرفاء</span><span class="nb hide" id="nbC">0</span></button><button id="tMine"><span class="ic">👤</span><span class="tx">متاعي</span></button></nav>
 <div class="bar hide" id="bar"><div class="in"><button class="btn" id="send" disabled>ابعث الكوموند</button></div></div>
 <script>
 const SB_URL='https://rxgjfaolfznnvkqzounv.supabase.co';
@@ -151,11 +184,16 @@ async function login(name,pin,silent){
   try{
     const s=await rpc('sv_state',{p_name:name,p_pin:pin});
     me={name,pin};localStorage.setItem(LS,JSON.stringify(me));
-    $('login').classList.add('hide');$('app').classList.remove('hide');$('cfg').classList.remove('hide');$('who').textContent=name;
+    $('login').classList.add('hide');$('app').classList.remove('hide');$('cfg').classList.remove('hide');$('who').textContent=name;loadMyPhoto();
     applyState(s);startTimers();ensurePush(true);
   }catch(e){if(!silent)toast(/function|sv_state|schema/i.test(e.message)?'خطأ: شغّل sv-v2.sql في Supabase':'الإسم أو الكود غالط')}
 }
 $('lGo').onclick=()=>login($('lN').value.trim(),$('lC').value.trim());
+let myPhoto=null;
+function drawWho(){const w=$('who');w.textContent='';if(myPhoto){const i=new Image();i.src=myPhoto;i.alt='';i.style.cssText='width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-inline-end:6px';w.appendChild(i)}w.appendChild(document.createTextNode(me?me.name:'السيرفور'))}
+async function loadMyPhoto(){try{myPhoto=await rpc('sv_get_photo',A())||null}catch(e){myPhoto=null}drawWho()}
+function shrinkPhoto(file){return new Promise((ok,ko)=>{const fr=new FileReader();fr.onerror=()=>ko();fr.onload=()=>{const im=new Image();im.onerror=()=>ko();im.onload=()=>{const S=256,c=document.createElement('canvas');c.width=c.height=S;const m=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);ok(c.toDataURL('image/jpeg',.72))};im.src=fr.result};fr.readAsDataURL(file)})}
+function pickPhoto(){return new Promise(res=>{const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return res();try{const u=await shrinkPhoto(f);await rpc('sv_set_photo',{...A(),p_photo:u});myPhoto=u;drawWho();toast('📷 تسجّلت تصويرتك ✅')}catch(e){toast('ما تسجّلتش التصويرة')}res()};inp.click()})}
 async function logout(){
   try{const reg=await swReg(),sub=reg&&await reg.pushManager.getSubscription();if(sub)await rpc('sv_drop_push',{...A(),p_endpoint:sub.endpoint})}catch(e){}
   localStorage.removeItem(LS);location.reload();
@@ -165,10 +203,10 @@ async function logout(){
 function applyState(s){
   st=s;drift=Date.parse(s.now)-Date.now();
   const open=isOpen();
-  $('work').classList.toggle('hide',!open);$('closedBox').classList.toggle('hide',open);
+  $('work').classList.toggle('hide',!open);$('closedBox').classList.toggle('hide',open);$('nav').classList.toggle('hide',!open);$('shiftSt').textContent=open&&st.shift?'🟢 وردية محلولة من '+hhmm(st.shift.started_at):'🔒 الوردية مسكّرة';
   if(!open){
     if(prevOpen===true){cart={};table=null;notify('🔒 الوردية تسكّرت. تنجم تشوف حسابك')}
-    prevOpen=false;$('bar').classList.add('hide');drawClosed();return;
+    prevOpen=false;$('bar').classList.add('hide');$('nav').classList.add('hide');drawClosed();return;
   }
   if(prevOpen===false){notify('✅ الوردية تحلّت — تنجم تخدم')}
   const first=prevOpen!==true;prevOpen=true;
@@ -227,6 +265,7 @@ function drawTables(){
 }
 /* طاولة عند سيرفور آخر : نطلب التأكيد قبل ما نستلموها */
 async function ensureTable(no){
+  if(isCaisse(no)){toast('🖥 هذي الطاولة عند الكاسة — ما تنجمش تزيد عليها');return false}
   const o=owners()[no];if(!o||o.mine)return true;
   if(!await askYN('طاولة '+no,'هذي الطاولة عند <b>'+safe(o.name)+'</b>. تحب تستلمها؟','استلم'))return false;
   try{await rpc('sv_take_table',{...A(),p_table:no});toast('استلمت طاولة '+no+' ✅');await tick();return true}catch(e){toast(e.message);stopIfClosed(e);return false}
@@ -307,7 +346,7 @@ function drawCust(){
       +(o.note&&o.table_no<100?`<div class="mute">📝 ${safe(o.note)}</div>`:'')
       +(o.loy>0?`<div class="mute">🎁 خصم الوفاء: -${money(o.loy)}</div>`:'')
       +`<div class="tot"><span>${money(due)}</span><span class="mute" style="font-weight:600">الزيادات و frais تتحسب كان لزم</span></div>`
-      +(canPay?`<button class="btn gold sm" data-a="pay" data-id="${safe(o.id)}">💰 خلّصت الحريف</button>`:'')
+      +(canPay?`<button class="btn gold sm" data-a="pay" data-id="${safe(o.id)}">💰 خلّصت على الحريف</button>`:'')
       +((!o.mine&&!(o.owner_name&&o.locked))?`<button class="btn light sm" data-a="claim" data-id="${safe(o.id)}">${o.owner_name?'استلم من '+safe(o.owner_name):'خذها عليا'}</button>`:'')+(o.owner_name&&!o.mine&&o.locked?`<div class="mute" style="margin-top:6px">🔒 محجوزة عند ${safe(o.owner_name)} — ما تنجمش تخلّص عليها</div>`:'')+(o.table_no<100?`<button class="btn light sm" data-a="open" data-id="${safe(o.id)}">🪑 شوف الطاولة ${o.table_no}</button>`:'')+(o.mine?`<div class="row2"><button class="btn light sm" data-a="lock" data-id="${safe(o.id)}">${o.locked?'🔓 فكّ الحجز':'🔒 احجزها'}</button><button class="btn light sm" data-a="send" data-id="${safe(o.id)}">🔁 ابعث</button><button class="btn light sm" data-a="cancel" data-id="${safe(o.id)}">❌ إلغاء</button></div>`:'')+`</div>`;
   };
   let h='';
@@ -379,14 +418,16 @@ async function openTable(no){
     return '<div class="srow"><div class="row"><b class="grow">📲 حريف · '+(stl[o.status]||o.status)+(o.bill?' · 🧾 الحساب':'')+'</b><b>'+money(dd)+'</b></div>'
     +(o.items||[]).map(x=>'<div>'+safe(x.name)+' × '+x.q+'</div>').join('')
     +(o.loy>0?'<div class="mute">🎁 خصم الوفاء -'+money(o.loy)+'</div>':'')
-    +'<div class="row2"><button class="btn gold sm" data-a="cpay" data-i="'+i+'"'+(blocked?' disabled':'')+'>'+(blocked?'🔒 محجوزة':'💰 خلّصت الحريف')+'</button><button class="btn light sm" data-a="ccancel" data-i="'+i+'">❌ إلغاء</button></div></div>'}).join('');
+    +'<div class="row2"><button class="btn gold sm" data-a="cpay" data-i="'+i+'"'+(blocked?' disabled':'')+'>'+(blocked?'🔒 محجوزة':'💰 خلّصت على الحريف')+'</button><button class="btn light sm" data-a="ccancel" data-i="'+i+'">❌ إلغاء</button></div></div>'}).join('');
   h+=sf.map((o,i)=>{const dd=Math.max(0,o.total-o.paid);
     return '<div class="srow"><div class="row"><b class="grow">🧑‍🍳 '+(o.mine?'كوموندي':safe(o.by))+'</b><b>'+money(dd)+'</b></div>'
     +(o.items||[]).map(x=>'<div>'+safe(x.name)+' × '+(x.q||x.qty||1)+'</div>').join('')
     +(o.paid>0?'<div class="mute">مخلّص '+money(o.paid)+' من '+money(o.total)+'</div>':'')
     +'<div class="row2">'+(dd>0?'<button class="btn gold sm" data-a="spay" data-i="'+i+'"'+(blocked&&!o.mine?' disabled':'')+'>'+(blocked&&!o.mine?'🔒 محجوزة':'💰 خلّص')+'</button>':'')+'<button class="btn light sm" data-a="scancel" data-i="'+i+'">❌ إلغاء</button></div></div>'}).join('');
-  if(!cu.length&&!sf.length)h+='<div class="srow mute" style="text-align:center">فارغة — ما فيها حتى كوموند</div>';
-  else h+='<div class="tot"><span>الباقي</span><span>'+money(due)+'</span></div>';
+  const ci=d.caisse_items||[],cit=ci.reduce((a,x)=>a+(Number(x.p)||0)*(Number(x.q)||1),0);
+  if(ci.length)h+='<div class="srow"><div class="row"><b class="grow">🖥 من الكاسة</b><b>'+money(cit)+'</b></div>'+ci.map(x=>'<div>'+safe(x.name)+' × '+(x.q||1)+'</div>').join('')+'<div class="mute">يتخلّص في الكاسة</div></div>';
+  if(!cu.length&&!sf.length&&!ci.length)h+='<div class="srow mute" style="text-align:center">فارغة — ما فيها حتى كوموند</div>';
+  else h+='<div class="tot"><span>الباقي</span><span>'+money(due+cit)+'</span></div>';
   h+='<button class="btn gold" data-a="new">➕ كوموند جديدة للطاولة</button>';
   if(!ow||!ow.mine)h+=blocked?'<div class="mute" style="margin:8px 0">🔒 الطاولة محجوزة عند '+safe(ow.name)+' — هو اللي يبعثهالك</div>':'<button class="btn light" data-a="take">🙋 '+(ow?'استلم الطاولة من '+safe(ow.name):'خذها عليا')+'</button>';
   else h+='<div class="row2"><button class="btn light sm" data-a="lock">'+(ow.locked?'🔓 فكّ الحجز':'🔒 احجزها (متاعي برك)')+'</button><button class="btn light sm" data-a="send">🔁 ابعثها لسيرفور</button></div>';
@@ -438,7 +479,9 @@ async function loadInbox(){
 
 /* ===== الطواول ===== */
 const fmtAge=ms=>{const m=Math.max(0,Math.floor(ms/6e4));return m<60?m+' دق':Math.floor(m/60)+'س'+String(m%60).padStart(2,'0')};
-const LBL={free:'فارغة ونظيفة',busy:'فيها كوموندات',dirty:'تحتاج نظافة'};
+const LBL={free:'فارغة ونظيفة',busy:'فيها كوموندات',dirty:'تحتاج نظافة',caisse:'🖥 عند الكاسة'};
+const isCaisse=no=>!!(floor.find(t=>t.no===no)||{}).caisse;
+const callMine=t=>!!t.call_at&&(!t.call_to||(st&&t.call_to===st.staff_id));
 let notified=new Set(),first=true;try{notified=new Set(JSON.parse(sessionStorage.getItem('almas_nt')||'[]'));first=!notified.size}catch(e){}
 function ding(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(()=>{o.frequency.value=660},150);setTimeout(()=>{o.stop();a.close()},350)}catch(e){}if(navigator.vibrate)navigator.vibrate([200,100,200])}
 function notify(msg){
@@ -457,8 +500,10 @@ function pushAlerts(ev){
 function alerts(){
   const ev=[];
   floor.forEach(t=>{
+    if(t.call_at&&t.call_to&&st&&t.call_to===st.staff_id)ev.push(['call:'+t.no+':'+t.call_at,'🔔 طاولة '+t.no+' تناديك إنت',1]);   // الحريف اختارك بالاسم
+    if(t.caisse)return;   // الطاولة عند الكاسة : ما يوصل حتى تنبيه للسيرفور
     if(!mineOrFree(t.no))return;   // التنبيه يوصل برك للسيرفور المسؤول عن الطاولة
-    if(t.call_at)ev.push(['call:'+t.no+':'+t.call_at,'🔔 طاولة '+t.no+' تنادي',1]);
+    if(t.call_at&&!t.call_to)ev.push(['call:'+t.no+':'+t.call_at,'🔔 طاولة '+t.no+' تنادي',1]);
     if(t.bill)ev.push(['bill:'+t.no,'🧾 طاولة '+t.no+' تطلب الحساب',1]);
     if(t.new_orders>0)ev.push(['new:'+t.no+':'+t.new_orders,'🆕 كوموند جديدة من طاولة '+t.no,1]);
     if(t.state==='dirty')ev.push(['dirty:'+t.no+':'+t.dirty_since,'✨ طاولة '+t.no+' تحتاج نظافة',1]);
@@ -476,8 +521,8 @@ function drawFloor(){
     return `<div class="ft ${t.state}${late?' late':''}${o?(o.mine?' mine':' other'):''}" data-n="${t.no}"><div class="fn">${t.no}</div><div class="fs">${LBL[t.state]||''}</div>`
       +`<div class="fo">${o?(o.mine?'⭐ طاولتي':'👤 '+safe(o.name))+(o.locked?' 🔒':''):''}</div>`
       +(t.state==='busy'&&t.since?`<div class="fa">${late?'⏰ ':'⏱ '}${fmtAge(age)}</div>`:'')
-      +`<div class="fb">${t.call_at?'🔔':''}${t.bill?'🧾':''}${t.new_orders>0?'🆕'+t.new_orders:''}</div>`
-      +(t.state==='dirty'&&(!o||o.mine)?`<button class="btn" data-clean="${t.no}">✨ نظّفتها</button>`:'')+`</div>`}).join('')||'<div class="card mute">ما فما حتى طاولة</div>';
+      +`<div class="fb">${callMine(t)?'🔔':''}${t.bill?'🧾':''}${t.new_orders>0?'🆕'+t.new_orders:''}</div>`
+      +(t.state==='dirty'&&(!o||o.mine)&&!t.caisse?`<button class="btn" data-clean="${t.no}">✨ نظّفتها</button>`:'')+`</div>`}).join('')||'<div class="card mute">ما فما حتى طاولة</div>';
 }
 async function loadFloor(){
   if(!me||!isOpen())return;
@@ -491,6 +536,7 @@ $('floor').onclick=async e=>{
   if(c){try{await rpc('staff_clean_table',{...A(),p_no:Number(c.dataset.clean)});toast('✨ تنظّفت');loadFloor()}catch(x){toast('ما تسجّلش. عاود جرّب');stopIfClosed(x)}return}
   const t=e.target.closest('[data-n]');if(!t)return;
   const no=Number(t.dataset.n);
+  if(isCaisse(no))return toast('🖥 هذي الطاولة عند الكاسة');
   openTable(no);
 };
 
@@ -552,12 +598,13 @@ function openSettings(){
       else if(perm==='denied')nt='<b>🔔 الإشعارات</b><div class="red">محظورة. حلّها من إعدادات التليفون ← الإشعارات ← Almas (ولا إعدادات المتصفح).</div>';
       else if(perm==='granted'&&sub)nt='<div class="green"><b>✅ الإشعارات مفعّلة</b></div><button class="btn light sm" data-a="test">🔔 جرّب إشعار</button>';
       else nt='<b>🔔 الإشعارات</b><div class="mute">فعّلها باش يوصلك تنبيه حتى كان التطبيق مسكّر</div><button class="btn gold sm" data-a="notif">🔔 فعّل الإشعارات</button>';
-      box.innerHTML='<div class="srow">'+ins+'</div><div class="srow">'+nt+'</div><div class="srow"><b>👤 '+safe(me.name)+'</b><button class="btn light sm" data-a="out">خروج من الحساب</button></div>';
+      box.innerHTML='<div class="srow">'+ins+'</div><div class="srow">'+nt+'</div><div class="srow"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">'+(myPhoto?'<img src="'+myPhoto+'" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)">':'<div style="width:56px;height:56px;border-radius:50%;background:#e9dfd1;display:grid;place-items:center;font-size:26px">🧑‍🍳</div>')+'<div class="grow"><b>👤 '+safe(me.name)+'</b><div class="mute">الحرفاء يشوفو تصويرتك وإسمك كي يعيّطو للسيرفور</div></div></div><button class="btn light sm" data-a="photo">📷 '+(myPhoto?'بدّل تصويرتي':'زيد تصويرتي')+'</button><button class="btn light sm" data-a="out">خروج من الحساب</button></div>';
       box.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
         const a=b.dataset.a;
         if(a==='install'&&installEv){installEv.prompt();try{await installEv.userChoice}catch(e){}installEv=null}
         if(a==='notif')await ensurePush(false);
         if(a==='test'){const reg=await swReg();if(reg)reg.showNotification('Almas ✅',{body:'الإشعارات تخدم',icon:'./icon-192.png',badge:'./icon-192.png',vibrate:[200,100,200],tag:'almas-test',data:{url:'./serveur.html'}});else toast('ما تخدمش')}
+        if(a==='photo'){await pickPhoto();draw();return}
         if(a==='out'){done(null);logout();return}
         draw();
       });
