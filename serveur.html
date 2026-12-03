@@ -424,10 +424,10 @@ async function openTable(no){
     +(o.items||[]).map(x=>'<div>'+safe(x.name)+' × '+(x.q||x.qty||1)+'</div>').join('')
     +(o.paid>0?'<div class="mute">مخلّص '+money(o.paid)+' من '+money(o.total)+'</div>':'')
     +'<div class="row2">'+(dd>0?'<button class="btn gold sm" data-a="spay" data-i="'+i+'"'+(blocked&&!o.mine?' disabled':'')+'>'+(blocked&&!o.mine?'🔒 محجوزة':'💰 خلّص')+'</button>':'')+'<button class="btn light sm" data-a="scancel" data-i="'+i+'">❌ إلغاء</button></div></div>'}).join('');
-  const ci=d.caisse_items||[],cit=ci.reduce((a,x)=>a+(Number(x.p)||0)*(Number(x.q)||1),0);
-  if(ci.length)h+='<div class="srow"><div class="row"><b class="grow">🖥 من الكاسة</b><b>'+money(cit)+'</b></div>'+ci.map(x=>'<div>'+safe(x.name)+' × '+(x.q||1)+'</div>').join('')+'<div class="mute">يتخلّص في الكاسة</div></div>';
+  const cp=d.caisse_paid,ci=d.caisse_items||[],cit=ci.reduce((a,x)=>a+(Number(x.p)||0)*(Number(x.q)||1),0);
+  if(ci.length)h+='<div class="srow"><div class="row"><b class="grow">🖥 أرتيكلات الكاسة</b><b>'+money(cit)+'</b></div>'+ci.map(x=>'<div>'+safe(x.name)+' × '+(x.q||1)+'</div>').join('')+(cp?'<div class="green" style="font-weight:800;margin-top:6px">✅ تخلّصت ('+safe(cp.by)+' · '+money(cp.amount)+') — تستنى تسجيل الكاسة</div>':'<button class="btn gold sm" data-a="kpay"'+(blocked?' disabled':'')+'>'+(blocked?'🔒 محجوزة':'💰 خلّصت على الحريف · '+money(cit))+'</button>')+'</div>';
   if(!cu.length&&!sf.length&&!ci.length)h+='<div class="srow mute" style="text-align:center">فارغة — ما فيها حتى كوموند</div>';
-  else h+='<div class="tot"><span>الباقي</span><span>'+money(due+cit)+'</span></div>';
+  else h+='<div class="tot"><span>الباقي</span><span>'+money(due+(cp?0:cit))+'</span></div>';
   h+='<button class="btn gold" data-a="new">➕ كوموند جديدة للطاولة</button>';
   if(!ow||!ow.mine)h+=blocked?'<div class="mute" style="margin:8px 0">🔒 الطاولة محجوزة عند '+safe(ow.name)+' — هو اللي يبعثهالك</div>':'<button class="btn light" data-a="take">🙋 '+(ow?'استلم الطاولة من '+safe(ow.name):'خذها عليا')+'</button>';
   else h+='<div class="row2"><button class="btn light sm" data-a="lock">'+(ow.locked?'🔓 فكّ الحجز':'🔒 احجزها (متاعي برك)')+'</button><button class="btn light sm" data-a="send">🔁 ابعثها لسيرفور</button></div>';
@@ -442,6 +442,10 @@ async function openTable(no){
       if(a==='close')return done(null);
       if(a==='new'){if(await ensureTable(no)){done(null);table=no;drawTables();upd();showTab('New')}return}
       if(a==='take'){try{await rpc('sv_take_table',{...A(),p_table:no});toast('استلمت طاولة '+no+' ✅');await tick();redo()}catch(x){toast(x.message);stopIfClosed(x)}return}
+      if(a==='kpay'){
+        if(ow&&!ow.mine&&!await askYN('💰 طاولة '+no,'هذي عند <b>'+safe(ow.name)+'</b>. الفلوس تتسجّل في <b>حسابك</b> و'+safe(ow.name)+' يتعلم.','كمّل'))return;
+        if(!await askYN('💰 طاولة '+no,'خلّصت <b>'+money(cit)+'</b> على أرتيكلات الكاسة؟ الفلوس تتحسب في حسابك.','خلّصت'))return;
+        try{await rpc('sv_collect_caisse',{...A(),p_table:no});toast('تسجّل الخلاص بإسمك ✅');await tick();redo()}catch(x){toast('ما تسجّلش: '+x.message);stopIfClosed(x)}return}
       if(a==='lock'){if(await doLock('table',String(no),!ow.locked))redo();return}
       if(a==='send'){if(await doTransfer('table',String(no),'طاولة '+no))done(null);return}
       if(a==='tcancel'){await doCancelReq('table',String(no),'طاولة '+no+' كاملة');return}
