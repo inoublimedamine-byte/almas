@@ -2243,8 +2243,8 @@
     const $ = id => document.getElementById(id);
     const sec = $('settings'), startEl = $('start');
     if (!sec || !startEl) return;
-    const DEF = () => ({ on: true, tva: 7, incl: true, tax: 0, cap: 0, ch: [{ id: 'c1', n: 'كراء', m: 0 }, { id: 'c2', n: 'كهرباء', m: 0 }, { id: 'c3', n: 'ماء', m: 0 }, { id: 'c4', n: 'خلاص العمال', m: 0 }] });
-    const PF = () => { const s = db.settings; if (!s.pf || typeof s.pf !== 'object') s.pf = DEF(); if (!Array.isArray(s.pf.ch)) s.pf.ch = DEF().ch; return s.pf; };
+    const DEF = () => ({ on: true, tva: 19, incl: true, tax: 0, cap: 0, ch: [{ id: 'c1', n: 'كراء', m: 0 }, { id: 'c2', n: 'كهرباء', m: 0 }, { id: 'c3', n: 'ماء', m: 0 }, { id: 'c4', n: 'خلاص العمال', m: 0 }] });
+    const PF = () => { const s = db.settings; if (!s.pf || typeof s.pf !== 'object') s.pf = DEF(); if (!Array.isArray(s.pf.ch)) s.pf.ch = DEF().ch; if (s.pf.tva === 7 && !s.pf.tvaUser) s.pf.tva = 19; return s.pf; };
     const num = v => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
     const p2 = n => String(n).padStart(2, '0');
 
@@ -2382,7 +2382,7 @@
     $('pfOn').onchange = e => { PF().on = e.target.checked; save(); };
     $('pfIncl').onchange = e => { PF().incl = e.target.checked; save(); };
     $('pfCap').onchange = e => { PF().cap = Math.max(0, num(e.target.value)); save(); };
-    $('pfTva').onchange = e => { PF().tva = Math.max(0, num(e.target.value)); save(); };
+    $('pfTva').onchange = e => { PF().tva = Math.max(0, num(e.target.value)); PF().tvaUser = true; save(); };
     $('pfTax').onchange = e => { PF().tax = Math.min(100, Math.max(0, num(e.target.value))); save(); };
     $('pfAdd').onclick = () => { PF().ch.push({ id: uid(), n: 'فاتورة', m: 0 }); persist(); $('pfCh').innerHTML = chHtml(); };
     $('pfCh').addEventListener('change', e => { const t = e.target, pf = PF(); const n = t.dataset.n, m = t.dataset.m; if (n) { const c = pf.ch.find(x => x.id === n); if (c) c.n = t.value.trim() || 'فاتورة'; } if (m) { const c = pf.ch.find(x => x.id === m); if (c) c.m = Math.max(0, num(t.value)); } persist(); });
@@ -2391,4 +2391,109 @@
     const rs0 = window.renderSettings; if (typeof rs0 === 'function') window.renderSettings = function () { const r = rs0.apply(this, arguments); try { fill(); } catch (_) {} return r; };
     setTimeout(() => { try { fill(); } catch (_) {} }, 600);
   } catch (e) { console.error('pf', e); }
+})();
+
+// ===================== 🖥 شاشات الرئيسية (terminal) : الطواول · الليفريزون · السيرفورات — 5 سطور، تتوسّع، والسطر يهزّك للـ action =====================
+(function () {
+  try {
+    const $ = id => document.getElementById(id), startEl = $('start');
+    if (!startEl || !startEl.querySelector('.start-choices')) return;
+    const sb = () => window.almasSb || null;
+    const num = v => Number(v) || 0;
+    const hm = ms => { const d = new Date(ms); return isNaN(d) ? '--:--' : d.toLocaleTimeString('fr-TN', { hour: '2-digit', minute: '2-digit' }); };
+    document.head.insertAdjacentHTML('beforeend', '<style>' +
+      '.start-choices{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}.start-choice{padding:10px 8px!important;min-height:0!important}.start-choice .choice-icon{font-size:26px!important;margin:0 0 2px!important}.start-choice strong{font-size:14px!important}.start-choice small{display:none!important}' +
+      '.tmn{background:#fffdf8;border:1px solid var(--line,#e7dfd2);border-radius:14px;margin:10px 0 0;overflow:hidden}.tmh{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#392518;color:#ffe5b7;font-weight:800;font-size:14px}.tmh span{flex:1}.tmc{font-size:11px;font-weight:700;background:#ffffff26;border-radius:10px;padding:2px 9px}' +
+      '.tmr{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line,#efe7da);font:12px monospace,Tahoma;cursor:pointer}.tmr:active{background:#f3e9d6}.tmr .t{color:#8a7a68}.tmr .x{color:#7a6a5a;font-size:11px}' +
+      '.tmd{grid-column:1/-1;font:11px Tahoma,sans-serif;color:#7a6a5a;line-height:1.6;padding-inline-start:50px}.tmr.ex{grid-template-columns:42px minmax(0,1fr) auto}' +
+      '.tmr .ok{color:#1d7a46}.tmr .no{color:#b3261e}.tmr .wa{color:#9a6a00}.tme{padding:14px;text-align:center;color:#8a7a68;font-size:12px}' +
+      '.tmf{display:block;width:100%;padding:9px;border:0;background:none;color:#173f82;font:700 13px inherit;cursor:pointer}</style>');
+    const defs = { T: { ic: '🪑', t: 'الطواول' }, L: { ic: '🛵', t: 'ليفريزون' }, S: { ic: '👤', t: 'سيرفورات' } };
+    const st = { T: { open: false, rows: [], cnt: '' }, L: { open: false, rows: [], cnt: '' }, S: { open: false, rows: [], cnt: '' } };
+    startEl.querySelector('.start-choices').insertAdjacentHTML('afterend', '<div id="tmHome">' + Object.keys(defs).map(k => '<div class="tmn" id="tm' + k + '"><div class="tmh"><span>' + defs[k].ic + ' ' + defs[k].t + '</span><b class="tmc"></b></div><div class="tmb"></div><button class="tmf" type="button"></button></div>').join('') + '</div>');
+    function draw(k) {
+      const box = $('tm' + k), s = st[k], rows = s.rows, show = s.open ? rows.slice(0, 30) : rows.slice(0, 5);
+      box.querySelector('.tmc').textContent = s.cnt;
+      box.querySelector('.tmb').innerHTML = show.length ? show.map((r, i) => '<div class="tmr" data-i="' + i + '"><span class="t">' + hm(r.at) + '</span><span>' + safe(r.txt) + (r.x ? ' <span class="x">' + safe(r.x) + '</span>' : '') + '</span><span class="' + (r.cls || '') + '">' + safe(r.right || '') + '</span>' + (s.open && r.det ? '<div class="tmd">' + safe(r.det) + '</div>' : '') + '</div>').join('') : '<div class="tme">ما فما عمليات توّا</div>';
+      const b = box.querySelector('.tmf'); b.style.display = rows.length > 5 ? '' : 'none'; b.textContent = s.open ? '▲ صغّر' : '▼ كل العمليات والتفاصيل (' + rows.length + ')';
+    }
+    Object.keys(defs).forEach(k => {
+      const box = $('tm' + k);
+      box.querySelector('.tmf').onclick = () => { st[k].open = !st[k].open; draw(k); };
+      box.querySelector('.tmb').addEventListener('click', e => { const r = e.target.closest('.tmr'); if (!r) return; const x = (st[k].open ? st[k].rows.slice(0, 30) : st[k].rows.slice(0, 5))[+r.dataset.i]; if (x && x.act) { try { x.act(); } catch (er) { console.error(er); } } });
+    });
+    const goTable = id => { navigate('tables'); if (db.tables.some(t => t.id === id)) openTable(id); };
+
+    // ---- الطواول (من الكاسة)
+    function tables() {
+      const rows = [];
+      (db.tables || []).forEach(t => { if (t.items && t.items.length) { const tot = t.items.reduce((a, c) => a + c.price * c.q, 0); rows.push({ at: t.since || Date.now(), txt: tl(t.id), x: '· ' + t.items.reduce((a, c) => a + c.q, 0) + ' أرتيكل', right: money(tot), cls: 'wa', det: t.items.map(c => c.name + ' ×' + c.q).join('، ') + (t.since ? ' · مفتوحة من ' + hm(t.since) : ''), act: () => goTable(t.id) }); } });
+      (db.orders || []).filter(o => !o.manual).slice(0, 30).forEach(o => rows.push({ at: Date.parse(o.date), txt: o.customer || 'كوموند', x: o.credit ? '· كريدي' : '', right: money(o.paid), cls: o.paid >= o.total ? 'ok' : 'no', det: (o.items || []).map(c => c.name + ' ×' + c.q).join('، ') + ' · المجموع ' + money(o.total), act: () => ticketOrder(o.id) }));
+      rows.sort((a, b) => b.at - a.at);
+      st.T.rows = rows; st.T.cnt = (db.tables || []).filter(t => t.items && t.items.length).length + ' مفتوحة'; draw('T');
+    }
+
+    // ---- الليفريزون
+    const SM = { nouvelle: ['جديدة', 'wa'], acceptee: ['في التحضير', 'wa'], servie: ['في الطريق', 'wa'], payee: ['تسلّمت', 'ok'], annulee: ['ملغية', 'no'] };
+    const pd = note => { const m = /^🛵 (.+?) \| (.+?)(?:\n([\s\S]*))?$/.exec(note || ''); if (!m) return { name: 'ليفريزون', place: '', addr: '', phone: '' }; const rest = m[3] || '', ph = /^📞 (.+)$/m.exec(rest), ad = /^📍 (.+)$/m.exec(rest); return { place: m[1], name: m[2], phone: ph ? ph[1].trim() : '', addr: ad ? ad[1].replace(/https:\/\/maps\.google\.com\/\S+/, '').trim() : '' }; };
+    async function dvDlg(o) {
+      const d = pd(o.note), s = SM[o.status] || [o.status, ''], lines = ['الحالة: ' + s[0], 'الوقت: ' + hm(o.created_at), 'المجموع: ' + money(num(o.total_millimes) / 1000)];
+      if (d.addr) lines.push('📍 ' + d.addr); if (d.phone) lines.push('📞 ' + d.phone); lines.push('🛵 الليفريور: ' + (o.livreur || 'ما تعيّنش'));
+      const bt = []; if (o.status === 'servie') bt.push({ t: '✅ خلصت من الليفريور', cls: 'gold', v: 'pay' });
+      bt.push({ t: o.livreur ? '🛵 بدّل الليفريور' : '🛵 عيّن الليفريور', v: 'liv' }); if (d.phone) bt.push({ t: '📞 اتصل', v: 'call' }); bt.push({ t: 'سكّر', v: null });
+      const r = await dlg({ title: '🛵 ' + d.name, msg: lines.join('\n'), buttons: bt });
+      if (!r || !r.v) return;
+      if (r.v === 'call') { location.href = 'tel:' + d.phone.replace(/\s/g, ''); return; }
+      if (r.v === 'liv') {
+        let last = ''; try { last = localStorage.getItem('almas_lastlivreur') || ''; } catch (_) {}
+        const q = await dlg({ title: '🛵 الليفريور', msg: 'إسم الليفريور', input: { type: 'text', value: o.livreur || last }, buttons: [{ t: 'تأكيد', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }] });
+        if (!q || q.v !== 'ok') return; const nm = String(q.text || '').trim().slice(0, 40); if (!nm) return;
+        try { localStorage.setItem('almas_lastlivreur', nm); } catch (_) {}
+        const u = await sb().from('orders').update({ livreur: nm }).eq('id', o.id); toast(u.error ? 'ما تسجّلش: ' + u.error.message : '✅ الليفريور ' + nm); refresh(); return;
+      }
+      if (r.v === 'pay') { const u = await sb().from('orders').update({ status: 'payee' }).eq('id', o.id).eq('status', 'servie').select('id'); toast(u.error || !(u.data || []).length ? 'ما تبدلتش الحالة. عاود جرّب' : '✅ خلصت — الوفاء تحسب'); refresh(); }
+    }
+    async function livraison() {
+      if (!sb()) { st.L.rows = []; st.L.cnt = '—'; return draw('L'); }
+      const r = await sb().from('orders').select('id,table_no,status,note,total_millimes,created_at,livreur').like('note', '🛵%').order('created_at', { ascending: false }).limit(30);
+      if (r.error) { st.L.cnt = '—'; return draw('L'); }
+      const L = r.data || [];
+      st.L.rows = L.map(o => {
+        const d = pd(o.note), s = SM[o.status] || [o.status, ''], at = Date.parse(o.created_at);
+        return { at, txt: d.name, x: o.livreur ? '· ' + o.livreur : '', right: s[0], cls: s[1], det: [d.addr && '📍 ' + d.addr, d.phone && '📞 ' + d.phone, money(num(o.total_millimes) / 1000), o.livreur ? '🛵 ' + o.livreur : 'بلا ليفريور'].filter(Boolean).join(' · '),
+          act: () => { if (o.status === 'nouvelle' && $('clO')) $('clO').click(); else if (o.status === 'acceptee' && o.table_no >= 100) goTable(o.table_no); else dvDlg(o); } };
+      });
+      const act = L.filter(o => ['nouvelle', 'acceptee', 'servie'].includes(o.status)).length;
+      st.L.cnt = act + ' جارية'; draw('L');
+      const n = $('clDN'); if (n) { /* العداد متاع الهيدر تديرو cloud.js */ }
+    }
+
+    // ---- السيرفورات
+    const money3 = m => money(num(m) / 1000);
+    function svRow(e) {
+      const at = Date.parse(e.at), tb = e.table_no ? tl(e.table_no) : '', go = () => { if (e.table_no && e.table_no < 100 && /^(pay|lock|unlock|cancel_req|cancel_ok)$/.test(e.kind)) goTable(e.table_no); else if ($('shfGo')) $('shfGo').click(); };
+      const M = {
+        pay: ['خلّص ' + tb, money3(e.amount), 'ok'], handover: ['سلّم للكاسة', money3(e.amount), 'ok'], shift_start: ['بدا الوردية', 'fond ' + money3(e.amount), ''], shift_end: ['سكّر الوردية', e.amount != null ? money3(e.amount) : '', ''],
+        pause_start: ['بدا بوز', e.text ? 'حتى ' + e.text : '', 'wa'], pause_queued: ['طلب بوز (في الدور)', '', 'wa'], pause_end: ['رجع من البوز', '', 'ok'],
+        lock: [tb + ' تسكّرت', '', ''], unlock: [tb + ' تحلّت', '', ''], cancel_req: ['طلب إلغاء ' + tb, '؟', 'no'], cancel_ok: ['إلغاء ' + tb + ' تقبّل', '', '']
+      };
+      const m = M[e.kind] || [e.kind, '', ''];
+      return { at, txt: e.staff || '—', x: '· ' + m[0], right: m[1], cls: m[2], det: [e.to && 'إلى ' + e.to, e.text && e.kind !== 'pause_start' ? e.text : '', hm(at)].filter(Boolean).join(' · '), act: go };
+    }
+    async function servers() {
+      if (!sb()) { st.S.rows = []; st.S.cnt = '—'; return draw('S'); }
+      const [f, l] = await Promise.all([sb().rpc('owner_sv_feed', { p_limit: 40 }), sb().rpc('owner_sv_live')]);
+      st.S.rows = f.error ? [] : (f.data || []).map(svRow);
+      const op = !l.error && l.data && l.data.open ? l.data.open : [];
+      st.S.cnt = f.error ? '—' : op.length + ' شغّالين' + (op.filter(x => x.pause && x.pause.status === 'active').length ? ' · ' + op.filter(x => x.pause && x.pause.status === 'active').length + ' في بوز' : '');
+      draw('S');
+    }
+    let busy = false;
+    async function refresh() { if (busy) return; busy = true; try { tables(); await Promise.all([livraison().catch(() => {}), servers().catch(() => {})]); } finally { busy = false; } }
+    const nav0 = window.navigate; if (typeof nav0 === 'function') window.navigate = function (id) { const r = nav0.apply(this, arguments); if (id === 'start') { try { tables(); refresh(); } catch (_) {} } return r; };
+    ['T', 'L', 'S'].forEach(draw);
+    setTimeout(refresh, 1500);
+    setInterval(() => { if (!document.hidden && startEl.classList.contains('active')) refresh(); }, 15000);
+    window.almasTerminals = refresh;
+  } catch (e) { console.error('tm', e); }
 })();
