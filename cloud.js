@@ -2236,3 +2236,159 @@
     });
   } catch (_) {}
 })();
+
+// ===================== 📈 الربح والجباية : كلفة الأرتيكل · TVA · الفواتير · صافي الربح (يومي / شهري / سنوي) =====================
+(function () {
+  try {
+    const $ = id => document.getElementById(id);
+    const sec = $('settings'), startEl = $('start');
+    if (!sec || !startEl) return;
+    const DEF = () => ({ on: true, tva: 7, incl: true, tax: 0, cap: 0, ch: [{ id: 'c1', n: 'كراء', m: 0 }, { id: 'c2', n: 'كهرباء', m: 0 }, { id: 'c3', n: 'ماء', m: 0 }, { id: 'c4', n: 'خلاص العمال', m: 0 }] });
+    const PF = () => { const s = db.settings; if (!s.pf || typeof s.pf !== 'object') s.pf = DEF(); if (!Array.isArray(s.pf.ch)) s.pf.ch = DEF().ch; return s.pf; };
+    const num = v => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
+    const p2 = n => String(n).padStart(2, '0');
+
+    // ---- كلفة الأرتيكل (من المخزون: سوم الوحدة ÷ عدد الحصص، ولا كلفة تكتبها بيدك، والكومبو = مجموع مكوّناتو)
+    const findItem = it => (db.items || []).find(p => p.id === it.pid) || (db.items || []).find(p => p.name === it.name);
+    function costOf(p) {
+      if (!p) return null;
+      if (Array.isArray(p.combo) && p.combo.length) { let s = 0; p.combo.forEach(k => { const c = costOf((db.items || []).find(x => x.id === k.pid)); if (c != null) s += c * k.q; }); return s > 0 ? s : null; }
+      if (num(p.cost) > 0) return num(p.cost);
+      let s = 0, f = false;
+      (db.stock || []).forEach(x => { if (x.yield > 0 && (x.pids || []).includes(p.id) && num(x.ucost) > 0) { s += x.ucost / x.yield; f = true; } });
+      return f ? s : null;
+    }
+    const autoCost = p => { const c = (() => { const keep = p.cost; delete p.cost; const r = costOf(p); if (keep != null) p.cost = keep; return r; })(); return c; };
+
+    // ---- الحسبة
+    function pfCalc(mode, key) {
+      const pf = PF(), m = d => mode === 'day' ? d === key : String(d).startsWith(key);
+      const orders = (db.orders || []).filter(o => !o.manual && o.day && m(o.day));
+      let sales = 0, cogs = 0; const per = {}, unk = new Set();
+      orders.forEach(o => {
+        sales += num(o.total);
+        (o.items || []).forEach(it => {
+          const p = findItem(it), c = costOf(p), q = num(it.q), k = p ? p.id : 'n:' + it.name;
+          const r = per[k] || (per[k] = { name: (p && p.combo ? '🎁 ' : '') + it.name, q: 0, rev: 0, cost: 0, unk: false });
+          r.q += q; r.rev += num(it.price) * q;
+          if (c == null) { r.unk = true; unk.add(it.name); } else { r.cost += c * q; cogs += c * q; }
+        });
+      });
+      const r = pf.tva / 100; let ht, tvaDue, ttc;
+      if (pf.incl) { ttc = sales; tvaDue = sales * r / (1 + r); ht = sales - tvaDue; } else { ht = sales; tvaDue = sales * r; ttc = sales + tvaDue; }
+      const gross = ht - cogs;
+      let f = 1;
+      if (mode === 'day') { const y = +key.slice(0, 4), mo = +key.slice(5, 7); f = 1 / new Date(y, mo, 0).getDate(); } else if (mode === 'year') f = 12;
+      const ch = pf.ch.map(c => ({ n: c.n, v: num(c.m) * f })), chT = ch.reduce((s, c) => s + c.v, 0);
+      const pre = gross - chT, tax = Math.max(0, pre) * pf.tax / 100, net = pre - tax;
+      const nMonth = mode === 'month' ? net : mode === 'year' ? net / 12 : null;
+      return { mode, key, n: orders.length, sales, ht, tvaDue, ttc, cogs, gross, ch, chT, pre, tax, net, dues: tvaDue + tax, per: Object.values(per), unk: [...unk], pf,
+        roi: pf.cap > 0 ? net / pf.cap * 100 : null, payback: pf.cap > 0 && nMonth > 0 ? pf.cap / nMonth : null,
+        title: (mode === 'day' ? 'يوم ' : mode === 'month' ? 'شهر ' : 'عام ') + key };
+    }
+    const keyNow = mode => { const d = dayKey(); return mode === 'day' ? d : mode === 'month' ? d.slice(0, 7) : d.slice(0, 4); };
+    function keyShift(mode, key, s) {
+      if (mode === 'year') return String(+key + s);
+      if (mode === 'month') { const d = new Date(+key.slice(0, 4), +key.slice(5, 7) - 1 + s, 1); return d.getFullYear() + '-' + p2(d.getMonth() + 1); }
+      const d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() + s); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    }
+    const pc = (a, b) => b > 0 ? Math.round(a / b * 100) + '%' : '—';
+    function lines(D) {   // [label, value, cls]
+      const L = [];
+      L.push(['عدد الكوموندات', String(D.n)]);
+      L.push(['المبيعات (TTC)', money(D.ttc), 'big']);
+      L.push(['− TVA (' + D.pf.tva + '%) للقباضة', money(D.tvaDue)]);
+      L.push(['= المبيعات HT', money(D.ht)]);
+      L.push(['− كلفة المواد', money(D.cogs)]);
+      L.push(['= الربح الخام', money(D.gross), 'big']);
+      D.ch.forEach(c => L.push(['− ' + c.n + ' (' + pc(c.v, D.gross) + ' من الربح الخام)', money(c.v)]));
+      L.push(['= الربح قبل الجباية', money(D.pre)]);
+      if (D.pf.tax > 0) L.push(['− ضريبة على الربح (' + D.pf.tax + '%) للقباضة', money(D.tax)]);
+      L.push(['✅ صافي الربح للباترون', money(D.net), 'big']);
+      L.push(['مستحقّات القباضة (TVA + ضريبة)', money(D.dues)]);
+      if (D.pf.cap > 0) { L.push(['رأس المال', money(D.pf.cap)]); L.push(['مردود رأس المال', D.roi.toFixed(1) + '%']); if (D.payback) L.push(['رأس المال يرجع في', D.payback.toFixed(1) + ' شهر']); }
+      return L;
+    }
+    const body = D => '<h2>' + safe(db.settings.name) + '</h2><div class="c">📈 تيكي الربح · ' + D.title + '</div><hr>' +
+      lines(D).map(([a, b, c]) => '<div class="ln' + (c ? ' ' + c : '') + '"><span>' + a + '</span><span>' + b + '</span></div>').join('') + '<hr>' +
+      (D.unk.length ? '<div class="c">⚠️ ' + D.unk.length + ' أرتيكل بلا كلفة (الربح الخام أكبر من الحقيقة): ' + safe(D.unk.slice(0, 5).join('، ')) + (D.unk.length > 5 ? '…' : '') + '</div>' : '') +
+      '<div class="c">TVA على الأسعار ' + (D.pf.incl ? 'شاملة' : 'غير شاملة') + ' للأداء · حسبة تقديرية</div>';
+    const textOf = D => '📈 ' + db.settings.name + ' · ' + D.title + '\n' + lines(D).map(([a, b]) => a + ': ' + b).join('\n');
+
+    // ---- نافذة التيكي
+    async function pfTicket(mode) {
+      let key = keyNow(mode);
+      for (;;) {
+        const D = pfCalc(mode, key), bt = [{ t: '◀ السابق', v: 'prev' }, { t: 'التالي ▶', v: 'next' }, { t: '🖨 طباعة', cls: 'gold', v: 'print' }, { t: '📈 الأرتيكلات (شكون يربّح)', v: 'items' }, { t: '💲 كلفة الأرتيكلات', v: 'costs' }];
+        if (window.almasTg) bt.push({ t: '📲 ابعث لتيليغرام', v: 'tg' });
+        bt.push({ t: 'سكّر', v: null });
+        const r = await dlg({ title: '📈 ' + D.title, html: '<div class="tk" style="background:#fff;padding:10px;border-radius:10px;max-height:52vh;overflow:auto">' + body(D) + '</div>', buttons: bt });
+        if (!r || !r.v) return;
+        if (r.v === 'prev') key = keyShift(mode, key, -1);
+        else if (r.v === 'next') key = keyShift(mode, key, 1);
+        else if (r.v === 'print') printHtml(body(D));
+        else if (r.v === 'items') await pfItems(D);
+        else if (r.v === 'costs') await pfCosts();
+        else if (r.v === 'tg') { try { await window.almasTg(textOf(D)); toast('📲 تبعث'); } catch (_) { toast('ما تبعثش'); } }
+      }
+    }
+    async function pfItems(D) {
+      const rows = D.per.map(x => Object.assign({}, x, { pr: x.rev - x.cost, mg: x.rev > 0 ? (x.rev - x.cost) / x.rev : 0 }));
+      const row = x => '<div class="ln"><span>' + (x.unk ? '⚠️ ' : '') + safe(x.name) + ' ×' + x.q + '</span><span>' + (x.unk ? money(x.rev) + ' بلا كلفة' : money(x.pr) + ' · ' + Math.round(x.mg * 100) + '%') + '</span></div>';
+      const byPr = rows.filter(x => !x.unk).sort((a, b) => b.pr - a.pr), byQ = rows.slice().sort((a, b) => b.q - a.q);
+      const medQ = byQ.length ? byQ[Math.floor(byQ.length / 3)].q : 0;
+      const weak = rows.filter(x => !x.unk && x.q >= medQ && x.q > 0 && x.mg < 0.3).sort((a, b) => b.q - a.q).slice(0, 6);
+      const h = '<div class="tk" style="background:#fff;padding:10px;border-radius:10px;max-height:52vh;overflow:auto"><div class="c big">💰 الأكثر ربحا</div>' + (byPr.slice(0, 8).map(row).join('') || '<div class="c">ما فما معطيات</div>') +
+        '<hr><div class="c big">🔥 الأكثر بيعا</div>' + (byQ.slice(0, 8).map(row).join('') || '<div class="c">—</div>') +
+        '<hr><div class="c big">🤔 يتباع برشا وربحو شوية (&lt; 30%)</div>' + (weak.map(row).join('') || '<div class="c">ما فما</div>') + '</div>';
+      await dlg({ title: '📈 الأرتيكلات · ' + D.title, html: h, buttons: [{ t: 'رجوع', v: null }] });
+    }
+    async function pfCosts() {
+      const its = (db.items || []).filter(p => !(p.combo && p.combo.length));
+      const rows = its.map(p => { const a = autoCost(p); return '<div class="yrow pfr" data-s="' + safe(p.name.toLowerCase()) + '" style="display:flex;gap:8px;align-items:center;padding:6px 8px"><span style="flex:1;min-width:0"><b>' + safe(p.name) + '</b><br><small>سوم ' + money(p.price) + (a != null ? ' · من المخزون ' + money(a) : ' · ⚠️ بلا كلفة') + '</small></span><input type="number" step="any" inputmode="decimal" data-c="' + safe(String(p.id)) + '" value="' + (num(p.cost) > 0 ? p.cost : '') + '" placeholder="' + (a != null ? a.toFixed(3) : 'كلفة') + '" style="width:82px;padding:6px;text-align:center;border:1px solid var(--line);border-radius:8px;font:inherit"></div>'; }).join('');
+      let w0;
+      const r = await dlg({ title: '💲 كلفة الأرتيكلات', html: '<div class="mini" style="margin-bottom:6px">اكتب كلفة القطعة بيدك كان ما تحبش تعتمد على المخزون (خليها فارغة = من المخزون). الكومبو كلفتو مجموع مكوّناتو.</div><input class="field" id="pfQ" placeholder="🔍 قلّب" autocomplete="off"><div style="max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:6px">' + (rows || '<div class="mini" style="padding:8px">ما فما أرتيكل</div>') + '</div>', buttons: [{ t: '💾 سجّل', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }], onMount: w => { w0 = w; const q = w.querySelector('#pfQ'); q.oninput = () => { const s = q.value.trim().toLowerCase(); w.querySelectorAll('.pfr').forEach(e => { e.style.display = !s || e.dataset.s.includes(s) ? '' : 'none'; }); }; } });
+      if (!r || r.v !== 'ok' || !w0) return;
+      w0.querySelectorAll('input[data-c]').forEach(i => { const p = its.find(x => String(x.id) === i.dataset.c); if (!p) return; const v = num(i.value); if (v > 0) p.cost = v; else delete p.cost; });
+      persist(); toast('✅ تسجّلت الكلفة');
+    }
+
+    // ---- الرئيسية: أزرار التيكي
+    startEl.querySelector('.start-choices').insertAdjacentHTML('beforebegin',
+      '<div class="panel" id="pfHome" style="margin:0 0 10px"><strong>📈 الربح والجباية</strong><div style="display:flex;gap:6px;margin-top:8px"><button class="btn gold" id="pfD" style="flex:1;margin:0">🧾 اليوم</button><button class="btn gold" id="pfM" style="flex:1;margin:0">🧾 الشهر</button><button class="btn gold" id="pfY" style="flex:1;margin:0">🧾 العام</button></div></div>');
+    $('pfD').onclick = () => pfTicket('day'); $('pfM').onclick = () => pfTicket('month'); $('pfY').onclick = () => pfTicket('year');
+
+    // ---- الإعدادات
+    sec.insertAdjacentHTML('beforeend',
+      '<div class="panel" id="pfP"><strong>📈 الربح والجباية</strong><div class="mini" style="margin:6px 0">كلفة المواد تتحسب من المخزون (سوم الوحدة ÷ الحصص). النسب الجبائية قيمة تقديرية، تأكد منها مع المحاسب.</div>' +
+      '<label class="switch"><input type="checkbox" id="pfOn"> نوري «الربح والجباية» في الرئيسية</label>' +
+      '<label class="filelabel">رأس المال (د)</label><input id="pfCap" class="field" type="number" step="any" inputmode="decimal">' +
+      '<label class="filelabel">TVA %</label><input id="pfTva" class="field" type="number" step="any" inputmode="decimal">' +
+      '<label class="switch"><input type="checkbox" id="pfIncl"> أسعار المينيو شاملة TVA</label>' +
+      '<label class="filelabel">ضريبة على الربح للقباضة % (0 = ما نحسبهاش)</label><input id="pfTax" class="field" type="number" step="any" inputmode="decimal">' +
+      '<label class="filelabel">الفواتير والمصاريف القارّة (بالشهر)</label><div id="pfCh"></div><button class="btn light" id="pfAdd">➕ زيد فاتورة</button>' +
+      '<div style="display:flex;gap:6px;margin-top:8px"><button class="btn gold" id="pfD2" style="flex:1;margin:0">🧾 اليوم</button><button class="btn gold" id="pfM2" style="flex:1;margin:0">🧾 الشهر</button><button class="btn gold" id="pfY2" style="flex:1;margin:0">🧾 العام</button></div>' +
+      '<button class="btn light" id="pfCo" style="margin-top:6px">💲 كلفة الأرتيكلات</button></div>');
+    const chHtml = () => PF().ch.map(c => '<div style="display:flex;gap:6px;margin-bottom:6px"><input class="field" data-n="' + c.id + '" value="' + safe(c.n) + '" style="flex:1;margin:0" placeholder="الإسم"><input class="field" data-m="' + c.id + '" type="number" step="any" inputmode="decimal" value="' + (c.m || '') + '" placeholder="د / شهر" style="width:96px;margin:0"><button class="btn light" data-x="' + c.id + '" style="margin:0;width:44px">✕</button></div>').join('');
+    function fill() {
+      const pf = PF(), act = document.activeElement;
+      const set = (id, v) => { const e = $(id); if (e && e !== act) e.value = v; };
+      set('pfCap', pf.cap || ''); set('pfTva', pf.tva); set('pfTax', pf.tax || '');
+      if ($('pfOn') && $('pfOn') !== act) $('pfOn').checked = pf.on !== false; if ($('pfIncl') && $('pfIncl') !== act) $('pfIncl').checked = pf.incl !== false;
+      if (!($('pfCh').contains(act) && act && act.tagName === 'INPUT')) $('pfCh').innerHTML = chHtml();
+      $('pfHome').classList.toggle('hide', pf.on === false);
+    }
+    const save = () => { persist(); fill(); };
+    $('pfOn').onchange = e => { PF().on = e.target.checked; save(); };
+    $('pfIncl').onchange = e => { PF().incl = e.target.checked; save(); };
+    $('pfCap').onchange = e => { PF().cap = Math.max(0, num(e.target.value)); save(); };
+    $('pfTva').onchange = e => { PF().tva = Math.max(0, num(e.target.value)); save(); };
+    $('pfTax').onchange = e => { PF().tax = Math.min(100, Math.max(0, num(e.target.value))); save(); };
+    $('pfAdd').onclick = () => { PF().ch.push({ id: uid(), n: 'فاتورة', m: 0 }); persist(); $('pfCh').innerHTML = chHtml(); };
+    $('pfCh').addEventListener('change', e => { const t = e.target, pf = PF(); const n = t.dataset.n, m = t.dataset.m; if (n) { const c = pf.ch.find(x => x.id === n); if (c) c.n = t.value.trim() || 'فاتورة'; } if (m) { const c = pf.ch.find(x => x.id === m); if (c) c.m = Math.max(0, num(t.value)); } persist(); });
+    $('pfCh').addEventListener('click', e => { const x = e.target.closest('[data-x]'); if (!x) return; const pf = PF(); pf.ch = pf.ch.filter(c => c.id !== x.dataset.x); persist(); $('pfCh').innerHTML = chHtml(); });
+    $('pfD2').onclick = () => pfTicket('day'); $('pfM2').onclick = () => pfTicket('month'); $('pfY2').onclick = () => pfTicket('year'); $('pfCo').onclick = pfCosts;
+    const rs0 = window.renderSettings; if (typeof rs0 === 'function') window.renderSettings = function () { const r = rs0.apply(this, arguments); try { fill(); } catch (_) {} return r; };
+    setTimeout(() => { try { fill(); } catch (_) {} }, 600);
+  } catch (e) { console.error('pf', e); }
+})();
