@@ -305,11 +305,11 @@
     const r = await sb.from('orders').select('id,note').eq('status', 'nouvelle');
     let nn = (r.data || []).length;
     const dids = (r.data || []).filter(o => /^🛵/.test(o.note || '')).map(o => o.id);
-    if (dids.length) { const dq = await sb.from('deliveries').select('order_id').in('order_id', dids).eq('confirm_status', 'pending'); nn -= (dq.data || []).length; }   // livraison : elle n'entre dans la file qu'après la confirmation du client par le livreur
+    if (dids.length) { const dq = await sb.from('deliveries').select('order_id').in('order_id', dids); nn -= (dq.data || []).length; }   // livraison : elle n'entre dans la file qu'après la confirmation du client par le livreur
     $('clN').textContent = nn;
     $('clN').classList.toggle('zero', !nn);
     const dl = await delivering();
-    $('clDN').textContent = dl.length; $('clDN').classList.toggle('zero', !dl.length);
+    if (window.almasLvBadge) window.almasLvBadge(); else { $('clDN').textContent = dl.length; $('clDN').classList.toggle('zero', !dl.length); }
   }
   // 🛵 Livraisons « en route » : ticket imprimé / caisse faite (statut « servie ») mais le livreur n'a pas encore rapporté l'argent.
   // Le client est « payé » (donc fidélité comptée) seulement quand on clique « خلصت من الليفريور ».
@@ -393,7 +393,7 @@
     // 🛵 livraison : visible dans la file seulement après « Confirmé » du livreur ; une fois confirmée elle est acceptée automatiquement (préparation immédiate)
     const lids = r.data.filter(o => /^🛵/.test(o.note || '')).map(o => o.id), cfm = {};
     if (lids.length) { const dq = await sb.from('deliveries').select('order_id,confirm_status').in('order_id', lids); (dq.data || []).forEach(x => { cfm[x.order_id] = x.confirm_status; }); }
-    const list = r.data.filter(o => !(cfm[o.id] === 'pending' || cfm[o.id] === 'declined') && (!auto || cfm[o.id] === 'confirmed'));
+    const list = r.data.filter(o => cfm[o.id] === undefined && !auto);   // une livraison suivie dans la page « ليفريزون » ne passe jamais par une table
     if (!list.length) return auto ? null : toast('ما فماش كوموندات جدّد');
     for (const o of list) {
       const dv = regLabel(o), sp = splitNote(dv ? dv.rest : o.note), nt = sp.rest;
@@ -2475,7 +2475,7 @@
     const rpc = async (fn, args) => { const r = await sb().rpc(fn, args || {}); if (r.error) throw new Error(r.error.message); return r.data; };
     const board = async () => (await rpc('owner_liv_board', { p_hours: 72 })) || [];
     const tel = p => { location.href = 'tel:' + String(p).replace(/[^\d+]/g, ''); };
-    const stLabel = d => d.confirm_status === 'declined' ? ['❌ ما تأكّدتش', 'no'] : d.liv_status === 'cancelled' ? ['ملغية', 'no'] : d.liv_status === 'delivered' ? (d.order_status === 'payee' ? ['خلصت ✅', 'ok'] : ['وصلت — نستناو الفلوس', 'wa']) : d.confirm_status === 'pending' ? ['⏳ تستنى تأكيد الحريف', 'wa'] : d.liv_status === 'pending' || d.liv_status === 'offered' || d.liv_status === 'accepted' || d.liv_status === 'waiting_prep' || d.liv_status === 'to_pickup' ? (d.prep_status === 'nouvelle' ? ['جديدة', 'wa'] : PM[d.prep_status] || ['', '']) : LM[d.liv_status] || ['', ''];
+    const stLabel = d => d.confirm_status === 'declined' ? ['❌ ما تأكّدتش', 'no'] : d.liv_status === 'cancelled' ? ['ملغية', 'no'] : d.liv_status === 'delivered' ? (d.order_status === 'payee' || d.settled_at ? ['خلصت ✅', 'ok'] : ['وصلت — نستناو الفلوس', 'wa']) : d.confirm_status === 'pending' ? ['⏳ تستنى تأكيد الحريف', 'wa'] : d.liv_status === 'pending' || d.liv_status === 'offered' || d.liv_status === 'accepted' || d.liv_status === 'waiting_prep' || d.liv_status === 'to_pickup' ? (d.prep_status === 'nouvelle' ? ['جديدة', 'wa'] : PM[d.prep_status] || ['', '']) : LM[d.liv_status] || ['', ''];
     async function lvPickLivreur(d) {
       const L = (await rpc('owner_liv_list')).filter(x => x.active);
       if (!L.length) { await dlg({ title: '🛵 ما فما ليفريور', msg: 'زيد حساب ليفريور من الإعدادات ← الليفريورات.', buttons: [{ t: 'باهي', v: null }] }); return; }
@@ -2487,54 +2487,99 @@
       const E = await rpc('owner_liv_events', { p_order: d.order_id });
       await dlg({ title: '🕑 سجل #' + d.ref, msg: E.map(e => hm(e.at) + ' · ' + (e.actor === 'admin' ? 'الكاسة' : e.actor === 'livreur' ? 'الليفريور' : 'النظام') + ' · ' + (EV[e.kind] || e.kind) + (e.to_prep ? ' → ' + (PM[e.to_prep] || [e.to_prep])[0] : '') + (e.to_liv && e.kind !== 'created' ? ' → ' + (LM[e.to_liv] || [e.to_liv])[0] : '') + (e.livreur ? ' (' + e.livreur + ')' : '') + (e.note ? ' · ' + e.note : '')).join('\n') || 'ما فما سجل', buttons: [{ t: 'رجوع', v: null }] });
     }
-    async function lvDetail(orderId) {
-      for (;;) {
-        let d; try { d = (await board()).find(x => x.order_id === orderId); } catch (e) { toast('ما تحمّلتش: ' + e.message); return; }
-        if (!d) { toast('الكوموند هذي موش في لوحة الليفريزون'); return; }
-        const p = stLabel(d), T = [['وصلت', d.created_at], ['بدا التحضير', d.prep_started_at], ['حاضرة', d.ready_at], ['قبلها الليفريور', d.accepted_at], ['استلمها', d.picked_up_at], ['خرج في الطريق', d.route_at], ['تسلّمت', d.delivered_at]].filter(x => x[1]).map(x => x[0] + ' ' + hm(x[1])).join(' · ');
-        const msg = ['#' + d.ref + ' · ' + hm(d.created_at), '👤 ' + (d.customer_name || '—') + (d.customer_phone ? ' · 📞 ' + d.customer_phone : ''), '📍 ' + (d.address || '—') + (d.zone ? ' (' + d.zone + ')' : ''),
-          '🛒 ' + ((d.items || []).map(i => i.name + ' ×' + i.qty).join('، ') || '—'), d.note ? '📝 ' + d.note : '',
-          '💰 ' + money(num(d.total_millimes) / 1000) + (d.fee_millimes ? ' + توصيل ' + money(num(d.fee_millimes) / 1000) : ''),
-          'التحضير: ' + (PM[d.prep_status] || [''])[0] + ' · التوصيل: ' + (LM[d.liv_status] || [''])[0], '🛵 ' + (d.livreur_name ? d.livreur_name + (d.livreur_phone ? ' · ' + d.livreur_phone : '') : 'بلا ليفريور') + (d.attempts ? ' · محاولات ' + d.attempts : ''),
-          d.cash_collected_millimes != null ? '💵 قبضو الليفريور: ' + money(num(d.cash_collected_millimes) / 1000) : '', T ? '⏱ ' + T : ''].filter(Boolean).join('\n');
-        const bt = [], cancelled = d.liv_status === 'cancelled' || d.order_status === 'annulee';
-        if (!cancelled) {
-          if (d.confirm_status === 'pending') { bt.push({ t: '✅ أكّدت الحريف بيدي (ابدا التحضير)', cls: 'gold', v: 'cfm' }); bt.push({ t: '❌ الحريف ما أكّدش — ألغي', v: 'cfmno' }); }
-          if (d.confirm_status === 'confirmed' && d.prep_status === 'nouvelle') bt.push({ t: '👨‍🍳 بدا التحضير', cls: 'gold', v: 'p:en_preparation' });
-          if (d.confirm_status === 'confirmed' && d.prep_status === 'en_preparation') bt.push({ t: '✅ Prête (حاضرة)', cls: 'gold', v: 'p:prete' });
-          if (d.confirm_status === 'confirmed' && d.prep_status === 'prete') bt.push({ t: '📦 Remise au livreur', cls: 'gold', v: 'p:remise' });
-          if (['pending', 'offered', 'accepted', 'waiting_prep', 'to_pickup'].includes(d.liv_status)) { bt.push({ t: d.livreur_id ? '🔁 بدّل الليفريور' : '👤 عيّن ليفريور', v: 'assign' }); if (d.livreur_id) bt.push({ t: '↩️ نحّي الليفريور', v: 'unassign' }); }
-          if (d.liv_status === 'pending' && d.auto_ok === false) bt.push({ t: '🤖 رجّعو للتوزيع الآلي', v: 'auto' });
-          if (d.liv_status === 'delivered' && d.order_status !== 'payee') bt.push({ t: '💵 استلمت الفلوس من الليفريور (سجّل الدفع)', cls: 'gold', v: 'settle' });
-          else if (d.order_status === 'servie') bt.push({ t: '✅ خلصت من الليفريور (الكاسة)', v: 'paid' });
-          bt.push({ t: '💰 مصاريف التوصيل', v: 'fee' });
-        }
-        if (d.customer_phone) bt.push({ t: '📞 اتصل بالحريف', v: 'callc' });
-        if (d.livreur_phone) bt.push({ t: '📞 اتصل بالليفريور', v: 'calll' });
-        bt.push({ t: '🕑 السجل', v: 'ev' }, { t: 'سكّر', v: null });
-        const r = await dlg({ title: '🛵 ' + (d.customer_name || 'ليفريزون') + ' · ' + p[0], msg, buttons: bt });
-        if (!r || !r.v) return;
-        try {
-          if (r.v.startsWith('p:')) { const to = r.v.slice(2); await rpc('owner_liv_set_prep', { p_order: d.order_id, p_to: to }); if (to === 'remise' && d.order_status === 'acceptee') await sb().from('orders').update({ status: 'servie' }).eq('id', d.order_id).eq('status', 'acceptee'); toast('✅ ' + PM[to][0]); }
-          else if (r.v === 'cfm') { await rpc('owner_liv_confirm', { p_order: d.order_id, p_ok: true }); toast('✅ التحضير بدا'); if (window.almasAutoAccept) window.almasAutoAccept(); }
-          else if (r.v === 'cfmno') { const c2 = await dlg({ title: '⚠️ ألغي الكوموند؟', msg: 'الحريف ما أكّدش، الكوموند تتلغى.', buttons: [{ t: 'نعم، ألغي', v: 'y' }, { t: 'لا', cls: 'gold', v: 'n' }] }); if (c2 && c2.v === 'y') { await rpc('owner_liv_confirm', { p_order: d.order_id, p_ok: false }); toast('❌ تلغات'); } }
-          else if (r.v === 'settle') {
-            const tn = d.table_no, tk = db.tables.find(x => x.id === tn);
-            if (tk && tk.items && tk.items.length) { navigate('tables'); await closeTable(tn); }
-            const tk2 = db.tables.find(x => x.id === tn);
-            if (!tk2 || !tk2.items.length) { const u = await sb().from('orders').update({ status: 'payee' }).eq('id', d.order_id).in('status', ['servie', 'acceptee']).select('id'); toast(u.error || !(u.data || []).length ? 'ما تبدلتش الحالة. عاود جرّب' : '✅ خلصت — الدفع تسجّل'); }
-            else toast('الدفع ما كملش — الطاولة مازالت مفتوحة');
-          }
-          else if (r.v === 'assign') await lvPickLivreur(d);
-          else if (r.v === 'auto') { await rpc('owner_liv_set_auto', { p_order: d.order_id }); toast('🤖 رجعت للتوزيع الآلي'); }
-          else if (r.v === 'unassign') { await rpc('owner_liv_unassign', { p_order: d.order_id, p_note: 'من الكاسة' }); toast('↩️ تنحّى الليفريور'); }
-          else if (r.v === 'paid') { const u = await sb().from('orders').update({ status: 'payee' }).eq('id', d.order_id).eq('status', 'servie').select('id'); toast(u.error || !(u.data || []).length ? 'ما تبدلتش الحالة. عاود جرّب' : '✅ خلصت — تتحسب في المبيعات'); }
-          else if (r.v === 'fee') { const q = await dlg({ title: '💰 مصاريف التوصيل', msg: 'بالدينار (مثلا 3.5)', input: { type: 'text', value: d.fee_millimes ? String(d.fee_millimes / 1000) : '' }, buttons: [{ t: 'سجّل', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }] }); if (q && q.v === 'ok') { const f = Math.round(Number(String(q.text || '').replace(',', '.')) * 1000); if (isFinite(f) && f >= 0) { await rpc('owner_liv_set_fee', { p_order: d.order_id, p_fee: f }); toast('✅ تسجّلت'); } else toast('مبلغ غالط'); } }
-          else if (r.v === 'callc') { tel(d.customer_phone); return; } else if (r.v === 'calll') { tel(d.livreur_phone); return; } else if (r.v === 'ev') await lvEvents(d);
-        } catch (e) { toast('❌ ' + e.message); }
-        refresh();
+    // ---- الأعمال (مشتركة بين الصفحة والنوافذ)
+    const askDinar = async (title, msg, val) => { const q = await dlg({ title, msg, input: { type: 'text', value: val || '' }, buttons: [{ t: 'تأكيد', cls: 'gold', v: 'ok' }, { t: 'إلغاء', v: null }] }); if (!q || q.v !== 'ok') return null; const n = Math.round(Number(String(q.text || '').replace(',', '.')) * 1000); return isFinite(n) && n >= 0 ? n : (toast('مبلغ غالط'), null); };
+    async function lvSettle(d) {
+      const total = num(d.total_millimes), fee = num(d.fee_millimes), got = d.cash_collected_millimes != null ? num(d.cash_collected_millimes) : total + fee, back = Math.max(0, got - fee);
+      const paid = await askDinar('💵 استلمت الفلوس', 'الحريف خلّص ' + money(got / 1000) + (fee ? ' (الطلب ' + money(total / 1000) + ' + توصيل ' + money(fee / 1000) + ')' : '') + '\nالليفريور يرجّع للكاسة (من غير مصاريف التوصيل): اكتب المبلغ اللي استلمتو', (back / 1000).toFixed(3));
+      if (paid == null) return false;
+      await rpc('owner_liv_settle', { p_order: d.order_id, p_amount: paid });
+      if (!(db.orders || []).some(o => o.livId === d.order_id)) {   // تسجيل البيعة مرة وحدة برك، من غير طاولة
+        const items = (d.items || []).map(i => { const p = (db.items || []).find(x => x.name === i.name); return { pid: p ? p.id : undefined, name: i.name, price: i.price_millimes != null ? i.price_millimes / 1000 : (p ? p.price : 0), q: i.qty }; });
+        const o = { id: newOrderId(), date: new Date().toISOString(), day: dayKey(), customer: (d.customer_name || 'ليفريزون') + ' 🛵', items, total: total / 1000, paid: paid / 1000, livId: d.order_id, deliv: true, fee: fee / 1000 };
+        db.orders.unshift(o); recordIn(paid / 1000, o.customer, o.id); consumeStock(items); persist();
       }
+      toast('✅ خلصت — تسجّلت في المبيعات والصندوق'); return true;
     }
+    async function lvDo(d, v) {
+      try {
+        if (v.startsWith('p:')) { const to = v.slice(2); await rpc('owner_liv_set_prep', { p_order: d.order_id, p_to: to }); toast(to === 'prete' ? '✅ حاضرة — الليفريور تبعثلو إشعار' : '✅ ' + PM[to][0]); }
+        else if (v === 'cfm') { await rpc('owner_liv_confirm', { p_order: d.order_id, p_ok: true }); toast('✅ قيد التحضير'); }
+        else if (v === 'cfmno') { const c2 = await dlg({ title: '⚠️ ألغي الكوموند؟', msg: 'الحريف ما أكّدش، الكوموند تتلغى.', buttons: [{ t: 'نعم، ألغي', v: 'y' }, { t: 'لا', cls: 'gold', v: 'n' }] }); if (c2 && c2.v === 'y') { await rpc('owner_liv_confirm', { p_order: d.order_id, p_ok: false }); toast('❌ تلغات'); } }
+        else if (v === 'settle') await lvSettle(d);
+        else if (v === 'assign') await lvPickLivreur(d);
+        else if (v === 'auto') { await rpc('owner_liv_set_auto', { p_order: d.order_id }); toast('🤖 رجعت للتوزيع الآلي'); }
+        else if (v === 'unassign') { await rpc('owner_liv_unassign', { p_order: d.order_id, p_note: 'من الكاسة' }); toast('↩️ تنحّى الليفريور'); }
+        else if (v === 'fee') { const f = await askDinar('💰 مصاريف التوصيل', 'بالدينار (مثلا 3.5). تتزاد على مجموع الحريف وتوصل لليفريور.', d.fee_millimes ? String(d.fee_millimes / 1000) : ''); if (f != null) { await rpc('owner_liv_set_fee', { p_order: d.order_id, p_fee: f }); toast('✅ تسجّلت'); } }
+        else if (v === 'callc') { tel(d.customer_phone); return true; } else if (v === 'calll') { tel(d.livreur_phone); return true; }
+        else if (v === 'ev') await lvEvents(d);
+      } catch (e) { toast('❌ ' + e.message); }
+      refresh(); return false;
+    }
+
+    // ---- 📄 صفحة الليفريزون: كل الكوموندات وكل العمليات
+    document.head.insertAdjacentHTML('beforeend', '<style>#lvPg{position:fixed;inset:0;z-index:70;background:#f6f1e7;overflow:auto;direction:rtl;padding-bottom:40px}.lph{position:sticky;top:0;z-index:2;background:#392518;color:#ffe5b7;display:flex;align-items:center;gap:10px;padding:12px 14px;font-weight:800;font-size:18px}.lph b{flex:1}.lph button{background:#ffffff26;color:#ffe5b7;border:0;border-radius:12px;min-width:42px;min-height:42px;font-size:20px;cursor:pointer}' +
+      '.lpt{display:flex;gap:8px;padding:12px 12px 4px}.lpt button{flex:1;min-height:44px;border:0;border-radius:12px;background:#eadfca;color:#392518;font:700 14px inherit;cursor:pointer}.lpt button.a{background:#392518;color:#ffe5b7}' +
+      '.lpc{background:#fffdf8;border:1px solid #e7dfd2;border-radius:16px;margin:10px 12px;padding:12px 14px;line-height:1.7;font-size:14px}.lpc.hot{border:2px solid #c93c3c}.lpc.fl{animation:lpf 1.4s 2}@keyframes lpf{50%{box-shadow:0 0 0 8px #d9b45b88}}' +
+      '.lpr1{display:flex;align-items:center;gap:8px}.lpr1 .sp{flex:1}.lpb{font-size:12px;font-weight:700;border-radius:20px;padding:3px 10px;background:#eee}.lpb.ok{background:#dcf5e9;color:#136c43}.lpb.wa{background:#fff1d6;color:#8a5a00}.lpb.no{background:#fde2e2;color:#9d2323}.lpm{font-weight:800;font-size:16px}.lpt2{color:#7a6a5a;font-size:12px}' +
+      '.lpa{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.lpa button{flex:1 1 44%;min-height:44px;border:0;border-radius:12px;background:#eadfca;color:#392518;font:700 13px inherit;cursor:pointer}.lpa button.g{background:#d9b45b;color:#2b2108}.lpa button.w{background:#c93c3c;color:#fff}.lpe{text-align:center;color:#8a7a68;padding:40px 10px}' +
+      '.lvHot{animation:lvB 1s infinite}@keyframes lvB{50%{box-shadow:0 0 0 7px #e53935aa}}</style>');
+    document.body.insertAdjacentHTML('beforeend', '<div id="lvPg" style="display:none"><div class="lph"><button id="lvPgX" aria-label="رجوع">→</button><b>🛵 ليفريزون</b><button id="lvPgR" aria-label="تحديث">⟳</button></div><div class="lpt"><button data-t="act" class="a">جارية</button><button data-t="done">خلصت</button><button data-t="no">ملغية</button></div><div id="lvPgL"></div></div>');
+    let pgOpen = false, pgTab = 'act', pgData = [], pgFocus = null;
+    const isNo = d => d.liv_status === 'cancelled' || d.order_status === 'annulee' || d.confirm_status === 'declined';
+    const isDone = d => !isNo(d) && (d.settled_at || d.order_status === 'payee');
+    const needs = d => !isNo(d) && !isDone(d) && (d.confirm_status === 'pending' || d.prep_status === 'en_preparation' || d.liv_status === 'delivered' || !num(d.fee_millimes));
+    function pgCard(d) {
+      const p = stLabel(d), fee = num(d.fee_millimes), tot = num(d.total_millimes), no = isNo(d), done = isDone(d);
+      const tl_ = [['وصلت', d.created_at], ['أكّد', d.confirmed_at], ['بدا التحضير', d.prep_started_at], ['حاضرة', d.ready_at], ['استلمها', d.picked_up_at], ['في الطريق', d.route_at], ['وصلت', d.delivered_at], ['خلصت', d.settled_at]].filter(x => x[1]).map(x => x[0] + ' ' + hm(x[1])).join(' · ');
+      const B = []; const add = (t, a, k) => B.push('<button data-a="' + a + '"' + (k ? ' class="' + k + '"' : '') + '>' + t + '</button>');
+      if (!no && !done) {
+        if (d.confirm_status === 'pending') { add('✅ أكّدت الحريف بيدي', 'cfm', 'g'); add('❌ الحريف ما أكّدش', 'cfmno'); }
+        if (d.confirm_status === 'confirmed' && d.prep_status === 'nouvelle') add('👨‍🍳 ابدا التحضير', 'p:en_preparation', 'g');
+        if (d.prep_status === 'en_preparation') add('✅ حضرت', 'p:prete', 'g');
+        if (d.liv_status === 'delivered') add('💵 خلصت — استلمت الفلوس', 'settle', 'g');
+        add(fee ? '💰 تبديل المصاريف' : '💰 حدّد مصاريف التوصيل', 'fee', fee ? '' : 'w');
+        if (['pending', 'offered', 'accepted', 'waiting_prep', 'to_pickup'].includes(d.liv_status)) { add(d.livreur_id ? '🔁 بدّل الليفريور' : '👤 عيّن ليفريور', 'assign'); if (d.livreur_id) add('↩️ نحّي الليفريور', 'unassign'); }
+        if (d.liv_status === 'pending' && d.auto_ok === false) add('🤖 توزيع آلي', 'auto');
+      }
+      if (d.customer_phone) add('📞 الحريف', 'callc'); if (d.livreur_phone) add('📞 الليفريور', 'calll');
+      add('🕑 السجل', 'ev');
+      return '<div class="lpc' + (needs(d) ? ' hot' : '') + '" id="lpc-' + d.order_id + '" data-id="' + d.order_id + '"><div class="lpr1"><b dir="ltr">#' + safe(d.ref) + '</b><span class="lpb ' + p[1] + '">' + safe(p[0]) + '</span><span style="flex:1"></span><span class="lpt2">' + hm(d.created_at) + '</span></div>' +
+        '<div>👤 ' + safe(d.customer_name || '—') + (d.customer_phone ? ' · 📞 ' + safe(d.customer_phone) : '') + '</div><div>📍 ' + safe(d.address || '—') + (d.zone ? ' <span class="lpt2">(' + safe(d.zone) + ')</span>' : '') + '</div>' +
+        '<div>🛒 ' + safe((d.items || []).map(i => i.name + ' ×' + i.qty).join('، ') || '—') + '</div>' + (d.note ? '<div>📝 ' + safe(d.note) + '</div>' : '') +
+        '<div class="lpm">💰 ' + money(tot / 1000) + (fee ? ' + توصيل ' + money(fee / 1000) + ' = ' + money((tot + fee) / 1000) : ' <span class="lpt2">(بلا مصاريف توصيل)</span>') + '</div>' +
+        '<div>🛵 ' + (d.livreur_name ? safe(d.livreur_name) : 'بلا ليفريور') + ' · <span class="lpt2">' + safe((LM[d.liv_status] || [''])[0]) + '</span>' + (d.cash_collected_millimes != null ? ' · قبض ' + money(num(d.cash_collected_millimes) / 1000) : '') + (d.settled_millimes != null ? ' · رجّع ' + money(num(d.settled_millimes) / 1000) : '') + '</div>' +
+        '<div class="lpt2">' + safe(tl_) + '</div><div class="lpa">' + B.join('') + '</div></div>';
+    }
+    function pgRender() {
+      const L = pgData.filter(d => pgTab === 'act' ? !isNo(d) && !isDone(d) : pgTab === 'done' ? isDone(d) : isNo(d)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+      document.querySelectorAll('#lvPg .lpt button').forEach(b => { const t = b.dataset.t, n = pgData.filter(d => t === 'act' ? !isNo(d) && !isDone(d) : t === 'done' ? isDone(d) : isNo(d)).length; b.classList.toggle('a', t === pgTab); b.textContent = (t === 'act' ? 'جارية' : t === 'done' ? 'خلصت' : 'ملغية') + ' (' + n + ')'; });
+      $('lvPgL').innerHTML = L.length ? L.map(pgCard).join('') : '<div class="lpe">ما فما حتى كوموند ' + (pgTab === 'act' ? 'جارية' : pgTab === 'done' ? 'خالصة' : 'ملغية') + '</div>';
+      if (pgFocus) { const e = $('lpc-' + pgFocus); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('fl'); } pgFocus = null; }
+    }
+    async function pgLoad() { if (!pgOpen) return; try { pgData = await board(); pgRender(); } catch (e) { toast('ما تحمّلتش: ' + e.message); } }
+    async function lvPage(focus) {
+      if (!sb()) { toast('ما فماش اتصال بالسحابة'); return; }
+      pgOpen = true; pgTab = 'act'; pgFocus = focus || null; $('lvPg').style.display = 'block';
+      if (focus) { try { const d0 = (await board()).find(x => x.order_id === focus); if (d0) pgTab = isNo(d0) ? 'no' : isDone(d0) ? 'done' : 'act'; } catch (_) {} }
+      await pgLoad();
+    }
+    const lvDetail = id => lvPage(id);
+    window.almasLvPage = lvPage;
+    $('lvPgX').onclick = () => { pgOpen = false; $('lvPg').style.display = 'none'; };
+    $('lvPgR').onclick = pgLoad;
+    document.querySelector('#lvPg .lpt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pgTab = b.dataset.t; pgRender(); } });
+    $('lvPgL').addEventListener('click', async e => { const b = e.target.closest('button[data-a]'), card = e.target.closest('.lpc'); if (!b || !card) return; const d = pgData.find(x => x.order_id === card.dataset.id); if (!d) return; b.disabled = true; await lvDo(d, b.dataset.a); await pgLoad(); });
+    document.addEventListener('click', e => { if (e.target.closest('#clD')) { e.stopImmediatePropagation(); e.preventDefault(); lvPage(); } }, true);
+    window.almasLvBadge = async () => {
+      if (!sb()) return;
+      try {
+        const q = await sb().from('deliveries').select('order_id,confirm_status,liv_status,prep_status,settled_at,delivery_fee_millimes,orders!inner(status)').in('orders.status', ['nouvelle', 'acceptee', 'servie']).neq('liv_status', 'cancelled').is('settled_at', null);
+        const L = q.data || [], hot = L.some(x => x.confirm_status === 'pending' || x.prep_status === 'en_preparation' || x.liv_status === 'delivered' || !x.delivery_fee_millimes);
+        const n = $('clDN'); if (n) { n.textContent = L.length; n.classList.toggle('zero', !L.length); } const b = $('clD'); if (b) b.classList.toggle('lvHot', hot);
+      } catch (_) {}
+    };
+
     // ---- حسابات الليفريورات
     async function lvManage() {
       for (;;) {
@@ -2567,7 +2612,7 @@
       const L = r.data || [], bm = {}; bd.forEach(d => { bm[d.order_id] = d; });
       st.L.rows = L.map(o => {
         const d = bm[o.id], at = Date.parse(o.created_at);
-        if (d) { const p = stLabel(d); return { at, txt: d.customer_name || 'ليفريزون', x: '· ' + (d.livreur_name || 'بلا ليفريور'), right: p[0], cls: p[1], det: [d.address && '📍 ' + d.address, d.customer_phone && '📞 ' + d.customer_phone, money(num(d.total_millimes) / 1000), (PM[d.prep_status] || [''])[0] + ' / ' + (LM[d.liv_status] || [''])[0]].filter(Boolean).join(' · '), act: () => lvDetail(o.id) }; }
+        if (d) { const p = stLabel(d); return { at, txt: d.customer_name || 'ليفريزون', x: '· ' + (d.livreur_name || 'بلا ليفريور'), right: p[0], cls: p[1], det: [d.address && '📍 ' + d.address, d.customer_phone && '📞 ' + d.customer_phone, money(num(d.total_millimes) / 1000), (PM[d.prep_status] || [''])[0] + ' / ' + (LM[d.liv_status] || [''])[0]].filter(Boolean).join(' · '), act: () => lvPage(o.id) }; }
         const pdx = pd(o.note), s = SM[o.status] || [o.status, ''];
         return { at, txt: pdx.name, x: o.livreur ? '· ' + o.livreur : '', right: s[0], cls: s[1], det: [pdx.addr && '📍 ' + pdx.addr, pdx.phone && '📞 ' + pdx.phone, money(num(o.total_millimes) / 1000)].filter(Boolean).join(' · '),
           act: () => { if (o.status === 'nouvelle' && $('clO')) $('clO').click(); else if (o.status === 'acceptee' && o.table_no >= 100) goTable(o.table_no); else dvDlg(o); } };
@@ -2597,7 +2642,7 @@
       draw('S');
     }
     let busy = false;
-    async function refresh() { if (busy) return; busy = true; try { tables(); await Promise.all([livraison().catch(() => {}), servers().catch(() => {})]); if (window.almasAutoAccept) window.almasAutoAccept(); } finally { busy = false; } }
+    async function refresh() { if (busy) return; busy = true; try { tables(); await Promise.all([livraison().catch(() => {}), servers().catch(() => {}), pgLoad().catch(() => {})]); if (window.almasLvBadge) window.almasLvBadge(); } finally { busy = false; } }
     const nav0 = window.navigate; if (typeof nav0 === 'function') window.navigate = function (id) { const r = nav0.apply(this, arguments); if (id === 'start') { try { tables(); refresh(); } catch (_) {} } if (id === 'settings') { try { lvFill(); } catch (_) {} } return r; };
     ['T', 'L', 'S'].forEach(draw);
     $('tmL').querySelector('.tmh').style.cursor = 'pointer'; $('tmL').querySelector('.tmh').onclick = () => { st.L.open = !st.L.open; draw('L'); };
@@ -2614,7 +2659,6 @@
     setTimeout(() => { try { sb() && sb().channel('lv-deliveries').on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries' }, p => { clearTimeout(rtT); rtT = setTimeout(refresh, 700); const n = p.new || {}; if (n.confirm_status === 'confirmed' && window.almasAutoAccept) window.almasAutoAccept(); }).subscribe(); } catch (_) {} }, 3000);
     setTimeout(refresh, 1500);
     setInterval(() => { if (!document.hidden && startEl.classList.contains('active')) refresh(); }, 15000);
-    setInterval(() => { if (!document.hidden && window.almasAutoAccept) window.almasAutoAccept(); }, 20000);
     window.almasTerminals = refresh;
   } catch (e) { console.error('tm', e); }
 })();
