@@ -302,9 +302,12 @@
   // --- Commandes clients en direct ---
   async function refreshPending() {
     if (!user) return;
-    const r = await sb.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'nouvelle');
-    $('clN').textContent = r.count || 0;
-    $('clN').classList.toggle('zero', !r.count);
+    const r = await sb.from('orders').select('id,note').eq('status', 'nouvelle');
+    let nn = (r.data || []).length;
+    const dids = (r.data || []).filter(o => /^🛵/.test(o.note || '')).map(o => o.id);
+    if (dids.length) { const dq = await sb.from('deliveries').select('order_id').in('order_id', dids).eq('confirm_status', 'pending'); nn -= (dq.data || []).length; }   // livraison : elle n'entre dans la file qu'après la confirmation du client par le livreur
+    $('clN').textContent = nn;
+    $('clN').classList.toggle('zero', !nn);
     const dl = await delivering();
     $('clDN').textContent = dl.length; $('clDN').classList.toggle('zero', !dl.length);
   }
@@ -336,7 +339,7 @@
     if (ch) return;
     ch = sb.channel('almas-orders').on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, p => {
       const n = p.new || {};
-      if (p.eventType === 'INSERT') { regLabel(n); ring(); toast('📲 كوموند جديدة — ' + tl(n.table_no)); }
+      if (p.eventType === 'INSERT') { regLabel(n); ring(); toast(/^🛵/.test(n.note || '') ? '🛵 ليفريزون جديدة — تستنى تأكيد الليفريور' : '📲 كوموند جديدة — ' + tl(n.table_no)); }
       else if (p.eventType === 'UPDATE' && n.bill_requested && !(p.old && p.old.bill_requested)) { beep(); toast('🧾 ' + tl(n.table_no) + ' تطلب الحساب'); }
       refreshPending();
     }).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'loyalty_cards' }, p => {
@@ -377,13 +380,22 @@
     return s;
   };
   const catOf = l => { const pid = l.menu_items && l.menu_items.local_id, it = pid && db.items.find(p => p.id === pid); return it ? (it.category || 'Boisson chaude') : ''; };
-  async function showPending() {
+  let autoBusy = false;
+  async function showPending(auto) {
+    if (auto === true) { if (autoBusy || document.querySelector('.mwrap')) return; autoBusy = true; try { await showPending0(true); } finally { autoBusy = false; } return; }
+    return showPending0(false);
+  }
+  async function showPending0(auto) {
     const r = await sb.from('orders')
       .select('id,table_no,note,total_millimes,loyalty_used_millimes,pack_used,pay_method,pay_proof,order_lines(name,price_millimes,qty,menu_items(local_id))')
       .eq('status', 'nouvelle').order('created_at');
-    if (r.error) return toast('ما تحمّلتش الكوموندات');
-    if (!r.data.length) return toast('ما فماش كوموندات جدّد');
-    for (const o of r.data) {
+    if (r.error) return auto ? null : toast('ما تحمّلتش الكوموندات');
+    // 🛵 livraison : visible dans la file seulement après « Confirmé » du livreur ; une fois confirmée elle est acceptée automatiquement (préparation immédiate)
+    const lids = r.data.filter(o => /^🛵/.test(o.note || '')).map(o => o.id), cfm = {};
+    if (lids.length) { const dq = await sb.from('deliveries').select('order_id,confirm_status').in('order_id', lids); (dq.data || []).forEach(x => { cfm[x.order_id] = x.confirm_status; }); }
+    const list = r.data.filter(o => !(cfm[o.id] === 'pending' || cfm[o.id] === 'declined') && (!auto || cfm[o.id] === 'confirmed'));
+    if (!list.length) return auto ? null : toast('ما فماش كوموندات جدّد');
+    for (const o of list) {
       const dv = regLabel(o), sp = splitNote(dv ? dv.rest : o.note), nt = sp.rest;
       const units = []; let xTot = 0;   // une ligne par article remarqué (ex. chaque sandwich avec sa remarque), les articles sans remarque restent groupés
       o.order_lines.forEach(l => {
@@ -400,7 +412,8 @@
       }
       const txt = units.join('\n') + (nt ? '\n📝 ' + nt : '') + (lu ? '\n' + discName + ': -' + money(lu) : '') + (o.pay_method ? '\n💳 ' + PAYLBL[o.pay_method] + (o.pay_proof ? ' — 🧾 فمة إثبات' : '') + (WALLETS.includes(o.pay_method) ? ' (+5% frais)' : '') : '') + '\n\n' + money(o.total_millimes / 1000 + xTot - lu) + (xTot ? '  (' + money(xTot) + ' زيادات)' : '');
       let d;
-      for (;;) {
+      if (cfm[o.id] === 'confirmed') d = { v: 'ok' };
+      else for (;;) {
         d = await dlg({ title: '📲 ' + tl(o.table_no), msg: txt, buttons: [{ t: 'قبول وزيد للطاولة', cls: 'gold', v: 'ok' }, { t: 'رفض', v: 'no' }, { t: 'بعد', v: null }] });
         if (d && d.v === 'no') {
           // confirmation avant de refuser (évite le refus par erreur) : « لا » ou clic à côté = retour à la commande
@@ -1370,6 +1383,7 @@
   }
   if ($('ofGo')) $('ofGo').onclick = ofOpen;
   window.almasOffers = ofRefresh;
+  window.almasAutoAccept = () => showPending(true);
 
   // ===== 🎁 كومبو : 2 أرتيكل أو أكثر بسوم واحد. يطلع في كاتيغوري «عروض اليوم» ويتباع من الحريف والسيرفور والكاسة، والمخزون ينقص من مكوّناتو =====
   const CB_CAT = 'عروض اليوم';
@@ -2456,12 +2470,12 @@
     }
     // ---- 🛵 لوحة الليفريزون (المرحلة 2): تحضير · توزيع · تفاصيل · سجل
     const PM = { nouvelle: ['جديدة', 'wa'], en_preparation: ['في التحضير', 'wa'], prete: ['حاضرة', 'ok'], remise: ['سلّمناها لليفريور', 'ok'] };
-    const LM = { pending: ['بلا ليفريور', 'no'], offered: ['مبعوثة لليفريور', 'wa'], accepted: ['قبلها الليفريور', 'ok'], waiting_prep: ['الليفريور يستنى', 'wa'], to_pickup: ['يجي ياخذها', 'wa'], picked_up: ['استلمها', 'wa'], on_route: ['في الطريق', 'wa'], delivered: ['تسلّمت', 'ok'], cancelled: ['ملغية', 'no'] };
-    const EV = { created: 'وصلت الكوموند', prep: 'التحضير', offer: 'بعثناها لليفريور', reassign: 'بدّلنا الليفريور', unassign: 'نحّينا الليفريور', accepted: 'قبلها', refused: 'رفضها', step: 'خطوة', cancelled: 'تلغات', offer_expired: 'ما جاوبش في الوقت', no_taker: 'ما قبل حتى ليفريور', fee: 'مصاريف التوصيل' };
+    const LM = { pending: ['بلا ليفريور', 'no'], offered: ['مبعوثة لليفريور', 'wa'], accepted: ['مؤكّدة', 'ok'], waiting_prep: ['قيد التحضير', 'wa'], to_pickup: ['حاضرة — يجي ياخذها', 'ok'], picked_up: ['استلمها الليفريور', 'wa'], on_route: ['في الطريق', 'wa'], delivered: ['وصلت — نستناو الفلوس', 'wa'], cancelled: ['ملغية', 'no'] };
+    const EV = { created: 'وصلت الكوموند', prep: 'التحضير', offer: 'بعثناها لليفريور', reassign: 'بدّلنا الليفريور', unassign: 'نحّينا الليفريور', accepted: 'قبلها', refused: 'رفضها', step: 'خطوة', cancelled: 'تلغات', offer_expired: 'ما جاوبش في الوقت', no_taker: 'ما قبل حتى ليفريور', confirmed: 'الحريف أكّد', declined: 'الحريف ما أكّدش', fee: 'مصاريف التوصيل' };
     const rpc = async (fn, args) => { const r = await sb().rpc(fn, args || {}); if (r.error) throw new Error(r.error.message); return r.data; };
     const board = async () => (await rpc('owner_liv_board', { p_hours: 72 })) || [];
     const tel = p => { location.href = 'tel:' + String(p).replace(/[^\d+]/g, ''); };
-    const stLabel = d => d.liv_status === 'pending' || d.liv_status === 'offered' || d.liv_status === 'accepted' || d.liv_status === 'waiting_prep' || d.liv_status === 'to_pickup' ? (d.prep_status === 'nouvelle' ? ['جديدة', 'wa'] : PM[d.prep_status] || ['', '']) : LM[d.liv_status] || ['', ''];
+    const stLabel = d => d.confirm_status === 'declined' ? ['❌ ما تأكّدتش', 'no'] : d.liv_status === 'cancelled' ? ['ملغية', 'no'] : d.liv_status === 'delivered' ? (d.order_status === 'payee' ? ['خلصت ✅', 'ok'] : ['وصلت — نستناو الفلوس', 'wa']) : d.confirm_status === 'pending' ? ['⏳ تستنى تأكيد الحريف', 'wa'] : d.liv_status === 'pending' || d.liv_status === 'offered' || d.liv_status === 'accepted' || d.liv_status === 'waiting_prep' || d.liv_status === 'to_pickup' ? (d.prep_status === 'nouvelle' ? ['جديدة', 'wa'] : PM[d.prep_status] || ['', '']) : LM[d.liv_status] || ['', ''];
     async function lvPickLivreur(d) {
       const L = (await rpc('owner_liv_list')).filter(x => x.active);
       if (!L.length) { await dlg({ title: '🛵 ما فما ليفريور', msg: 'زيد حساب ليفريور من الإعدادات ← الليفريورات.', buttons: [{ t: 'باهي', v: null }] }); return; }
@@ -2485,12 +2499,14 @@
           d.cash_collected_millimes != null ? '💵 قبضو الليفريور: ' + money(num(d.cash_collected_millimes) / 1000) : '', T ? '⏱ ' + T : ''].filter(Boolean).join('\n');
         const bt = [], cancelled = d.liv_status === 'cancelled' || d.order_status === 'annulee';
         if (!cancelled) {
-          if (d.prep_status === 'nouvelle') bt.push({ t: '👨‍🍳 بدا التحضير', cls: 'gold', v: 'p:en_preparation' });
-          if (d.prep_status === 'en_preparation') bt.push({ t: '✅ Prête (حاضرة)', cls: 'gold', v: 'p:prete' });
-          if (d.prep_status === 'prete') bt.push({ t: '📦 Remise au livreur', cls: 'gold', v: 'p:remise' });
+          if (d.confirm_status === 'pending') { bt.push({ t: '✅ أكّدت الحريف بيدي (ابدا التحضير)', cls: 'gold', v: 'cfm' }); bt.push({ t: '❌ الحريف ما أكّدش — ألغي', v: 'cfmno' }); }
+          if (d.confirm_status === 'confirmed' && d.prep_status === 'nouvelle') bt.push({ t: '👨‍🍳 بدا التحضير', cls: 'gold', v: 'p:en_preparation' });
+          if (d.confirm_status === 'confirmed' && d.prep_status === 'en_preparation') bt.push({ t: '✅ Prête (حاضرة)', cls: 'gold', v: 'p:prete' });
+          if (d.confirm_status === 'confirmed' && d.prep_status === 'prete') bt.push({ t: '📦 Remise au livreur', cls: 'gold', v: 'p:remise' });
           if (['pending', 'offered', 'accepted', 'waiting_prep', 'to_pickup'].includes(d.liv_status)) { bt.push({ t: d.livreur_id ? '🔁 بدّل الليفريور' : '👤 عيّن ليفريور', v: 'assign' }); if (d.livreur_id) bt.push({ t: '↩️ نحّي الليفريور', v: 'unassign' }); }
           if (d.liv_status === 'pending' && d.auto_ok === false) bt.push({ t: '🤖 رجّعو للتوزيع الآلي', v: 'auto' });
-          if (d.order_status === 'servie') bt.push({ t: '✅ خلصت من الليفريور (الكاسة)', cls: 'gold', v: 'paid' });
+          if (d.liv_status === 'delivered' && d.order_status !== 'payee') bt.push({ t: '💵 استلمت الفلوس من الليفريور (سجّل الدفع)', cls: 'gold', v: 'settle' });
+          else if (d.order_status === 'servie') bt.push({ t: '✅ خلصت من الليفريور (الكاسة)', v: 'paid' });
           bt.push({ t: '💰 مصاريف التوصيل', v: 'fee' });
         }
         if (d.customer_phone) bt.push({ t: '📞 اتصل بالحريف', v: 'callc' });
@@ -2500,6 +2516,15 @@
         if (!r || !r.v) return;
         try {
           if (r.v.startsWith('p:')) { const to = r.v.slice(2); await rpc('owner_liv_set_prep', { p_order: d.order_id, p_to: to }); if (to === 'remise' && d.order_status === 'acceptee') await sb().from('orders').update({ status: 'servie' }).eq('id', d.order_id).eq('status', 'acceptee'); toast('✅ ' + PM[to][0]); }
+          else if (r.v === 'cfm') { await rpc('owner_liv_confirm', { p_order: d.order_id, p_ok: true }); toast('✅ التحضير بدا'); if (window.almasAutoAccept) window.almasAutoAccept(); }
+          else if (r.v === 'cfmno') { const c2 = await dlg({ title: '⚠️ ألغي الكوموند؟', msg: 'الحريف ما أكّدش، الكوموند تتلغى.', buttons: [{ t: 'نعم، ألغي', v: 'y' }, { t: 'لا', cls: 'gold', v: 'n' }] }); if (c2 && c2.v === 'y') { await rpc('owner_liv_confirm', { p_order: d.order_id, p_ok: false }); toast('❌ تلغات'); } }
+          else if (r.v === 'settle') {
+            const tn = d.table_no, tk = db.tables.find(x => x.id === tn);
+            if (tk && tk.items && tk.items.length) { navigate('tables'); await closeTable(tn); }
+            const tk2 = db.tables.find(x => x.id === tn);
+            if (!tk2 || !tk2.items.length) { const u = await sb().from('orders').update({ status: 'payee' }).eq('id', d.order_id).in('status', ['servie', 'acceptee']).select('id'); toast(u.error || !(u.data || []).length ? 'ما تبدلتش الحالة. عاود جرّب' : '✅ خلصت — الدفع تسجّل'); }
+            else toast('الدفع ما كملش — الطاولة مازالت مفتوحة');
+          }
           else if (r.v === 'assign') await lvPickLivreur(d);
           else if (r.v === 'auto') { await rpc('owner_liv_set_auto', { p_order: d.order_id }); toast('🤖 رجعت للتوزيع الآلي'); }
           else if (r.v === 'unassign') { await rpc('owner_liv_unassign', { p_order: d.order_id, p_note: 'من الكاسة' }); toast('↩️ تنحّى الليفريور'); }
@@ -2572,12 +2597,12 @@
       draw('S');
     }
     let busy = false;
-    async function refresh() { if (busy) return; busy = true; try { tables(); await Promise.all([livraison().catch(() => {}), servers().catch(() => {})]); } finally { busy = false; } }
+    async function refresh() { if (busy) return; busy = true; try { tables(); await Promise.all([livraison().catch(() => {}), servers().catch(() => {})]); if (window.almasAutoAccept) window.almasAutoAccept(); } finally { busy = false; } }
     const nav0 = window.navigate; if (typeof nav0 === 'function') window.navigate = function (id) { const r = nav0.apply(this, arguments); if (id === 'start') { try { tables(); refresh(); } catch (_) {} } if (id === 'settings') { try { lvFill(); } catch (_) {} } return r; };
     ['T', 'L', 'S'].forEach(draw);
     $('tmL').querySelector('.tmh').style.cursor = 'pointer'; $('tmL').querySelector('.tmh').onclick = () => { st.L.open = !st.L.open; draw('L'); };
     const sset = $('settings');
-    if (sset) { sset.insertAdjacentHTML('beforeend', '<div class="panel" id="lvP"><strong>🛵 الليفريزون</strong><div class="mini" style="margin:6px 0">حسابات الليفريورات (الإسم + الكود السرّي) باش يدخلو لتطبيقهم.</div><label class="switch"><input type="checkbox" id="lvAuto"> 🤖 التوزيع الآلي (أول ليفريور En ligne أقل شغلا)</label><label class="filelabel">مدة الرد على المهمة (ثواني، 15 إلى 300)</label><input id="lvTmo" class="field" type="number" inputmode="numeric" min="15" max="300"><button class="btn gold" id="lvMg" style="margin:0">🛵 الليفريورات (حسابات)</button><button class="btn light" id="lvLk" style="margin:8px 0 0">📋 انسخ رابط تطبيق الليفريور</button></div>'); $('lvMg').onclick = lvManage; $('lvLk').onclick = async () => { const u = new URL('livreur/', location.href).href; try { await navigator.clipboard.writeText(u); toast('📋 تنسخ: ' + u); } catch (_) { await dlg({ title: '🛵 رابط تطبيق الليفريور', msg: u, buttons: [{ t: 'باهي', v: null }] }); } }; }
+    if (sset) { sset.insertAdjacentHTML('beforeend', '<div class="panel" id="lvP"><strong>🛵 الليفريزون</strong><div class="mini" style="margin:6px 0">حسابات الليفريورات (الإسم + الكود السرّي) باش يدخلو لتطبيقهم.</div><label class="switch"><input type="checkbox" id="lvAuto"> 🤖 التوزيع الآلي (أول ليفريور En ligne أقل شغلا)</label><label class="filelabel">مدة الرد على المهمة (ثواني، 15 إلى 300)</label><input id="lvTmo" class="field" type="number" inputmode="numeric" min="15" max="300"><button class="btn gold" id="lvMg" style="margin:0">🛵 الليفريورات (حسابات)</button><button class="btn light" id="lvLk" style="margin:8px 0 0">📋 انسخ رابط تطبيق الليفريور</button></div>'); $('lvMg').onclick = lvManage; $('lvLk').onclick = async () => { let dir = 'livreur/'; try { const r = await fetch(dir + 'manifest.json', { cache: 'no-store' }); if (!r.ok) dir = 'Livreur/'; } catch (_) { dir = 'Livreur/'; } const u = new URL(dir, location.href).href; try { await navigator.clipboard.writeText(u); toast('📋 تنسخ: ' + u); } catch (_) { await dlg({ title: '🛵 رابط تطبيق الليفريور', msg: u, buttons: [{ t: 'باهي', v: null }] }); } }; }
     async function lvFill() {
       if (!sb()) return;
       try { const c = await rpc('owner_liv_config_get'); const a = $('lvAuto'), t = $('lvTmo'); if (a && a !== document.activeElement) a.checked = !!c.auto; if (t && t !== document.activeElement) t.value = c.timeout; } catch (_) {}
@@ -2586,9 +2611,10 @@
     if ($('lvAuto')) { $('lvAuto').onchange = lvSave; $('lvTmo').onchange = lvSave; }
     setTimeout(lvFill, 3500);
     let rtT = null;
-    setTimeout(() => { try { sb() && sb().channel('lv-deliveries').on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries' }, () => { clearTimeout(rtT); rtT = setTimeout(refresh, 700); }).subscribe(); } catch (_) {} }, 3000);
+    setTimeout(() => { try { sb() && sb().channel('lv-deliveries').on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries' }, p => { clearTimeout(rtT); rtT = setTimeout(refresh, 700); const n = p.new || {}; if (n.confirm_status === 'confirmed' && window.almasAutoAccept) window.almasAutoAccept(); }).subscribe(); } catch (_) {} }, 3000);
     setTimeout(refresh, 1500);
     setInterval(() => { if (!document.hidden && startEl.classList.contains('active')) refresh(); }, 15000);
+    setInterval(() => { if (!document.hidden && window.almasAutoAccept) window.almasAutoAccept(); }, 20000);
     window.almasTerminals = refresh;
   } catch (e) { console.error('tm', e); }
 })();
