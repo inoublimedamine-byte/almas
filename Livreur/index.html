@@ -44,7 +44,7 @@ header{background:linear-gradient(160deg,var(--navy),var(--navy2));color:#fff;pa
 .bdg.g{background:#dcf5e9;color:#136c43}.bdg.w{background:#fff1d6;color:#8a5a00}.bdg.r{background:#fde2e2;color:#9d2323}
 .empty{text-align:center;color:var(--mu);padding:40px 10px}
 .banner{margin:10px 14px 0;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600}
-#off{background:#fde2e2;color:#9d2323}#nbn{background:#fff1d6;color:#8a5a00}#qn{background:#e3efff;color:#14447d}
+#gpsb.gps{background:#dcf5e9;color:#136c43}#gpsb.bad{background:#fde2e2;color:#9d2323}#gpsb.net{background:#fff1d6;color:#8a5a00}#off{background:#fde2e2;color:#9d2323}#nbn{background:#fff1d6;color:#8a5a00}#qn{background:#e3efff;color:#14447d}
 #nbn button{margin-top:8px;display:block;width:100%;min-height:44px;border-radius:12px;background:var(--navy);color:#fff;font-weight:700}
 #det{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:50;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 #det .hd{position:sticky;top:0;background:var(--navy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 12px;display:flex;align-items:center;gap:10px;z-index:2}
@@ -87,6 +87,7 @@ header{background:linear-gradient(160deg,var(--navy),var(--navy2));color:#fff;pa
   </header>
   <div class="banner hide" id="off">📡 ما فماش إنترنت. آخر تحديث <span id="offt">—</span>. تغييراتك تتبعث وقت يرجع.</div>
   <div class="banner hide" id="qn"></div>
+  <div class="banner hide" id="gpsb"></div>
   <div class="banner hide" id="nbn">🔔 فعّل الإشعارات باش توصلك المهام الجديدة حتى والتطبيق مسكّر.<button id="nbnGo">فعّل الإشعارات</button></div>
   <div class="stats"><div class="st"><b id="s1">0</b><small>كوموندات اليوم</small></div><div class="st"><b id="s2">0</b><small>تسلّمت اليوم</small></div><div class="st"><b id="s3">0</b><small>الجملة</small></div></div>
   <div class="tabs"><button class="tab a" data-t="new">جديدة<i id="c1" class="hide">0</i></button><button class="tab" data-t="act">جارية<i id="c2" class="hide">0</i></button><button class="tab" data-t="hist">السجل</button></div>
@@ -147,7 +148,7 @@ async function login(){
 }
 async function logout(silent){
   if(!silent&&!(await ask({title:'تخرج؟',msg:queue.length?'عندك تغييرات ما تبعثتش بعد، باش تتفسخ.':'',yes:'خروج'})))return;
-  const t=tok;tok=null;data=null;queue=[];saveQ();localStorage.removeItem(LS);
+  gpsStop();const t=tok;tok=null;data=null;queue=[];saveQ();localStorage.removeItem(LS);
   try{if(t){const reg=await regSW();const sub=reg&&await reg.pushManager.getSubscription();if(sub){await api('liv_drop_push',{p_token:t,p_endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe().catch(()=>{})}await api('liv_logout',{p_token:t}).catch(()=>{})}}catch(_){}
   showLogin();if(silent)toast('الجلسة انتهت. ادخل من جديد');
 }
@@ -202,6 +203,7 @@ function render(){
   $('list').innerHTML=L.length?L.map(m=>card(m,tab==='hist')).join(''):'<div class="empty">'+(tab==='new'?(on?'ما فما حتى مهمة جديدة توّا':'ولّي En ligne باش توصلك كوموندات'):tab==='act'?'ما عندك حتى توصيلة جارية':'ما فما حتى توصيلة في السجل')+'</div>';
   const q=queue.length;$('qn').classList.toggle('hide',!q);if(q)$('qn').textContent='⏳ '+q+' تغيير في الانتظار باش يتبعث';
   if(cur)drawDet();
+  gpsSync();
 }
 document.addEventListener('click',e=>{
   const t=e.target.closest('.tab');if(t){tab=t.dataset.t;render();return}
@@ -281,6 +283,59 @@ async function ensurePush(silent){
 function drawNbn(){$('nbn').classList.toggle('hide',!(tok&&pushOK()&&Notification.permission==='default'))}
 $('nbnGo').onclick=()=>ensurePush(false);
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='push')load()});
+
+/* ===== 📍 GPS : يخدم برك وقت عندك توصيلة نشطة، ويوقف وحدو بعد التسليم ولا الإلغاء ===== */
+const GACT=['accepted','waiting_prep','to_pickup','picked_up','on_route'];
+const gps={watch:null,hi:null,last:null,sent:null,timer:null,wake:null,state:'off',denied:false,told:false};
+const needGps=()=>!!(data&&(data.active||[]).some(m=>GACT.includes(m.liv_status)));
+const gpsHigh=()=>!!(data&&(data.active||[]).some(m=>m.liv_status==='picked_up'||m.liv_status==='on_route'));
+function dist(a,b){const R=6371000,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lng-a.lng),h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+async function wakeLock(){try{if('wakeLock' in navigator&&!gps.wake){gps.wake=await navigator.wakeLock.request('screen');gps.wake.addEventListener('release',()=>{gps.wake=null})}}catch(_){}}
+function releaseWake(){try{gps.wake&&gps.wake.release()}catch(_){}gps.wake=null}
+function gpsSync(){
+  if(!tok||!('geolocation' in navigator)){drawGps();return}
+  if(!needGps()){if(gps.watch!=null||gps.state!=='off')gpsStop();else drawGps();return}
+  const hi=gpsHigh();
+  if(gps.watch!=null&&gps.hi===hi){drawGps();return}
+  gpsStart(hi);
+}
+function gpsStart(hi){
+  gpsStop(true);gps.hi=hi;gps.state='wait';
+  if(!gps.told){gps.told=true;toast('📍 الموقع يتبعث برك وقت عندك توصيلة، ويوقف وحدو بعد التسليم')}
+  gps.watch=navigator.geolocation.watchPosition(p=>{gps.denied=false;gps.last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,speed:p.coords.speed,heading:p.coords.heading,t:p.timestamp};gpsSend(false)},
+    e=>{if(e.code===1)gps.denied=true;gps.state='err';drawGps()},{enableHighAccuracy:hi,maximumAge:hi?2000:15000,timeout:20000});
+  gps.timer=setInterval(()=>gpsSend(true),hi?10000:25000);
+  wakeLock();drawGps();
+}
+function gpsStop(keepTimer){
+  if(gps.watch!=null){try{navigator.geolocation.clearWatch(gps.watch)}catch(_){}gps.watch=null}
+  if(gps.timer){clearInterval(gps.timer);gps.timer=null}
+  if(!keepTimer){releaseWake();gps.last=null;gps.sent=null;gps.state='off';drawGps()}
+}
+async function gpsSend(force){
+  if(!tok||!gps.last)return;
+  const L=gps.last,now=Date.now(),s=gps.sent,gap=gps.hi?8000:20000;
+  if(s&&now-s.t<gap)return;
+  if(!force&&s&&dist(s,L)<15&&now-s.t<30000)return;
+  try{
+    const r=await api('liv_ping',{p_token:tok,p_lat:L.lat,p_lng:L.lng,p_acc:L.acc,p_speed:L.speed,p_heading:L.heading,p_at:new Date(L.t).toISOString()});
+    gps.sent={lat:L.lat,lng:L.lng,t:now};gps.state='ok';
+    if(r&&r.active===false){gpsStop();return}
+  }catch(e){if(e.session)return logout(true);gps.state=e.net?'net':'err'}
+  drawGps();
+}
+function drawGps(){
+  const b=$('gpsb');if(!b)return;
+  if(!tok||!needGps()){b.classList.add('hide');return}
+  let c='gps',m;
+  if(gps.denied){c='bad';m='📍 GPS مرفوض: حلّ إعدادات Chrome ← الموقع وفعّلو لهالتطبيق، وإلا الكاسة ما تشوفكش.'}
+  else if(gps.state==='net'){c='net';m='📡 ما فماش إنترنت — آخر موقع تبعث '+(gps.sent?hm(gps.sent.t):'—')}
+  else if(gps.state==='err'){c='bad';m='⚠️ GPS ما يخدمش. فعّل الموقع في التليفون.'}
+  else if(gps.state==='ok'&&gps.sent){m='📍 GPS شغّال · آخر تحديث '+hm(gps.sent.t)+' — خلّي التطبيق مفتوح والشاشة شعّالة'}
+  else m='📍 نستناو الموقع… خلّي التطبيق مفتوح والشاشة شعّالة'
+  b.className='banner '+c;b.textContent=m;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gps.watch!=null)wakeLock()});
 
 /* ===== démarrage ===== */
 $('lg').onclick=login;$('lp').onkeydown=e=>{if(e.key==='Enter')login()};$('lo').onclick=()=>logout(false);
