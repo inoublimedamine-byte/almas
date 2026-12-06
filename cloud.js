@@ -2523,8 +2523,14 @@
       '.lpc{background:#fffdf8;border:1px solid #e7dfd2;border-radius:16px;margin:10px 12px;padding:12px 14px;line-height:1.7;font-size:14px}.lpc.hot{border:2px solid #c93c3c}.lpc.fl{animation:lpf 1.4s 2}@keyframes lpf{50%{box-shadow:0 0 0 8px #d9b45b88}}' +
       '.lpr1{display:flex;align-items:center;gap:8px}.lpr1 .sp{flex:1}.lpb{font-size:12px;font-weight:700;border-radius:20px;padding:3px 10px;background:#eee}.lpb.ok{background:#dcf5e9;color:#136c43}.lpb.wa{background:#fff1d6;color:#8a5a00}.lpb.no{background:#fde2e2;color:#9d2323}.lpm{font-weight:800;font-size:16px}.lpt2{color:#7a6a5a;font-size:12px}' +
       '.lpa{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.lpa button{flex:1 1 44%;min-height:44px;border:0;border-radius:12px;background:#eadfca;color:#392518;font:700 13px inherit;cursor:pointer}.lpa button.g{background:#d9b45b;color:#2b2108}.lpa button.w{background:#c93c3c;color:#fff}.lpe{text-align:center;color:#8a7a68;padding:40px 10px}' +
-      '.lvHot{animation:lvB 1s infinite}@keyframes lvB{50%{box-shadow:0 0 0 7px #e53935aa}}</style>');
-    document.body.insertAdjacentHTML('beforeend', '<div id="lvPg" style="display:none"><div class="lph"><button id="lvPgX" aria-label="رجوع">→</button><b>🛵 ليفريزون</b><button id="lvPgR" aria-label="تحديث">⟳</button></div><div class="lpt"><button data-t="act" class="a">جارية</button><button data-t="done">خلصت</button><button data-t="no">ملغية</button></div><div id="lvPgL"></div></div>');
+      '.lvHot{animation:lvB 1s infinite}@keyframes lvB{50%{box-shadow:0 0 0 7px #e53935aa}}' +
+      '#lvMapBox{height:54vh;margin:10px 12px;border-radius:20px;overflow:hidden;box-shadow:0 8px 26px #39251833;background:#e6dfd0}.lmk{width:40px;height:40px;border-radius:50%;background:#392518;border:3px solid #d9b45b;display:grid;place-items:center;font-size:20px;box-shadow:0 4px 12px #0006}.lmk.old{filter:grayscale(1);opacity:.65}.lmk.d{background:#1f9d62;border-color:#fff;width:30px;height:30px;font-size:15px}.lmt{background:#392518!important;color:#ffe5b7!important;border:0!important;border-radius:8px!important;font-weight:700!important;padding:2px 8px!important;box-shadow:none!important}.lmt:before{display:none!important}' +
+      '.lpl{display:flex;align-items:center;gap:10px}.lpl .av{width:44px;height:44px;border-radius:50%;background:#392518;color:#d9b45b;border:2px solid #d9b45b;display:grid;place-items:center;font-weight:900;font-size:19px}.lpl .nm{flex:1;line-height:1.5}.lpl button{min-width:46px;min-height:44px;border:0;border-radius:12px;background:#eadfca;color:#392518;font-size:17px;cursor:pointer}' +
+      '.lpg{display:inline-block;width:9px;height:9px;border-radius:50%;background:#1f9d62;margin-inline-end:5px;box-shadow:0 0 0 0 #1f9d6288;animation:lvB2 1.6s infinite}.lpg.old{background:#9a8f80;animation:none}@keyframes lvB2{70%{box-shadow:0 0 0 8px #1f9d6200}}' +
+      '.rpc{display:flex;gap:6px;padding:10px 12px 0;overflow:auto}.rpc button{flex:none;min-height:38px;padding:0 14px;border:0;border-radius:20px;background:#eadfca;color:#392518;font:700 13px inherit;cursor:pointer}.rpc button.a{background:#392518;color:#ffe5b7}' +
+      '.rkg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 12px}.rk{background:linear-gradient(160deg,#392518,#5b3a22);color:#ffe5b7;border-radius:18px;padding:14px;box-shadow:0 6px 18px #392518333}.rk small{display:block;opacity:.75;font-size:12px}.rk b{display:block;font-size:22px;margin-top:4px}.rk.g{background:linear-gradient(160deg,#136c43,#1f9d62)}' +
+      '.rpl{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px;margin-top:6px}.rpl span{color:#7a6a5a}.rpl b{display:block;color:#392518;font-size:15px}.owe{background:#fde2e2;color:#9d2323;border-radius:12px;padding:8px 12px;font-weight:800;margin-top:8px}.bar2{display:flex;align-items:flex-end;gap:5px;height:86px;margin:8px 12px 0;padding:0 4px}.bar2 div{flex:1;background:#d9b45b;border-radius:6px 6px 0 0;min-height:3px;position:relative}.bar2 div i{position:absolute;bottom:100%;inset-inline:0;text-align:center;font-style:normal;font-size:10px;color:#7a6a5a}.bar2 div u{position:absolute;top:100%;inset-inline:0;text-align:center;text-decoration:none;font-size:10px;color:#7a6a5a;margin-top:2px}</style>');
+    document.body.insertAdjacentHTML('beforeend', '<div id="lvPg" style="display:none"><div class="lph"><button id="lvPgX" aria-label="رجوع">→</button><b>🛵 ليفريزون</b><button id="lvPgR" aria-label="تحديث">⟳</button></div><div class="lpt"><button data-t="act" class="a">جارية</button><button data-t="done">خلصت</button><button data-t="no">ملغية</button><button data-t="map" style="flex:.6">🗺</button><button data-t="rep" style="flex:.6">📊</button></div><div id="lvPgL"></div></div>');
     let pgOpen = false, pgTab = 'act', pgData = [], pgFocus = null;
     const isNo = d => d.liv_status === 'cancelled' || d.order_status === 'annulee' || d.confirm_status === 'declined';
     const isDone = d => !isNo(d) && (d.settled_at || d.order_status === 'payee');
@@ -2551,9 +2557,14 @@
         '<div>🛵 ' + (d.livreur_name ? safe(d.livreur_name) : 'بلا ليفريور') + ' · <span class="lpt2">' + safe((LM[d.liv_status] || [''])[0]) + '</span>' + (d.cash_collected_millimes != null ? ' · قبض ' + money(num(d.cash_collected_millimes) / 1000) : '') + (d.settled_millimes != null ? ' · رجّع ' + money(num(d.settled_millimes) / 1000) : '') + '</div>' +
         '<div class="lpt2">' + safe(tl_) + '</div><div class="lpa">' + B.join('') + '</div></div>';
     }
+    function pgTabs() {
+      document.querySelectorAll('#lvPg .lpt button').forEach(b => { const t = b.dataset.t; b.classList.toggle('a', t === pgTab); if (t === 'map' || t === 'rep') return; const n = pgData.filter(d => t === 'act' ? !isNo(d) && !isDone(d) : t === 'done' ? isDone(d) : isNo(d)).length; b.textContent = (t === 'act' ? 'جارية' : t === 'done' ? 'خلصت' : 'ملغية') + ' (' + n + ')'; });
+    }
     function pgRender() {
+      pgTabs();
+      if (pgTab === 'map') { if (!$('lvMapBox')) mapShow(); return; }
+      if (pgTab === 'rep') { if (!$('lvRep')) repLoad(); return; }
       const L = pgData.filter(d => pgTab === 'act' ? !isNo(d) && !isDone(d) : pgTab === 'done' ? isDone(d) : isNo(d)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-      document.querySelectorAll('#lvPg .lpt button').forEach(b => { const t = b.dataset.t, n = pgData.filter(d => t === 'act' ? !isNo(d) && !isDone(d) : t === 'done' ? isDone(d) : isNo(d)).length; b.classList.toggle('a', t === pgTab); b.textContent = (t === 'act' ? 'جارية' : t === 'done' ? 'خلصت' : 'ملغية') + ' (' + n + ')'; });
       $('lvPgL').innerHTML = L.length ? L.map(pgCard).join('') : '<div class="lpe">ما فما حتى كوموند ' + (pgTab === 'act' ? 'جارية' : pgTab === 'done' ? 'خالصة' : 'ملغية') + '</div>';
       if (pgFocus) { const e = $('lpc-' + pgFocus); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('fl'); } pgFocus = null; }
     }
@@ -2566,11 +2577,84 @@
     }
     const lvDetail = id => lvPage(id);
     window.almasLvPage = lvPage;
-    $('lvPgX').onclick = () => { pgOpen = false; $('lvPg').style.display = 'none'; };
+    $('lvPgX').onclick = () => { pgOpen = false; mapHide(); $('lvPg').style.display = 'none'; };
     $('lvPgR').onclick = pgLoad;
-    document.querySelector('#lvPg .lpt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pgTab = b.dataset.t; pgRender(); } });
+    document.querySelector('#lvPg .lpt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (pgTab === 'map' && b.dataset.t !== 'map') mapHide(); pgTab = b.dataset.t; pgRender(); } });
     $('lvPgL').addEventListener('click', async e => { const b = e.target.closest('button[data-a]'), card = e.target.closest('.lpc'); if (!b || !card) return; const d = pgData.find(x => x.order_id === card.dataset.id); if (!d) return; b.disabled = true; await lvDo(d, b.dataset.a); await pgLoad(); });
     document.addEventListener('click', e => { if (e.target.closest('#clD')) { e.stopImmediatePropagation(); e.preventDefault(); lvPage(); } }, true);
+
+    // ---- 🗺 خريطة مباشرة للليفريورات
+    const p2 = n => String(n).padStart(2, '0');
+    let lfP = null, mp = null, mpL = {}, mpD = {}, mpLn = {}, mpFit = false, mpT = null;
+    function loadLeaflet() {
+      if (window.L) return Promise.resolve();
+      if (lfP) return lfP;
+      lfP = new Promise((res, rej) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(l); const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = res; s.onerror = () => { lfP = null; rej(new Error('leaflet')); }; document.head.appendChild(s); });
+      return lfP;
+    }
+    const mkI = (cls, emo, sz) => L.divIcon({ className: '', html: '<div class="lmk ' + cls + '">' + emo + '</div>', iconSize: [sz, sz], iconAnchor: [sz / 2, sz / 2] });
+    const agoS = s => s < 60 ? Math.round(s) + ' ث' : s < 3600 ? Math.round(s / 60) + ' دق' : Math.round(s / 3600) + ' س';
+    function distKm(a, b) { const r = x => x * Math.PI / 180, dl = r(b.lat - a.lat), dn = r(b.lng - a.lng), h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
+    function mapHide() { if (mpT) { clearInterval(mpT); mpT = null; } if (mp) { try { mp.remove(); } catch (_) {} mp = null; } mpL = {}; mpD = {}; mpLn = {}; mpFit = false; }
+    async function mapShow() {
+      $('lvPgL').innerHTML = '<div id="lvMapBox"></div><div id="lvMapList"><div class="lpe">⏳ نحمّلو الخريطة…</div></div>';
+      try { await loadLeaflet(); } catch (_) { $('lvMapBox').outerHTML = '<div class="lpe">الخريطة تحتاج إنترنت. عاود جرّب.</div>'; return; }
+      if (pgTab !== 'map' || !$('lvMapBox')) return;
+      mp = L.map('lvMapBox', { zoomControl: false }).setView([36.49, 8.78], 13);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap · © CARTO' }).addTo(mp);
+      L.control.zoom({ position: 'bottomleft' }).addTo(mp);
+      await mapLoad(); mpT = setInterval(() => { if (pgOpen && pgTab === 'map') mapLoad(); }, 5000);
+    }
+    async function mapLoad() {
+      if (!mp) return;
+      let r; try { r = await rpc('owner_liv_live'); } catch (e) { return; }
+      if (!mp) return;
+      const LV = r.livreurs || [], DS = (r.dests || []), seen = new Set(), seenD = new Set(), pts = [];
+      LV.forEach(v => {
+        const live = v.age_s <= 120, p = [v.lat, v.lng]; pts.push(p); seen.add(v.livreur_id);
+        if (mpL[v.livreur_id]) { mpL[v.livreur_id].setLatLng(p); mpL[v.livreur_id].setIcon(mkI(live ? '' : 'old', '🛵', 40)); }
+        else { mpL[v.livreur_id] = L.marker(p, { icon: mkI(live ? '' : 'old', '🛵', 40) }).addTo(mp).bindTooltip(v.name, { permanent: true, direction: 'bottom', offset: [0, 20], className: 'lmt' }); }
+        if (v.dest_lat != null) { const dp = [v.dest_lat, v.dest_lng]; if (mpLn[v.livreur_id]) mpLn[v.livreur_id].setLatLngs([p, dp]); else mpLn[v.livreur_id] = L.polyline([p, dp], { color: '#d9b45b', weight: 3, dashArray: '6 8' }).addTo(mp); }
+        else if (mpLn[v.livreur_id]) { mp.removeLayer(mpLn[v.livreur_id]); delete mpLn[v.livreur_id]; }
+      });
+      DS.forEach(d => { const p = [d.lat, d.lng]; pts.push(p); seenD.add(d.order_id); if (mpD[d.order_id]) mpD[d.order_id].setLatLng(p); else mpD[d.order_id] = L.marker(p, { icon: mkI('d', '🏠', 30) }).addTo(mp).bindTooltip('#' + d.ref + ' ' + (d.customer_name || ''), { direction: 'top', offset: [0, -14], className: 'lmt' }); });
+      Object.keys(mpL).forEach(k => { if (!seen.has(k)) { mp.removeLayer(mpL[k]); delete mpL[k]; if (mpLn[k]) { mp.removeLayer(mpLn[k]); delete mpLn[k]; } } });
+      Object.keys(mpD).forEach(k => { if (!seenD.has(k)) { mp.removeLayer(mpD[k]); delete mpD[k]; } });
+      if (!mpFit && pts.length) { mpFit = true; if (pts.length === 1) mp.setView(pts[0], 15); else mp.fitBounds(L.latLngBounds(pts).pad(.25), { maxZoom: 16 }); }
+      const el = $('lvMapList'); if (!el) return;
+      el.innerHTML = LV.length ? LV.map(v => {
+        const live = v.age_s <= 120, st = LM[v.liv_status] || [v.liv_status, ''], e = v.dest_lat != null && live ? Math.max(1, Math.round(distKm(v, { lat: v.dest_lat, lng: v.dest_lng }) / 20 * 60 + 1)) : null;
+        return '<div class="lpc" data-lv="' + v.livreur_id + '"><div class="lpl"><span class="av">' + safe((v.name || 'L').slice(0, 1).toUpperCase()) + '</span><span class="nm"><b>' + safe(v.name) + '</b> <span class="lpb ' + st[1] + '">' + safe(st[0]) + '</span><br><span class="lpt2"><span class="lpg ' + (live ? '' : 'old') + '"></span>' + (live ? 'مباشر · منذ ' + agoS(v.age_s) : '⚠️ آخر موقع منذ ' + agoS(v.age_s) + ' (قديم)') + (v.speed != null && live ? ' · ' + Math.round(v.speed * 3.6) + ' كم/س' : '') + (e ? ' · يوصل في ~' + e + ' دق' : '') + '</span><br><span class="lpt2">#' + safe(v.ref || '') + ' · ' + safe(v.customer_name || '') + (v.address ? ' · ' + safe(v.address) : '') + '</span></span>' +
+          (v.phone ? '<button data-tel="' + safe(v.phone) + '" aria-label="اتصل">📞</button>' : '') + '<button data-focus="' + v.order_id + '" aria-label="تفاصيل">📋</button></div></div>';
+      }).join('') : '<div class="lpe">ما فما حتى ليفريور عندو توصيلة نشطة توّا.<br><span class="lpt2">الموقع يتبعث برك وقت يكون عند الليفريور مهمة.</span></div>';
+    }
+    document.addEventListener('click', e => {
+      const t = e.target.closest('#lvMapList [data-tel]'), f = e.target.closest('#lvMapList [data-focus]'), card = e.target.closest('#lvMapList .lpc');
+      if (t) { tel(t.dataset.tel); return; }
+      if (f) { mapHide(); pgTab = 'act'; pgFocus = f.dataset.focus; pgRender(); return; }
+      if (card && mp && mpL[card.dataset.lv]) mp.flyTo(mpL[card.dataset.lv].getLatLng(), 16);
+    });
+
+    // ---- 📊 تقارير الليفريزون
+    let repRange = 'w';
+    const dstr = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    async function repLoad() {
+      const to = new Date(), from = new Date();
+      if (repRange === 'd') { /* اليوم */ } else if (repRange === 'w') from.setDate(to.getDate() - 6); else if (repRange === 'm') from.setDate(1); else from.setDate(to.getDate() - 29);
+      $('lvPgL').innerHTML = '<div id="lvRep"><div class="rpc">' + [['d', 'اليوم'], ['w', '7 أيام'], ['m', 'هذا الشهر'], ['t', '30 يوم']].map(x => '<button data-r="' + x[0] + '"' + (x[0] === repRange ? ' class="a"' : '') + '>' + x[1] + '</button>').join('') + '</div><div id="lvRepB"><div class="lpe">⏳…</div></div></div>';
+      let r; try { r = await rpc('owner_liv_report', { p_from: dstr(from), p_to: dstr(to) }); } catch (e) { $('lvRepB').innerHTML = '<div class="lpe">❌ ' + safe(e.message) + '</div>'; return; }
+      const T = r.totals || {}, n = num(T.n), dl = num(T.delivered), rate = n ? Math.round(dl / n * 100) : 0, M = x => money(num(x) / 1000);
+      let h = '<div class="rkg"><div class="rk"><small>🛵 توصيلات مكتملة</small><b>' + dl + ' / ' + n + '</b></div><div class="rk g"><small>✅ نسبة النجاح</small><b>' + rate + '%</b></div><div class="rk"><small>💰 مبيعات الليفريزون</small><b>' + M(T.revenue) + '</b></div><div class="rk"><small>🚚 مصاريف التوصيل</small><b>' + M(T.fees) + '</b></div></div>' +
+        '<div class="lpc"><div>⏱ معدّل من التأكيد للوصول: <b>' + (T.avg_total_min != null ? T.avg_total_min + ' دق' : '—') + '</b></div><div>👨‍🍳 معدّل مدة التحضير: <b>' + (T.avg_prep_min != null ? T.avg_prep_min + ' دق' : '—') + '</b></div><div>❌ ملغية: <b>' + num(T.cancelled) + '</b> (منها الحريف ما أكّدش: ' + num(T.declined) + ')</div></div>';
+      const PL = r.per_livreur || [];
+      h += PL.length ? PL.map(p => '<div class="lpc"><div class="lpl"><span class="av">' + safe((p.name || 'L').slice(0, 1).toUpperCase()) + '</span><span class="nm"><b>' + safe(p.name) + '</b><br><span class="lpt2">' + num(p.delivered) + ' مسلّمة من ' + num(p.assigned) + '</span></span></div>' +
+        '<div class="rpl"><div><span>رفض / ما جاوبش</span><b>' + num(p.refused) + ' / ' + num(p.missed) + '</b></div><div><span>معدّل للباب</span><b>' + (p.avg_door_min != null ? p.avg_door_min + ' دق' : '—') + '</b></div><div><span>قبضو من الحرفاء</span><b>' + M(p.collected) + '</b></div><div><span>رجّع للكاسة</span><b>' + M(p.returned) + '</b></div><div><span>مصاريف التوصيل (متاعو)</span><b>' + M(p.fees) + '</b></div><div><span>ملغية</span><b>' + num(p.cancelled) + '</b></div></div>' +
+        (num(p.owed) > 0 ? '<div class="owe">💵 عندو فلوس ما رجّعهاش: ' + M(p.owed) + '</div>' : '') + '</div>').join('') : '<div class="lpe">ما فما حتى توصيلة في الفترة هذي</div>';
+      const D = r.daily || [], mx = Math.max(1, ...D.map(x => num(x.n)));
+      if (D.length > 1) h += '<div class="lpc" style="padding-bottom:30px"><b>📈 الكوموندات يوميا</b><div class="bar2">' + D.map(x => '<div style="height:' + Math.max(4, Math.round(num(x.n) / mx * 78)) + 'px"><i>' + num(x.n) + '</i><u>' + String(x.day).slice(8) + '</u></div>').join('') + '</div></div>';
+      $('lvRepB').innerHTML = h;
+    }
+    document.addEventListener('click', e => { const b = e.target.closest('#lvRep .rpc [data-r]'); if (b) { repRange = b.dataset.r; repLoad(); } });
     window.almasLvBadge = async () => {
       if (!sb()) return;
       try {
@@ -2656,7 +2740,7 @@
     if ($('lvAuto')) { $('lvAuto').onchange = lvSave; $('lvTmo').onchange = lvSave; }
     setTimeout(lvFill, 3500);
     let rtT = null;
-    setTimeout(() => { try { sb() && sb().channel('lv-deliveries').on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries' }, p => { clearTimeout(rtT); rtT = setTimeout(refresh, 700); const n = p.new || {}; if (n.confirm_status === 'confirmed' && window.almasAutoAccept) window.almasAutoAccept(); }).subscribe(); } catch (_) {} }, 3000);
+    setTimeout(() => { try { sb() && sb().channel('lv-deliveries').on('postgres_changes', { event: '*', schema: 'public', table: 'livreur_live' }, () => { if (pgOpen && pgTab === 'map') mapLoad(); }).on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries' }, p => { clearTimeout(rtT); rtT = setTimeout(refresh, 700); const n = p.new || {}; if (n.confirm_status === 'confirmed' && window.almasAutoAccept) window.almasAutoAccept(); }).subscribe(); } catch (_) {} }, 3000);
     setTimeout(refresh, 1500);
     setInterval(() => { if (!document.hidden && startEl.classList.contains('active')) refresh(); }, 15000);
     window.almasTerminals = refresh;

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b2a4a">
+<title>Almas · تتبّع الكوموند</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--navy:#0b2a4a;--navy2:#15406b;--green:#1f9d62;--gold:#d9b45b;--gold2:#f3dca0;--red:#c93c3c;--bg:#eef2f7;--card:#fff;--tx:#12263f;--mu:#6b7c93;--ln:#e3eaf2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;font-size:16px}
+body[dir=ltr]{direction:ltr}
+.hero{background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 100%);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 18px 84px;position:relative;overflow:hidden}
+.hero:before{content:"";position:absolute;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,#d9b45b33,transparent 70%);top:-90px;inset-inline-start:-60px}
+.brand{display:flex;align-items:center;gap:10px;position:relative}
+.brand .lg{width:42px;height:42px;border-radius:13px;background:#0b2a4a;border:1.5px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-weight:900;font-size:22px}
+.brand b{font-size:18px;letter-spacing:.3px}.brand small{display:block;color:#bcd2ea;font-size:12px}
+.brand .ref{margin-inline-start:auto;background:#ffffff1f;border:1px solid #ffffff2e;border-radius:12px;padding:6px 12px;font-weight:800;direction:ltr;font-size:13px}
+.big{position:relative;margin-top:22px}
+.big h1{margin:0;font-size:25px;line-height:1.3}.big p{margin:6px 0 0;color:#cfe0f3;font-size:14px}
+.eta{display:inline-flex;align-items:center;gap:6px;margin-top:12px;background:var(--gold);color:#2b2108;font-weight:800;border-radius:30px;padding:7px 15px;font-size:14px}
+.wrap{max-width:560px;margin:-60px auto 0;padding:0 14px 90px;position:relative}
+.card{background:var(--card);border-radius:22px;padding:16px;margin-bottom:14px;box-shadow:0 8px 28px #0b2a4a1c}
+.card h3{margin:0 0 12px;font-size:13px;color:var(--mu);font-weight:700;letter-spacing:.2px}
+.warn{background:#fff1d6;color:#8a5a00;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;margin-bottom:12px}
+.bad{background:#fde2e2;color:#9d2323}
+.steps{position:relative;margin:0;padding:0;list-style:none}
+.st{display:flex;gap:14px;position:relative;padding-bottom:20px}
+.st:last-child{padding-bottom:0}
+.st:not(:last-child):before{content:"";position:absolute;top:30px;bottom:-2px;inset-inline-start:14px;width:3px;border-radius:3px;background:var(--ln)}
+.st.done:not(:last-child):before{background:linear-gradient(var(--green),var(--green))}
+.dot{width:31px;height:31px;border-radius:50%;background:#e8eef5;color:#9aa9bb;display:grid;place-items:center;font-size:15px;flex:none;position:relative;z-index:1;transition:.3s}
+.st.done .dot{background:var(--green);color:#fff}
+.st.cur .dot{background:var(--gold);color:#2b2108;box-shadow:0 0 0 0 #d9b45b88;animation:pl 1.8s infinite}
+@keyframes pl{70%{box-shadow:0 0 0 12px #d9b45b00}100%{box-shadow:0 0 0 0 #d9b45b00}}
+.st .tx b{display:block;font-size:15px}.st .tx small{color:var(--mu);font-size:12px}
+.st:not(.done):not(.cur) .tx b{color:#9aa9bb;font-weight:600}
+#mapCard{padding:0;overflow:hidden}
+#map{height:280px;width:100%;background:#dfe7f1}
+.mapPh{height:140px;display:grid;place-items:center;text-align:center;color:var(--mu);padding:16px;font-size:14px;background:repeating-linear-gradient(45deg,#f4f7fb,#f4f7fb 12px,#eef2f7 12px,#eef2f7 24px)}
+.mapBar{display:flex;align-items:center;gap:8px;padding:12px 16px;font-size:13px;color:var(--mu)}
+.live{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 #1f9d6288;animation:lv 1.6s infinite}.live.old{background:#9aa9bb;animation:none}
+@keyframes lv{70%{box-shadow:0 0 0 9px #1f9d6200}}
+.liv{display:flex;align-items:center;gap:12px}
+.av{width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,var(--navy),var(--navy2));color:var(--gold);display:grid;place-items:center;font-weight:900;font-size:21px;border:2px solid var(--gold)}
+.liv .n b{font-size:17px}.liv .n small{display:block;color:var(--mu)}
+.call{margin-inline-start:auto;display:inline-flex;align-items:center;gap:8px;background:var(--green);color:#fff;text-decoration:none;font-weight:800;border-radius:16px;padding:13px 16px;font-size:14px;box-shadow:0 6px 16px #1f9d6244}
+.it{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--ln);font-size:15px}.it:last-of-type{border:0}
+.sum{display:flex;justify-content:space-between;margin-top:6px;font-size:15px}.sum.t{font-weight:900;font-size:19px;color:var(--navy);border-top:2px solid var(--ln);padding-top:10px;margin-top:10px}
+.foot{text-align:center;color:var(--mu);font-size:12px;margin-top:6px}
+.err{text-align:center;padding:60px 20px;color:var(--mu)}
+.mk{width:38px;height:38px;border-radius:50%;background:var(--navy);border:3px solid var(--gold);display:grid;place-items:center;font-size:19px;box-shadow:0 4px 12px #0006;transition:transform .5s}.mk.old{filter:grayscale(1);opacity:.7}
+.mk.d{background:var(--green);border-color:#fff}
+.leaflet-container{font-family:inherit}
+.emb,.emb body{background:transparent;overflow:hidden}.emb .brand{display:none}.emb .hero{padding:16px 18px 72px;border-radius:24px}.emb .big{margin-top:0}.emb .wrap{padding:0 0 2px;margin-top:-54px}.emb .foot{display:none}.emb .err{padding:30px 10px}.refE{display:inline-block;background:#ffffff1f;border:1px solid #ffffff2e;border-radius:10px;padding:3px 10px;font-weight:800;font-size:12px;direction:ltr;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div id="app"><div class="err">…</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const SB_URL='https://rxgjfaolfznnvkqzounv.supabase.co';
+const SB_KEY='sb_publishable__mkqYHMSQgU0JDZH5PahKw_ugMLqOLz'; // clé anon uniquement
+const qs=new URLSearchParams(location.search),OID=qs.get('o'),FR=qs.get('l')==='fr',EMB=qs.get('embed')==='1';
+if(EMB){document.documentElement.classList.add('emb');document.body.classList.add('emb')}
+function postH(){if(!EMB||window.parent===window)return;setTimeout(()=>{try{window.parent.postMessage({type:'suivi-h',id:OID,h:Math.ceil(document.getElementById('app').getBoundingClientRect().height+4)},'*')}catch(_){}},60)}
+document.documentElement.lang=FR?'fr':'ar';document.documentElement.dir=FR?'ltr':'rtl';document.body.dir=FR?'ltr':'rtl';
+const L10={
+ ar:{title:'تتبّع الكوموند',brand:'قهوة Almas',received:'وصلت الكوموند',preparing:'قيد التحضير',ready:'الكوموند حاضرة',picked_up:'الليفريور استلمها',on_route:'في الطريق ليك',arrived:'وصلت 🎉',
+  h:{received:'الكوموند وصلت',preparing:'نحضّرو في كوموندك',ready:'كوموندك حاضرة',picked_up:'الليفريور خذا كوموندك',on_route:'الليفريور في الطريق ليك',arrived:'الليفريور وصللك — بالصحة!',done:'بالصحة وبالشفاء!',cancelled:'الكوموند تلغات'},
+  p:{received:'⏳ نستناو الليفريور يكلمك باش يأكّد الكوموند. خلّي تليفونك قريب.',preparing:'الكوموند تأكّدت وتتحضّر توّا.',ready:'الليفريور باش ياخذها ويجيك.',picked_up:'يخرج في الطريق بعد شوية.',on_route:'تنجم تتبّعو على الخريطة.',arrived:'استلم كوموندك وخلّص الليفريور.',done:'يعيشك على ثقتك في Almas.',cancelled:'الكوموند هذي ما عادش تتحضّر. كان فما غلطة كلّمنا.'},
+  step:'مراحل الكوموند',map:'الخريطة',mapPh:'الخريطة تظهر كي الليفريور يخرج في الطريق 🛵',livreur:'الليفريور متاعك',call:'اتصل بالليفريور',order:'كوموندك',total:'سوم الطلب',fee:'مصاريف التوصيل',sum:'المجموع',
+  eta:m=>'توصل في حوالي '+m+' دق',live:'مباشر',old:s=>'آخر تحديث منذ '+ago(s)+' — الموقع قديم',liveAgo:s=>'تحديث منذ '+ago(s),off:'ما فماش إنترنت — آخر تحديث ',nf:'ما لقيناش الكوموند هذي. تأكّد من الرابط.',dest:'عنوانك'},
+ fr:{title:'Suivi de commande',brand:'Café Almas',received:'Commande reçue',preparing:'En préparation',ready:'Commande prête',picked_up:'Prise par le livreur',on_route:'En route vers vous',arrived:'Arrivée 🎉',
+  h:{received:'Commande reçue',preparing:'Nous préparons votre commande',ready:'Votre commande est prête',picked_up:'Le livreur a pris votre commande',on_route:'Le livreur est en route',arrived:'Le livreur est arrivé — bon appétit !',done:'Bon appétit !',cancelled:'Commande annulée'},
+  p:{received:'⏳ Le livreur va vous appeler pour confirmer la commande. Gardez votre téléphone près de vous.',preparing:'Commande confirmée, en cours de préparation.',ready:'Le livreur va la récupérer et arrive.',picked_up:'Il part dans un instant.',on_route:'Suivez-le sur la carte.',arrived:'Récupérez votre commande et réglez le livreur.',done:'Merci pour votre confiance.',cancelled:'Cette commande n’est plus préparée. En cas d’erreur, appelez-nous.'},
+  step:'Étapes de la commande',map:'Carte',mapPh:'La carte apparaît quand le livreur est en route 🛵',livreur:'Votre livreur',call:'Appeler le livreur',order:'Votre commande',total:'Commande',fee:'Frais de livraison',sum:'Total',
+  eta:m=>'Arrivée dans ~'+m+' min',live:'En direct',old:s=>'Dernière mise à jour il y a '+ago(s)+' — position ancienne',liveAgo:s=>'Mis à jour il y a '+ago(s),off:'Hors ligne — dernière mise à jour ',nf:'Commande introuvable. Vérifiez le lien.',dest:'Votre adresse'}
+};
+const T=L10[FR?'fr':'ar'];
+document.title='Almas · '+T.title;
+const $=id=>document.getElementById(id);
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>((Number(n)||0)/1000).toFixed(3)+(FR?' DT':' د.ت');
+const hm=d=>d?new Date(d).toLocaleTimeString(FR?'fr-FR':'fr-TN',{hour:'2-digit',minute:'2-digit'}):'';
+function ago(s){s=Math.max(0,Math.round(s));if(s<60)return s+(FR?' s':' ث');const m=Math.round(s/60);if(m<60)return m+(FR?' min':' دق');return Math.round(m/60)+(FR?' h':' س')}
+const ORDER=['received','preparing','ready','picked_up','on_route','arrived'];
+const ICON={received:'📥',preparing:'👨‍🍳',ready:'✅',picked_up:'📦',on_route:'🛵',arrived:'🏠'};
+let data=null,map=null,mLiv=null,mDest=null,fitted=false,lastOk=null,offline=false;
+
+async function load(){
+  try{
+    const r=await fetch(SB_URL+'/rest/v1/rpc/track_order',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_order:OID})});
+    if(!r.ok)throw new Error('http');
+    data=await r.json();lastOk=Date.now();offline=false;
+  }catch(e){offline=true}
+  render();
+}
+function eta(){
+  const l=data&&data.location,d=data&&data.dest;if(!l||!d||!l.live)return null;
+  const R=6371,rad=x=>x*Math.PI/180,dl=rad(d.lat-l.lat),dn=rad(d.lng-l.lng),a=Math.sin(dl/2)**2+Math.cos(rad(l.lat))*Math.cos(rad(d.lat))*Math.sin(dn/2)**2,km=2*R*Math.asin(Math.sqrt(a));
+  return Math.max(1,Math.round(km/20*60+1));   // ~20 km/h en ville
+}
+function render(){
+  const app=$('app');
+  if(!OID){app.innerHTML='<div class="err">'+T.nf+'</div>';return}
+  if(!data){app.innerHTML=offline?'<div class="err">'+T.off+'</div>':'<div class="err">…</div>';return}
+  if(!data.found){app.innerHTML='<div class="err">'+T.nf+'</div>';return}
+  const st=data.stage,cancelled=st==='cancelled',idx=Math.max(0,ORDER.indexOf(st==='done'?'arrived':st)),e=eta();
+  const times={received:data.created_at,preparing:data.prep_started_at||data.confirmed_at,ready:data.ready_at,picked_up:data.picked_up_at,on_route:data.route_at,arrived:data.delivered_at};
+  let h='<div class="hero"><div class="brand"><div class="lg">A</div><div><b>'+T.brand+'</b><small>'+T.title+'</small></div><span class="ref">#'+safe(data.ref)+'</span></div>'+
+    '<div class="big">'+(EMB?'<span class="refE">#'+safe(data.ref)+'</span>':'')+'<h1>'+(ICON[st==='done'?'arrived':st]||'')+' '+safe(T.h[st])+'</h1><p>'+safe(T.p[st])+'</p>'+(e&&st==='on_route'?'<span class="eta">⏱ '+T.eta(e)+'</span>':'')+'</div></div><div class="wrap">';
+  if(offline)h+='<div class="warn">📡 '+T.off+hm(lastOk)+'</div>';
+  if(cancelled)h+='<div class="warn bad">'+safe(T.p.cancelled)+'</div>';
+  else{
+    h+='<div class="card"><h3>'+T.step+'</h3><ul class="steps">'+ORDER.map((k,i)=>'<li class="st '+(i<idx||st==='done'?'done':i===idx?'cur':'')+'"><span class="dot">'+(i<idx||st==='done'?'✓':ICON[k])+'</span><span class="tx"><b>'+T[k]+'</b>'+(times[k]&&i<=idx?'<small>'+hm(times[k])+'</small>':'')+'</span></li>').join('')+'</ul></div>';
+    // الخريطة: تظهر فقط وقت الليفريور في الطريق
+    if(st==='on_route'&&data.location){
+      const l=data.location;
+      h+='<div class="card" id="mapCard"><div id="map"></div><div class="mapBar"><span class="live '+(l.live?'':'old')+'"></span><span>'+(l.live?T.live+' · '+T.liveAgo(l.age_s):T.old(l.age_s))+'</span></div></div>';
+    }else h+='<div class="card" id="mapCard"><div class="mapPh">'+T.mapPh+'</div></div>';
+  }
+  if(data.livreur&&!cancelled&&st!=='done'){
+    const lv=data.livreur;
+    h+='<div class="card"><h3>'+T.livreur+'</h3><div class="liv"><span class="av">'+safe((lv.name||'L').slice(0,1).toUpperCase())+'</span><span class="n"><b>'+safe(lv.name)+'</b><small>🛵 Almas</small></span>'+(lv.phone?'<a class="call" target="_top" href="tel:'+safe(String(lv.phone).replace(/[^\d+]/g,''))+'">📞 '+T.call+'</a>':'')+'</div></div>';
+  }
+  const tot=Number(data.total_millimes)||0,fee=Number(data.fee_millimes)||0;
+  h+='<div class="card"><h3>'+T.order+'</h3>'+(data.items||[]).map(i=>'<div class="it"><span>'+safe(i.name)+'</span><b>× '+i.qty+'</b></div>').join('')+
+    '<div class="sum"><span>'+T.total+'</span><span>'+money(tot)+'</span></div>'+(fee?'<div class="sum"><span>'+T.fee+'</span><span>'+money(fee)+'</span></div>':'')+'<div class="sum t"><span>'+T.sum+'</span><span>'+money(tot+fee)+'</span></div></div>';
+  h+='<div class="foot">Almas ☕</div></div>';
+  const keep=map&&$('map');
+  if(!keep){if(map){map.remove();map=null;mLiv=null;mDest=null}app.innerHTML=h}else{ // تحديث من غير ما نخسرو الخريطة
+    const tmp=document.createElement('div');tmp.innerHTML=h;
+    app.querySelector('.hero').innerHTML=tmp.querySelector('.hero').innerHTML;
+    const w=app.querySelector('.wrap'),nw=tmp.querySelector('.wrap');[...w.children].forEach(c=>{if(c.id!=='mapCard')c.remove()});
+    [...nw.children].forEach(c=>{if(c.id==='mapCard'){const cur=$('mapCard'),bar=c.querySelector('.mapBar');if(cur&&bar){const b=cur.querySelector('.mapBar');if(b)b.innerHTML=bar.innerHTML}}else w.appendChild(c)});
+    // ترتيب: البطاقات بعد الخريطة
+    const mc=$('mapCard');const stepsCard=[...w.children].find(c=>c.querySelector&&c.querySelector('.steps'));if(stepsCard&&mc&&stepsCard.nextSibling!==mc)w.insertBefore(mc,stepsCard.nextSibling);
+  }
+  drawMap();postH();
+}
+function icon(cls,emo){return L.divIcon({className:'',html:'<div class="mk '+cls+'">'+emo+'</div>',iconSize:[38,38],iconAnchor:[19,19]})}
+function drawMap(){
+  if(!(data&&data.stage==='on_route'&&data.location&&$('map')&&window.L))return;
+  const l=data.location,p=[l.lat,l.lng];
+  if(!map){
+    map=L.map('map',{zoomControl:false,attributionControl:true}).setView(p,15);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap · © CARTO'}).addTo(map);
+    L.control.zoom({position:'bottomleft'}).addTo(map);
+    mLiv=L.marker(p,{icon:icon(l.live?'':'old','🛵')}).addTo(map);
+    if(data.dest)mDest=L.marker([data.dest.lat,data.dest.lng],{icon:icon('d','🏠')}).addTo(map);
+    fitted=false;
+  }
+  mLiv.setLatLng(p);mLiv.setIcon(icon(l.live?'':'old','🛵'));
+  if(!fitted){fitted=true;if(mDest)map.fitBounds(L.latLngBounds([p,[data.dest.lat,data.dest.lng]]).pad(.35),{maxZoom:17});else map.setView(p,16)}
+  else if(l.live&&!map.getBounds().pad(-.15).contains(p))map.panTo(p,{animate:true});
+}
+(function loop(){load().finally(()=>setTimeout(loop,data&&data.stage==='on_route'?4000:8000))})();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+</script>
+</body>
+</html>

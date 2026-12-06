@@ -442,6 +442,7 @@ header p{margin:2px 0 0;font-size:12px}
     <div id="lcO"></div>
     <div class="box"><div class="mute" id="oTable"></div><div class="st" id="oStatus">…</div></div>
     <div id="oLines"></div>
+    <div id="oTrack"></div>
     <div class="tot"><span id="oTotLbl">المجموع</span><span id="oTotal"></span></div>
     <div id="oRate"></div>
     <div class="err" id="err2"></div>
@@ -500,7 +501,7 @@ const L = {
     badKey:'الكود موش صالح. امسح الـQR الموجود على الطاولة.', tooManyTk:'فما برشة كوموندات للخارج في الانتظار. كلّم النادل.',
     tooMany:'فما برشة كوموندات في الانتظار على هالطاولة. نادي النادل.', sendFail:'ما تبعثتش الكوموند. عاود جرّب.', billFail:'ما تبعثش الطلب. عاود جرّب.',
     menuFail:'المنيو ما تحمّلش. عاود جرّب.', menuFail2:'المنيو ما تحمّلش. حدّث الصفحة.', confirmNew:'تخلّي هالكوموند وتبدا وحدة جديدة؟', cur:' د.ت', other:'FR',
-    st:{nouvelle:'الكوموند وصلت، في الانتظار', acceptee:'قيد التحضير', servie:'تخدمت، بالصحة', payee:'خالصة، يعيشك', annulee:'الكوموند تلغات', livGo:'🛵 الكوموند تخدمت والليفريور جايك', livOk:'✅ وصلتني الكوموند', sent:'✅ الكوموند تبعثت. تنجم تتبّعها من «تبّع الكوموند»', trackH:'كوموندات في الطريق'}},
+    st:{nouvelle:'الكوموند وصلت، في الانتظار', acceptee:'قيد التحضير', servie:'تخدمت، بالصحة', payee:'خالصة، يعيشك', annulee:'الكوموند تلغات', livGo:'🛵 الليفريور وصللك — صحة وبالشفاء', livOk:'✅ وصلتني الكوموند', sent:'✅ الكوموند تبعثت. تنجم تتبّعها من «تبّع الكوموند»', trackH:'كوموندات في الطريق'}},
   fr: {remT:'Remarques (facultatif)', next:'Suivant', ingQ:'Que voulez-vous dedans ? Touchez la photo', supQ:'Un supplément ? (facultatif)', allB:'✓ Tout sélectionner', noneB:'✕ Tout effacer', back2:'Retour', spiceQ:'Quel niveau de piquant ?', spicePick:'Choisissez le niveau de piquant 👆', addTo:'Ajouter à la commande', cancel:'Annuler', subAll:'Tout', subOther:'Autres', noteLong:'Trop de remarques. Réduisez un peu.',
     dvTitle:'🏢 Infos de livraison', dvSub:'Pour vous livrer à votre bureau', dvName:'Nom et prénom', dvPick:'Choisissez votre étage / service', dvDetail:'N° de bureau ou précisions (facultatif)', dvGo:'Continuer vers le menu', dvNeed:'Saisissez votre nom et choisissez votre emplacement', dvEdit:'✏️ Modifier mes infos', dvOrders:'Commandes à livrer',
     loyalTitle:'Carte de fidélité', loyalInfo:'À la 10e commande payée, vous gagnez 10 % du total dépensé', hello:'Bonjour ', logout:'Déconnexion', lastReward:'🏆 Dernière récompense : ', balance:'🎁 Votre solde cadeau : ', balanceHint:"déduit de l'addition, demandez en caisse",
@@ -514,7 +515,7 @@ const L = {
     badKey:"Code invalide. Scannez le QR code qui est sur la table.", tooManyTk:"Trop de commandes à emporter en attente. Voyez le serveur.",
     tooMany:'Trop de commandes en attente sur cette table. Appelez le serveur.', sendFail:"La commande n'a pas été envoyée. Réessayez.", billFail:"La demande n'a pas été envoyée. Réessayez.",
     menuFail:'Le menu ne se charge pas. Réessayez.', menuFail2:'Le menu ne se charge pas. Rechargez la page.', confirmNew:'Abandonner cette commande et en commencer une nouvelle ?', cur:' DT', other:'عربي',
-    st:{nouvelle:'Commande reçue, en attente', acceptee:'En préparation', servie:'Servie, bon appétit', payee:'Payée, merci', annulee:'Commande annulée', livGo:'🛵 Commande prête, le livreur arrive', livOk:'✅ J’ai bien reçu ma commande', sent:'✅ Commande envoyée. Suivez-la avec « Suivre ma commande »', trackH:'Commandes en cours'}}
+    st:{nouvelle:'Commande reçue, en attente', acceptee:'En préparation', servie:'Servie, bon appétit', payee:'Payée, merci', annulee:'Commande annulée', livGo:'🛵 Le livreur est arrivé — bon appétit', livOk:'✅ J’ai bien reçu ma commande', sent:'✅ Commande envoyée. Suivez-la avec « Suivre ma commande »', trackH:'Commandes en cours'}}
 };
 let lang = 'ar'; try { lang = localStorage.getItem('almas_lang') === 'fr' ? 'fr' : 'ar'; } catch (_) {}
 const t = k => (L[lang] || L.ar)[k];
@@ -1707,6 +1708,23 @@ function ptChip(o, l) {
   return '<span class="pt">⏱ ' + (lang === 'fr' ? '~' + p + ' min' : 'حوالي ' + p + ' دق') + '</span>';
 }
 setInterval(() => document.querySelectorAll('.pt[data-end]').forEach(e => { const t = ptTxtC(Number(e.dataset.end)); if (e.textContent !== t) e.textContent = t; }), 1000);
+// 📍 تتبّع الليفريزون مدمج في نفس الصفحة : الخريطة + المراحل + الليفريور + التغييرات المباشرة (suivi.html en mode intégré)
+const trkF = {};
+function syncTrack() {
+  const box = $('oTrack'); if (!box) return;
+  const want = orders.filter(o => o.svc === 'liv' && o.id);
+  Object.keys(trkF).forEach(id => { if (!want.some(o => String(o.id) === id)) { trkF[id].remove(); delete trkF[id]; } });
+  want.forEach(o => {
+    const id = String(o.id), src = 'suivi.html?o=' + encodeURIComponent(id) + '&l=' + lang + '&embed=1';
+    let f = trkF[id];
+    if (!f) { f = document.createElement('iframe'); f.className = 'trk'; f.title = 'tracking'; f.style.cssText = 'width:100%;border:0;display:block;margin:6px 0 14px;height:460px;background:transparent'; f.setAttribute('scrolling', 'no'); box.appendChild(f); trkF[id] = f; }
+    if (f.dataset.l !== lang) { f.dataset.l = lang; f.src = src; }
+  });
+}
+addEventListener('message', e => {
+  if (!e.data || e.data.type !== 'suivi-h') return;
+  const f = trkF[String(e.data.id)]; if (f && e.data.h > 120) f.style.height = e.data.h + 'px';
+});
 function paint() {
   const live = orders.filter(o => o.status !== 'annulee');
   const open = live.filter(o => !fin(o));
@@ -1719,6 +1737,7 @@ function paint() {
     o.lines.map(l => `<div class="line"${o.status === 'annulee' ? ' style="opacity:.45"' : ''}>${(itemOf(l.id) || {}).image_url ? `<img src="${safe(itemOf(l.id).image_url)}" alt="">` : ''}<div class="nm"><b>${safe(lang === 'fr' && l.nameFr ? l.nameFr : l.name)}</b>${l.rem && l.rem.length ? `<span class="rm">${l.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}<small>${money(l.price + (l.ex || 0))}</small>${ptChip(o, l)}</div><b>× ${l.qty}</b></div>`).join('') + (o.disc && o.status !== 'annulee' ? `<div class="line" style="color:var(--green);font-weight:800"><div class="nm"><b>${o.pk ? '🎟️ ' + (lang === 'fr' ? 'Payé par la carte (' + o.pk + ')' : 'من البطاقة (' + o.pk + ')') : '🎁 ' + (lang === 'fr' ? 'Solde cadeau utilisé' : 'رصيد الهدية')}</b></div><b>-${money(o.disc)}</b></div>` : '')
   ).join('');
   $('oTotal').textContent = money(live.reduce((s, o) => s + o.total + (o.ex || 0) - (o.disc || 0), 0));
+  syncTrack();
   $('bBill').classList.toggle('hide', done || asked || !!bureau || !!svc);
   renderPay(open, done);
   $('bAdd').classList.toggle('hide', done || asked);
