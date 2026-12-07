@@ -45,6 +45,7 @@ header{background:linear-gradient(160deg,var(--navy),var(--navy2));color:#fff;pa
 .empty{text-align:center;color:var(--mu);padding:40px 10px}
 .banner{margin:10px 14px 0;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600}
 #gpsb.gps{background:#dcf5e9;color:#136c43}#gpsb.bad{background:#fde2e2;color:#9d2323}#gpsb.net{background:#fff1d6;color:#8a5a00}#off{background:#fde2e2;color:#9d2323}#nbn{background:#fff1d6;color:#8a5a00}#qn{background:#e3efff;color:#14447d}
+#inst{background:#e3efff;color:#14447d}#inst button{margin-top:8px;display:block;width:100%;min-height:44px;border-radius:12px;background:var(--navy);color:#fff;font-weight:700}
 #nbn button{margin-top:8px;display:block;width:100%;min-height:44px;border-radius:12px;background:var(--navy);color:#fff;font-weight:700}
 #det{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:50;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 #det .hd{position:sticky;top:0;background:var(--navy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 12px;display:flex;align-items:center;gap:10px;z-index:2}
@@ -86,6 +87,7 @@ header{background:linear-gradient(160deg,var(--navy),var(--navy2));color:#fff;pa
     <button id="onl">⚪ Hors ligne — اضغط باش تولّي En ligne</button>
   </header>
   <div class="banner hide" id="off">📡 ما فماش إنترنت. آخر تحديث <span id="offt">—</span>. تغييراتك تتبعث وقت يرجع.</div>
+  <div class="banner hide" id="inst"><span id="instT">📲 نزّل التطبيق على التليفون باش يحلّ كيما تطبيق عادي.</span><button id="instGo">نزّل التطبيق</button></div>
   <div class="banner hide" id="qn"></div>
   <div class="banner hide" id="gpsb"></div>
   <div class="banner hide" id="nbn">🔔 فعّل الإشعارات باش توصلك المهام الجديدة حتى والتطبيق مسكّر.<button id="nbnGo">فعّل الإشعارات</button></div>
@@ -134,7 +136,7 @@ function beep(){try{const A=window.AudioContext||window.webkitAudioContext,c=new
 
 /* ===== session ===== */
 function showLogin(){$('app').classList.add('hide');$('det').classList.add('hide');$('login').classList.remove('hide')}
-function showApp(){$('login').classList.add('hide');$('app').classList.remove('hide');$('hn').textContent=meName||'—'}
+function showApp(){$('login').classList.add('hide');$('app').classList.remove('hide');$('hn').textContent=meName||'—';try{drawInst()}catch(_){}}
 async function login(){
   const n=$('ln').value.trim(),p=$('lp').value.trim();$('le').textContent='';
   if(!n||!p){$('le').textContent='اكتب الإسم والكود';return}
@@ -370,6 +372,21 @@ function drawGps(){
   b.className='banner '+c;b.textContent=m;
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gps.watch!=null)wakeLock()});
+
+/* ===== 📲 تنزيل التطبيق ===== */
+let instEv=null;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+function drawInst(){
+  const b=$('inst');if(!b)return;
+  if(!tok||isStandalone()){b.classList.add('hide');return}
+  if(instEv){$('instT').textContent='📲 نزّل التطبيق على التليفون باش يحلّ كيما تطبيق عادي.';$('instGo').classList.remove('hide');b.classList.remove('hide')}
+  else if(isIOS){$('instT').textContent='📲 في iPhone: اضغط زر المشاركة ⬆️ وبعد «Sur l’écran d’accueil».';$('instGo').classList.add('hide');b.classList.remove('hide')}
+  else b.classList.add('hide');
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;drawInst()});
+addEventListener('appinstalled',()=>{instEv=null;drawInst();toast('✅ التطبيق تنزّل')});
+$('instGo').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(_){}instEv=null;drawInst()};
 
 /* ===== démarrage ===== */
 $('lg').onclick=login;$('lp').onkeydown=e=>{if(e.key==='Enter')login()};$('lo').onclick=()=>logout(false);

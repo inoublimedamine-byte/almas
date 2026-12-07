@@ -1,6 +1,6 @@
 // Service worker « Almas Livraison » (portée : dossier /livreur/) : cache de l'app + notifications push des missions
-const CACHE = 'almas-liv-v3';
-const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './scooter-art.png', './city-art.png'];
+const CACHE = 'almas-liv-v2';
+const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './notif-icon.png', './badge-96.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
@@ -15,7 +15,7 @@ self.addEventListener('push', e => {
     cs.forEach(c => c.postMessage({ type: 'push', kind: d.kind, order_id: d.order_id }));
     await self.registration.showNotification(d.title || 'Almas Livraison', {
       body: d.body || '', tag: d.tag || 'almas-liv', renotify: true, requireInteraction: true,
-      vibrate: [300, 150, 300, 150, 300], icon: './icon-192.png', badge: './icon-192.png', data: { url: d.url || './', order_id: d.order_id || null }
+      vibrate: [300, 150, 300, 150, 300], icon: './notif-icon.png', badge: './badge-96.png', data: { url: d.url || './', order_id: d.order_id || null }
     });
   })());
 });
