@@ -19,7 +19,7 @@
   document.head.appendChild(css);
 
   const G = [
-    { id: 'sgShop', ic: '🏪', t: 'المحل (اليومي)', m: ['shP', 'soP', 'tmP', 'hhP', 'ofP'] },
+    { id: 'sgShop', ic: '🏪', t: 'المحل (اليومي)', m: ['shP', 'soP', 'tmP', 'prepP', 'hhP', 'ofP'] },
     { id: 'sgCust', ic: '🎁', t: 'الحرفاء والوفاء', m: ['lyP', 'gfP', 'pkP', 'ptP', 'bdP', 'rtP'] },
     { id: 'sgTeam', ic: '👥', t: 'الفريق والكاسة', m: ['stP', 'shfP', '@المحل', '@الطواول', '@بداية اليوم', '@المخزون'] },
     { id: 'sgData', ic: '💾', t: 'الحساب والبيانات', m: ['@الحساب', '@البيانات', 'updPanel'] },
