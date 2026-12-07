@@ -66,7 +66,7 @@ header{background:linear-gradient(160deg,var(--navy),var(--navy2));color:#fff;pa
 .mb h3{margin:0 0 8px}.mb p{margin:0 0 12px;color:var(--mu);white-space:pre-line}
 .mb input{width:100%;padding:14px;border-radius:12px;border:2px solid var(--ln);font:inherit;font-size:18px;text-align:center;margin-bottom:12px}
 .mb .b2{display:flex;gap:10px}.mb .b2 button{flex:1;min-height:52px;border-radius:14px;font-weight:800;background:#e6edf5;color:var(--navy)}.mb .b2 button.p{background:var(--green);color:#fff}
-.toast{position:fixed;inset-inline:16px;bottom:calc(96px + env(safe-area-inset-bottom));background:#12263f;color:#fff;border-radius:14px;padding:13px 16px;text-align:center;z-index:120;font-weight:600}
+.lmk{width:40px;height:40px;border-radius:50%;background:var(--navy);border:3px solid var(--gold);display:grid;place-items:center;font-size:20px;box-shadow:0 4px 12px #0006}.lmk.d{background:var(--green);border-color:#fff;width:34px;height:34px;font-size:17px}.lmk.c{background:#fff;border-color:var(--navy);width:32px;height:32px;font-size:16px}.lmt{background:var(--navy)!important;color:#fff!important;border:0!important;border-radius:8px!important;font-weight:700!important;box-shadow:none!important}.lmt:before{display:none!important}.toast{position:fixed;inset-inline:16px;bottom:calc(96px + env(safe-area-inset-bottom));background:#12263f;color:#fff;border-radius:14px;padding:13px 16px;text-align:center;z-index:120;font-weight:600}
 </style>
 </head>
 <body>
@@ -224,6 +224,7 @@ function drawDet(){
   let h='<div class="hd"><button id="bk" aria-label="رجوع">←</button><b style="font-size:18px"><bdi dir="ltr">#'+safe(m.ref)+'</bdi></b><span class="sp" style="flex:1"></span><span class="bdg '+(STB[m.liv_status]||['',''])[1]+'">'+(STB[m.liv_status]||[''])[0]+'</span></div>';
   if(off&&!cfm)h+='<div class="sec" style="border:2px solid var(--gold)"><b>📞 اتصل بالحريف وأكّد الكوموند</b><div class="tl" style="margin-top:6px">كان أكّد: اضغط Confirmé. كان ما أكّدش: اضغط Non confirmé.</div></div>';
   if(off&&cfm)h+='<div class="sec" style="border:2px solid var(--green)"><b>✅ الكاسة أكّدت الكوموند</b><div class="tl" style="margin-top:6px">اقبل التوصيلة ولا ارفضها.</div></div>';
+  if(!done)h+='<div class="sec" style="padding:8px"><div id="lmSlot"></div>'+(m.lat&&m.lng?'':'<div class="tl" style="padding:8px">⚠️ الحريف ما حدّدش موقعو على الخريطة. اتصل بيه وخذ العنوان.</div>')+'</div>';
   h+='<div class="sec"><h4>الحريف</h4><div class="row"><b style="font-size:18px">👤 '+safe(m.customer_name||'—')+'</b></div>'+(m.customer_phone&&!done?'<div class="row"><a class="act g" href="tel:'+safe(String(m.customer_phone).replace(/[^\d+]/g,''))+'">📞 اتصل: '+safe(m.customer_phone)+'</a></div>':'')+'</div>'+
     '<div class="sec"><h4>العنوان</h4><div style="line-height:1.6">📍 '+safe(m.address||'—')+(m.zone?' <span class="tl">('+safe(m.zone)+')</span>':'')+'</div>'+(!done?'<div class="row"><a class="act" target="_blank" rel="noopener" href="'+safe(mapsUrl(m))+'">🗺 افتح في Google Maps</a></div>':'')+'</div>'+
     '<div class="sec"><h4>الطلب</h4><div class="items">'+((m.items||[]).map(i=>'<div>• '+safe(i.name)+' × '+i.qty+'</div>').join('')||'<div>—</div>')+'</div>'+(m.note?'<div class="row" style="margin-top:8px">📝 '+safe(m.note)+'</div>':'')+'</div>'+
@@ -235,14 +236,12 @@ function drawDet(){
   if(T.length&&!off)h+='<div class="sec"><h4>المراحل</h4><div class="tl">'+T.map(x=>x[0]+' · '+hm(x[1])).join('<br>')+'</div></div>';
   if(off)h+='<div class="sec"><button class="act" id="rf2" style="width:100%">↩️ ما نجمش ناخذ هالتوصيلة</button></div>';
   d.innerHTML=h;d.classList.remove('hide');
+  if(!done)mountMap(m);
   let bar='';
   if(wait)bar='<button class="big dis" disabled>⏳ في الانتظار باش تتبعث…</button>';
   else if(off&&!cfm)bar='<button class="big no" id="nc">Non confirmé</button><button class="big" id="cf">Confirmé</button>';
   else if(off&&cfm)bar='<button class="big no" id="rf">REFUSER</button><button class="big" id="cf">ACCEPTER</button>';
-  else if(m.liv_status==='waiting_prep'||m.liv_status==='accepted')bar='<button class="big dis" disabled>👨‍🍳 قيد التحضير — استنى</button>';
-  else if(m.liv_status==='to_pickup')bar='<button class="big nv" id="s1b">📦 Récupérer la commande</button>';
-  else if(m.liv_status==='picked_up')bar='<button class="big nv" id="s2b">🚚 En route</button>';
-  else if(m.liv_status==='on_route')bar='<button class="big" id="s3b">🏁 وصلت</button>';
+  else if(['accepted','waiting_prep','to_pickup','picked_up','on_route'].includes(m.liv_status))bar=ready?'<button class="big" id="s3b">🏁 وصلت</button>':'<button class="big dis" disabled>👨‍🍳 قيد التحضير — استنى</button>';
   let old=document.getElementById('bar');if(old)old.remove();
   if(bar){const b=document.createElement('div');b.className='bar';b.id='bar';b.innerHTML=bar;document.body.appendChild(b)}
   $('bk').onclick=()=>closeDet();
@@ -251,8 +250,6 @@ function drawDet(){
   on('nc',async()=>{if(await ask({title:'الحريف ما أكّدش؟',msg:'الكوموند باش تتلغى وتتعلّم الكاسة.',yes:'Non confirmé'})){act('liv_confirm',m,{p_ok:false});closeDet()}});
   const refuse=async()=>{if(await ask({title:'ما تنجمش تاخذها؟',msg:'باش تتبعث لليفريور آخر.',yes:'REFUSER'})){act('liv_refuse',m);closeDet()}};
   on('rf',refuse);on('rf2',refuse);
-  on('s1b',()=>act('liv_step',m,{p_to:'picked_up'}));
-  on('s2b',()=>act('liv_step',m,{p_to:'on_route'}));
   on('s3b',async()=>{const v=await ask({title:'🏁 وصلت للحريف',msg:'المبلغ اللي قبضتو من الحريف (دينار)',input:(owe(m)/1000).toFixed(3),yes:'وصلت'});if(v==null)return;const n=Math.round(Number(String(v).replace(',','.'))*1000);if(!isFinite(n)||n<0){toast('مبلغ غالط');return}act('liv_step',m,{p_to:'delivered',p_cash:n})});
 }
 // la barre d'action disparaît quand on ferme le détail
@@ -284,6 +281,43 @@ function drawNbn(){$('nbn').classList.toggle('hide',!(tok&&pushOK()&&Notificatio
 $('nbnGo').onclick=()=>ensurePush(false);
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='push')load()});
 
+/* ===== 🗺 خريطة الحريف في تطبيق الليفريور (تتحل وحدها مع المهمة) ===== */
+let lmap=null,lmEl=null,lmDest=null,lmMe=null,lmCafe=null,lmFit=null,lfP=null;
+function ensureLeaflet(){
+  if(window.L)return Promise.resolve(true);
+  if(lfP)return lfP;
+  lfP=new Promise(res=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(l);
+    const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=()=>res(true);s.onerror=()=>{lfP=null;res(false)};document.head.appendChild(s)});
+  return lfP;
+}
+function addTiles(m){
+  const prim=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});let errs=0,alt=false;
+  prim.on('tileerror',()=>{if(++errs>=4&&!alt){alt=true;m.removeLayer(prim);L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{maxZoom:19,subdomains:'abc',attribution:'© OpenStreetMap · HOT'}).addTo(m)}});
+  prim.addTo(m);
+}
+const mkIc=(cls,emo,sz)=>L.divIcon({className:'',html:'<div class="lmk '+cls+'">'+emo+'</div>',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+function mountMap(m){
+  const slot=$('lmSlot');if(!slot)return;
+  if(!lmEl){lmEl=document.createElement('div');lmEl.style.cssText='height:270px;border-radius:16px;overflow:hidden;background:#dfe7f1'}
+  slot.appendChild(lmEl);
+  ensureLeaflet().then(ok=>{
+    if(!ok){if(!lmap)lmEl.innerHTML='<div class="empty">الخريطة تحتاج إنترنت</div>';return}
+    if(!lmap){lmEl.innerHTML='';lmap=L.map(lmEl,{zoomControl:false}).setView([m.lat||36.8,m.lng||10.18],14);addTiles(lmap);L.control.zoom({position:'bottomleft'}).addTo(lmap)}
+    setTimeout(()=>{try{lmap.invalidateSize()}catch(_){}},60);
+    updateMap(m);
+  });
+}
+function updateMap(m){
+  if(!lmap||!m)return;
+  const pts=[];
+  if(m.lat&&m.lng){const p=[m.lat,m.lng];pts.push(p);if(!lmDest)lmDest=L.marker(p,{icon:mkIc('d','🏠',34)}).addTo(lmap).bindTooltip(m.customer_name||'الحريف',{permanent:true,direction:'top',offset:[0,-16],className:'lmt'});else{lmDest.setLatLng(p)}}
+  else if(lmDest){lmap.removeLayer(lmDest);lmDest=null}
+  if(data&&data.cafe){const p=[data.cafe.lat,data.cafe.lng];pts.push(p);if(!lmCafe)lmCafe=L.marker(p,{icon:mkIc('c','🏪',32)}).addTo(lmap);else lmCafe.setLatLng(p)}
+  if(gps.last){const p=[gps.last.lat,gps.last.lng];pts.push(p);if(!lmMe)lmMe=L.marker(p,{icon:mkIc('',' 🛵',40)}).addTo(lmap);else lmMe.setLatLng(p)}
+  if(lmFit!==m.order_id&&pts.length){lmFit=m.order_id;if(pts.length===1)lmap.setView(pts[0],16);else lmap.fitBounds(L.latLngBounds(pts).pad(.3),{maxZoom:17})}
+}
+function mapMe(){if(!lmap||!cur||!gps.last)return;const p=[gps.last.lat,gps.last.lng];if(!lmMe)lmMe=L.marker(p,{icon:mkIc('',' 🛵',40)}).addTo(lmap);else lmMe.setLatLng(p)}
+
 /* ===== 📍 GPS : يخدم برك وقت عندك توصيلة نشطة، ويوقف وحدو بعد التسليم ولا الإلغاء ===== */
 const GACT=['accepted','waiting_prep','to_pickup','picked_up','on_route'];
 const gps={watch:null,hi:null,last:null,sent:null,timer:null,wake:null,state:'off',denied:false,told:false};
@@ -302,7 +336,7 @@ function gpsSync(){
 function gpsStart(hi){
   gpsStop(true);gps.hi=hi;gps.state='wait';
   if(!gps.told){gps.told=true;toast('📍 الموقع يتبعث برك وقت عندك توصيلة، ويوقف وحدو بعد التسليم')}
-  gps.watch=navigator.geolocation.watchPosition(p=>{gps.denied=false;gps.last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,speed:p.coords.speed,heading:p.coords.heading,t:p.timestamp};gpsSend(false)},
+  gps.watch=navigator.geolocation.watchPosition(p=>{gps.denied=false;gps.last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,speed:p.coords.speed,heading:p.coords.heading,t:p.timestamp};mapMe();gpsSend(false)},
     e=>{if(e.code===1)gps.denied=true;gps.state='err';drawGps()},{enableHighAccuracy:hi,maximumAge:hi?2000:15000,timeout:20000});
   gps.timer=setInterval(()=>gpsSend(true),hi?10000:25000);
   wakeLock();drawGps();
