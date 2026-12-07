@@ -821,7 +821,7 @@
     const x = l[d.v].c, w = waLink(x.phone, 'عيد ميلاد سعيد ' + x.first_name + ' 🎂🎉\nكل عام وانت بخير. فريق Almas يستناك باش نحتفلو معاك ☕');
     w ? window.open(w, '_blank') : toast('ما عندوش رقم تلفون');
   };
-  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); const bp = $('bdP'); if (bp) bp.classList.toggle('hide', !u); const sp = $('soP'); if (sp) sp.classList.toggle('hide', !u); const tp = $('tmP'); if (tp) tp.classList.toggle('hide', !u); const sfp = $('shfP'); if (sfp) sfp.classList.toggle('hide', !u); const hp2 = $('shP'); if (hp2) hp2.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); if (window.almasBday) window.almasBday(); if (window.almasSold) window.almasSold(); if (window.almasPrep) window.almasPrep(); if (window.almasShifts) window.almasShifts(); if (window.almasShop) window.almasShop(); } };
+  const lyShow = u => { $('lyP').classList.toggle('hide', !u); const g = $('gfP'); if (g) g.classList.toggle('hide', !u); const hp = $('hhP'); if (hp) hp.classList.toggle('hide', !u); const kp = $('pkP'); if (kp) kp.classList.toggle('hide', !u); const pp = $('ptP'); if (pp) pp.classList.toggle('hide', !u); const rp = $('rtP'); if (rp) rp.classList.toggle('hide', !u); const op = $('ofP'); if (op) op.classList.toggle('hide', !u); const bp = $('bdP'); if (bp) bp.classList.toggle('hide', !u); const trp = $('trP'); if (trp) trp.classList.toggle('hide', !u); const sp = $('soP'); if (sp) sp.classList.toggle('hide', !u); const tp = $('tmP'); if (tp) tp.classList.toggle('hide', !u); const sfp = $('shfP'); if (sfp) sfp.classList.toggle('hide', !u); const hp2 = $('shP'); if (hp2) hp2.classList.toggle('hide', !u); if (u) { lyRefresh(); if (window.almasPkRefresh) window.almasPkRefresh(); if (window.almasHH) window.almasHH(); if (window.almasOffers) window.almasOffers(); if (window.almasBday) window.almasBday(); if (window.almasTier) window.almasTier(); if (window.almasSold) window.almasSold(); if (window.almasPrep) window.almasPrep(); if (window.almasShifts) window.almasShifts(); if (window.almasShop) window.almasShop(); } };
   sb.auth.onAuthStateChange((_e, s) => lyShow(s && s.user));
   sb.auth.getSession().then(r => lyShow(r.data.session && r.data.session.user));
   $('lyRw').onclick = async () => {
@@ -1501,6 +1501,42 @@
   }
   if ($('bdGo')) $('bdGo').onclick = bdOpen;
   window.almasBday = bdRefresh;
+
+  // ===== 🏅 مستويات الوفاء (برونز / فضّة / ذهب) : الباترون يحدّد العتبات حسب مجموع خلاص الحريف =====
+  if (sec) sec.insertAdjacentHTML('beforeend',
+    '<div class="panel hide" id="trP"><strong>🏅 مستويات الوفاء</strong><div class="mini" style="margin:6px 0">برونز ثم فضّة ثم ذهب، حسب مجموع اللي خلّصو الحريف. يشوف مستواه وشريط التقدّم في بطاقة الوفاء</div>' +
+    '<div class="mini" id="trSt" style="margin:6px 0;font-weight:700;white-space:pre-line">…</div>' +
+    '<button class="btn gold" id="trGo">⚙️ إعدادات المستويات</button></div>');
+  const trLine = d => (Number(d.enabled) === 1 ? '🟢 شغّالة' : '⚪ موقوفة') + ' · 🥈 من ' + fmtM(d.silver) + ' · 🥇 من ' + fmtM(d.gold) + '\n🥉 ' + d.bronze_n + ' · 🥈 ' + d.silver_n + ' · 🥇 ' + d.gold_n + ' حريف';
+  async function trRefresh() {
+    const el = $('trSt'); if (!el) return;
+    const r = await sb.rpc('owner_tier_settings');
+    el.textContent = r.error ? 'ما تحمّلتش الإعدادات (شغّل migration المستويات)' : trLine(r.data);
+  }
+  async function trOpen() {
+    const r0 = await sb.rpc('owner_tier_settings'); if (r0.error) return toast('ما تحمّلتش الإعدادات');
+    const d = r0.data, f = {};
+    const num = (id, lbl, v) => '<div class="mini" style="margin-top:6px">' + lbl + '</div><input class="field" id="' + id + '" inputmode="decimal" value="' + v + '">';
+    const r = await dlg({
+      title: '🏅 مستويات الوفاء',
+      html: '<label class="yrow" style="padding:6px 4px"><input type="checkbox" id="trE" style="width:auto"' + (Number(d.enabled) === 1 ? ' checked' : '') + '> المستويات شغّالة</label>' +
+        num('trS', '🥈 الفضّة تبدا من مجموع (د.ت)', (d.silver / 1000).toFixed(3)) +
+        num('trG', '🥇 الذهب يبدا من مجموع (د.ت)', (d.gold / 1000).toFixed(3)) +
+        '<div class="mini" style="margin-top:8px">التوزيع توا: 🥉 ' + d.bronze_n + ' · 🥈 ' + d.silver_n + ' · 🥇 ' + d.gold_n + '</div>',
+      buttons: [{ t: '💾 سجّل', cls: 'gold', v: 'ok' }, { t: 'سكّر', v: null }],
+      onMount: w => { ['trE', 'trS', 'trG'].forEach(i => f[i] = w.querySelector('#' + i)); }
+    });
+    if (!r || r.v !== 'ok') return;
+    const n = x => parseFloat(String(x.value).replace(',', '.'));
+    const p = { enabled: f.trE.checked ? 1 : 0, silver: Math.round(n(f.trS) * 1000), gold: Math.round(n(f.trG) * 1000) };
+    if (Object.values(p).some(v => !Number.isFinite(v))) return toast('تأكد من الأرقام');
+    if (p.silver >= p.gold) return toast('عتبة الذهب لازم تكون أكبر من الفضّة');
+    const q = await sb.rpc('owner_tier_settings', { p });
+    toast(q.error ? 'القيم غير صالحة' : '✅ تسجّل');
+    trRefresh();
+  }
+  if ($('trGo')) $('trGo').onclick = trOpen;
+  window.almasTier = trRefresh;
 
   // ===== 📒 حركات الطواول : بطاقة تبيّن شكون حلّ / خلّص / فرّغ / نظّف طاولة، وتتفرّغ كي تسكّر النهار (recette) =====
   const TL_IC = { open: '🔴', sv_pay: '💰', free: '🪑', dirty: '🔵', clean: '✨', transfer: '🔁', take: '🙋', collect_other: '💰', cancel_ok: '✅', cancel_no: '🚫' };

@@ -362,6 +362,28 @@ header p{margin:2px 0 0;font-size:12px}
 </style>
 <style>.tile .rtg{display:block;margin-top:2px;font-size:12px;font-weight:800;color:#b07a14}.tile .rtg small{color:var(--muted);font-weight:600;font-size:11px}.tile .so{position:absolute;z-index:1;top:34%;inset-inline:0;padding:4px 0;text-align:center;background:#b3261e;color:#fff;font:800 14px Cairo,sans-serif;letter-spacing:.3px;pointer-events:none;box-shadow:0 2px 8px #0005}.tile.off{cursor:not-allowed}.tile.off .ph,.tile.off>b,.tile.off .row,.tile.off .rtg{filter:grayscale(1);opacity:.5}.tile.off .plus{display:none}.tile .fav{position:absolute;top:8px;inset-inline-start:8px;z-index:2;width:34px;height:34px;border-radius:50%;background:#fffffff2;box-shadow:0 2px 6px #0003;display:grid;place-items:center;font-size:21px;line-height:1;color:#8c7b66;-webkit-tap-highlight-color:transparent;user-select:none}.tile .fav.on{color:#d1303c;animation:favpop .3s ease-out}@keyframes favpop{50%{transform:scale(1.35)}}@media (prefers-reduced-motion:reduce){.tile .fav.on{animation:none}}</style>
 <style>.pt{display:block;width:max-content;max-width:100%;margin:3px auto 0;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:800;background:#e3f2e8;color:#28784c;font-variant-numeric:tabular-nums}.line .pt{margin:3px 0 0}</style>
+<style>
+/* 🏅 Niveaux de fidélité */
+.tier{--a:#b87333;--b:#e8b27a;--ink:#3b2412;--glow:rgba(184,115,51,.35);position:relative;overflow:hidden;margin:10px 0 4px;padding:12px 14px 12px;border-radius:18px;color:var(--ink);background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 6px 18px var(--glow),inset 0 1px 0 rgba(255,255,255,.55)}
+.tier.t-silver{--a:#8e9aa8;--b:#eef1f4;--ink:#27313b;--glow:rgba(110,124,140,.38)}
+.tier.t-gold{--a:#c18a1d;--b:#fbe9a6;--ink:#4a3000;--glow:rgba(212,160,40,.5)}
+.tier::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);animation:trShine 4.2s ease-in-out infinite;pointer-events:none}
+.tier.t-gold::after{content:"✦ ✧ ✦";position:absolute;top:6px;inset-inline-end:12px;font-size:11px;letter-spacing:4px;opacity:.55;animation:trTw 2.6s ease-in-out infinite}
+@keyframes trShine{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+@keyframes trTw{0%,100%{opacity:.25}50%{opacity:.8}}
+.tier .tr-top{display:flex;align-items:center;gap:12px;position:relative}
+.tier .tr-medal{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:rgba(255,255,255,.55);box-shadow:0 2px 8px rgba(0,0,0,.18),inset 0 0 0 2px rgba(255,255,255,.7)}
+.tier.t-gold .tr-medal{animation:trPop 2.4s ease-in-out infinite}
+@keyframes trPop{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.tier .tr-t{flex:1;min-width:0;line-height:1.15}
+.tier .tr-t small{display:block;font-size:11px;font-weight:700;opacity:.75}
+.tier .tr-t b{font-size:20px;font-weight:900;letter-spacing:.2px}
+.tier .tr-pct{font:900 13px/1 Cairo,system-ui,sans-serif;background:rgba(255,255,255,.55);padding:6px 10px;border-radius:99px}
+.tier .tr-bar{position:relative;height:9px;margin:11px 0 7px;border-radius:99px;background:rgba(255,255,255,.5);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.15)}
+.tier .tr-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--ink),color-mix(in srgb,var(--ink) 55%,#fff));transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.tier .tr-foot{position:relative;font-size:12.5px;font-weight:700;line-height:1.4}
+@media (prefers-reduced-motion:reduce){.tier::before,.tier::after,.tier .tr-medal{animation:none!important}.tier .tr-bar i{transition:none}}
+</style>
 </head>
 <body>
 <header><p id="hd">المنيو</p><img class="logo" src="logo.jpg" alt="Almas Salon de Thé"><button type="button" id="lang">FR</button><div id="slogan" class="hide"></div></header>
@@ -944,9 +966,21 @@ const setTok = v => { try { v ? localStorage.setItem(CK, v) : localStorage.remov
 const digits8 = s => String(s || '').replace(/\D/g, '').slice(-8);
 async function loadMe() {
   const tk = getTok(); if (!tk) { cust = null; return null; }
-  try { cust = {token: tk, me: await rpc('customer_me', {p_token: tk}), packs: (cust && cust.packs) || [], pts: cust && cust.pts}; try { const pr = await rpc('customer_packs', {p_token: tk}); cust.packs = (pr && pr.packs) || []; } catch (_) {} try { cust.pts = await rpc('customer_points', {p_token: tk}); } catch (_) {} }
-  catch (e) { if (/session_invalide/.test(e.message)) { setTok(''); cust = null; } else cust = {token: tk, me: cust && cust.me || null, packs: (cust && cust.packs) || [], pts: cust && cust.pts}; }   // réseau coupé : on garde la session
+  try { cust = {token: tk, me: await rpc('customer_me', {p_token: tk}), packs: (cust && cust.packs) || [], pts: cust && cust.pts}; try { const pr = await rpc('customer_packs', {p_token: tk}); cust.packs = (pr && pr.packs) || []; } catch (_) {} try { cust.pts = await rpc('customer_points', {p_token: tk}); } catch (_) {} try { cust.tier = await rpc('customer_tier', {p_token: tk}); } catch (_) { cust.tier = null; } }
+  catch (e) { if (/session_invalide/.test(e.message)) { setTok(''); cust = null; } else cust = {token: tk, me: cust && cust.me || null, packs: (cust && cust.packs) || [], pts: cust && cust.pts, tier: cust && cust.tier}; }   // réseau coupé : on garde la session
   return cust && cust.me;
+}
+function tierHtml() {
+  const T = cust && cust.tier; if (!T || !T.enabled) return '';
+  const fr = lang === 'fr', tk = T.tier, ic = {bronze: '🥉', silver: '🥈', gold: '🥇'}[tk];
+  const nm = k => fr ? {bronze: 'Bronze', silver: 'Argent', gold: 'Or'}[k] : {bronze: 'برونزي', silver: 'فضّي', gold: 'ذهبي'}[k];
+  const spent = Number(T.spent) || 0, base = tk === 'bronze' ? 0 : Number(T.silver) || 0, top = Number(T.next_at) || 0;
+  const pct = T.next ? Math.max(4, Math.min(100, Math.round((spent - base) / Math.max(1, top - base) * 100))) : 100;
+  const foot = T.next
+    ? (fr ? 'Plus que <b>' + money(top - spent) + '</b> pour passer <b>' + nm(T.next) + '</b> ' + ({silver: '🥈', gold: '🥇'}[T.next])
+          : 'باقيلك <b>' + money(top - spent) + '</b> باش تولّي <b>' + nm(T.next) + '</b> ' + ({silver: '🥈', gold: '🥇'}[T.next]))
+    : (fr ? 'Niveau maximum atteint 👑 merci pour votre fidélité' : 'وصلت لأعلى مستوى 👑 يعطيك الصحة على وفاءك');
+  return `<div class="tier t-${tk}"><div class="tr-top"><span class="tr-medal">${ic}</span><div class="tr-t"><small>${fr ? 'Votre niveau' : 'مستواك'}</small><b>${nm(tk)}</b></div><span class="tr-pct">${T.next ? pct + '%' : '✦'}</span></div><div class="tr-bar"><i style="width:${pct}%"></i></div><div class="tr-foot">${foot}</div></div>`;
 }
 function paintCard() {
   const me = !bureau && cust && cust.me;
@@ -954,7 +988,7 @@ function paintCard() {
   if (me) {
     const n = Math.min(10, Number(me.stamps) || 0), last = (me.cards || [])[0];
     h = `<div class="box lcard"><div class="lhead"><b>🎁 ${t('loyalTitle')}</b><span class="mute">${t('hello')}${safe(me.first)} · <a href="#" data-lo>${t('logout')}</a></span></div>
-      <div class="stamps">${Array.from({length: 10}, (_, i) => `<span class="${i < n ? 'on' : ''}">${i < n ? '✓' : i + 1}</span>`).join('')}</div>
+      ${tierHtml()}<div class="stamps">${Array.from({length: 10}, (_, i) => `<span class="${i < n ? 'on' : ''}">${i < n ? '✓' : i + 1}</span>`).join('')}</div>
       <div class="mute">${n}/10 · ${t('loyalInfo')}</div>${me.balance > 0 ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#e8f3ec;color:var(--green);font-weight:800">${t('balance')}${money(me.balance)}<div class="mute" style="font-weight:400">${t('balanceHint')}</div></div>` : (last ? `<div class="mute" style="margin-top:6px">${t('lastReward')}<b>${money(last.reward)}</b></div>` : '')}</div>`;
   }
   else if (!bureau && !getTok()) h = `<div class="box lcard"><div>${t('guestInvite')}</div><button type="button" class="btn gold" data-reg style="margin-top:8px">${t('guestInviteBtn')}</button><button type="button" class="btn light" data-login style="margin-top:8px">${t('guestLoginBtn')}</button></div>`;
