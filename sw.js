@@ -1,5 +1,5 @@
-const CACHE='almas-v39';
-const SHELL=['./','./index.html','./serveur.html','./manifest.webmanifest','./manifest-serveur.webmanifest','./icon-192.png','./icon-512.png','./bell.mp3','./friends.js'];
+const CACHE='almas-v40';
+const SHELL=['./','./index.html','./serveur.html','./manifest.webmanifest','./manifest-serveur.webmanifest','./icon-192.png','./icon-512.png','./badge-96.png','./bell.mp3','./friends.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
@@ -26,7 +26,7 @@ self.addEventListener('push',e=>{
     if(!gift&&cs.some(c=>c.visibilityState==='visible'&&(d.kind!=='staff'||/serveur\.html/.test(c.url))))return; // app ouverte à l'écran : la cloche/alerte in-app sonne déjà
     return self.registration.showNotification(d.title||(gift?'🎁 Almas':'📲 كوموند جديدة'),{
       body:d.body||'',tag:d.tag||(gift?'almas-gift':'almas-order'),renotify:true,requireInteraction:!gift,
-      vibrate:gift?[200,100,200]:[300,150,300,150,300],icon:'./icon-192.png',badge:'./icon-192.png',
+      vibrate:gift?[200,100,200]:[300,150,300,150,300],icon:'./icon-192.png',badge:'./badge-96.png',
       data:{url:d.url||(gift?'./menu.html?app=1&inbox=1':'./index.html')}
     });
   }));
