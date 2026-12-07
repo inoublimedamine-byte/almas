@@ -1468,6 +1468,7 @@ const noteFor = () => {
 $('bSend').onclick = async () => {
   $('err').textContent = '';
   if (svc && (sv.n.length < 2 || sv.ph.length !== 8 || (svc === 'liv' && sv.a.length < 5))) { showSvc(svc, true); return; }
+  if (svc === 'liv' && !/maps\.google\.com\/\?q=/.test(sv.a || '') && !confirm(lang === 'fr' ? 'Vous n’avez pas ajouté votre position sur la carte. Le livreur vous trouvera plus facilement avec « 📍 Ajouter ma position ». Envoyer quand même ?' : 'ما زدتش موقعك على الخريطة. الليفريور يلقاك أسهل كان تضغط «📍 زيد موقعي على الخريطة». نبعثو كيما هو؟')) { showSvc(svc, true); return; }
   if (appMode) {   // icône installée : compte obligatoire, puis choix de la table
     if (!getTok()) { setGuest(false); auTab = 'login'; showAuth(); return; }
     if (!(cust && cust.me)) await loadMe();   // le nom du client sert à nommer la commande
@@ -1722,6 +1723,7 @@ function syncTrack() {
   });
 }
 addEventListener('message', e => {
+  if (e.data && e.data.type === 'suivi-fee') { const o = orders.find(x => String(x.id) === String(e.data.id)); if (o && (o.fee || 0) !== e.data.fee) { o.fee = e.data.fee; try { paint(); } catch (_) {} } return; }
   if (!e.data || e.data.type !== 'suivi-h') return;
   const f = trkF[String(e.data.id)]; if (f && e.data.h > 120) f.style.height = e.data.h + 'px';
 });
@@ -1736,7 +1738,7 @@ function paint() {
     `<div class="mute" style="margin:12px 4px 6px"><b>${t('orderN')}${i + 1}</b>${o.lab ? ' · ' + safe(o.lab) : ''} — <b${o.status === 'servie' && o.svc === 'liv' ? ' style="color:var(--green)"' : ''}>${safe(stTxt(o))}</b></div>` +
     o.lines.map(l => `<div class="line"${o.status === 'annulee' ? ' style="opacity:.45"' : ''}>${(itemOf(l.id) || {}).image_url ? `<img src="${safe(itemOf(l.id).image_url)}" alt="">` : ''}<div class="nm"><b>${safe(lang === 'fr' && l.nameFr ? l.nameFr : l.name)}</b>${l.rem && l.rem.length ? `<span class="rm">${l.rem.map(r => safe(rmTxt(r))).join(' · ')}</span>` : ''}<small>${money(l.price + (l.ex || 0))}</small>${ptChip(o, l)}</div><b>× ${l.qty}</b></div>`).join('') + (o.disc && o.status !== 'annulee' ? `<div class="line" style="color:var(--green);font-weight:800"><div class="nm"><b>${o.pk ? '🎟️ ' + (lang === 'fr' ? 'Payé par la carte (' + o.pk + ')' : 'من البطاقة (' + o.pk + ')') : '🎁 ' + (lang === 'fr' ? 'Solde cadeau utilisé' : 'رصيد الهدية')}</b></div><b>-${money(o.disc)}</b></div>` : '')
   ).join('');
-  $('oTotal').textContent = money(live.reduce((s, o) => s + o.total + (o.ex || 0) - (o.disc || 0), 0));
+  $('oTotal').textContent = money(live.reduce((s, o) => s + o.total + (o.ex || 0) - (o.disc || 0) + (o.fee || 0), 0));
   syncTrack();
   $('bBill').classList.toggle('hide', done || asked || !!bureau || !!svc);
   renderPay(open, done);

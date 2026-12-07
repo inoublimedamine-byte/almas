@@ -65,18 +65,19 @@ const SB_URL='https://rxgjfaolfznnvkqzounv.supabase.co';
 const SB_KEY='sb_publishable__mkqYHMSQgU0JDZH5PahKw_ugMLqOLz'; // clé anon uniquement
 const qs=new URLSearchParams(location.search),OID=qs.get('o'),FR=qs.get('l')==='fr',EMB=qs.get('embed')==='1';
 if(EMB){document.documentElement.classList.add('emb');document.body.classList.add('emb')}
+function postFee(){if(!EMB||window.parent===window||!data||!data.found)return;try{window.parent.postMessage({type:'suivi-fee',id:OID,fee:(Number(data.fee_millimes)||0)/1000},'*')}catch(_){}}
 function postH(){if(!EMB||window.parent===window)return;setTimeout(()=>{try{window.parent.postMessage({type:'suivi-h',id:OID,h:Math.ceil(document.getElementById('app').getBoundingClientRect().height+4)},'*')}catch(_){}},60)}
 document.documentElement.lang=FR?'fr':'ar';document.documentElement.dir=FR?'ltr':'rtl';document.body.dir=FR?'ltr':'rtl';
 const L10={
  ar:{title:'تتبّع الكوموند',brand:'قهوة Almas',received:'وصلت الكوموند',preparing:'قيد التحضير',ready:'الكوموند حاضرة',picked_up:'الليفريور استلمها',on_route:'في الطريق ليك',arrived:'وصلت 🎉',
   h:{received:'الكوموند وصلت',preparing:'نحضّرو في كوموندك',ready:'كوموندك حاضرة',picked_up:'الليفريور خذا كوموندك',on_route:'الليفريور في الطريق ليك',arrived:'الليفريور وصللك — بالصحة!',done:'بالصحة وبالشفاء!',cancelled:'الكوموند تلغات'},
   p:{received:'⏳ نستناو الليفريور يكلمك باش يأكّد الكوموند. خلّي تليفونك قريب.',preparing:'الكوموند تأكّدت وتتحضّر توّا.',ready:'الليفريور باش ياخذها ويجيك.',picked_up:'يخرج في الطريق بعد شوية.',on_route:'تنجم تتبّعو على الخريطة.',arrived:'استلم كوموندك وخلّص الليفريور.',done:'يعيشك على ثقتك في Almas.',cancelled:'الكوموند هذي ما عادش تتحضّر. كان فما غلطة كلّمنا.'},
-  step:'مراحل الكوموند',map:'الخريطة',mapPh:'الخريطة تظهر كي الليفريور يخرج في الطريق 🛵',livreur:'الليفريور متاعك',call:'اتصل بالليفريور',order:'كوموندك',total:'سوم الطلب',fee:'مصاريف التوصيل',sum:'المجموع',
+  step:'مراحل الكوموند',map:'الخريطة',mapPh:'الخريطة تظهر كي الليفريور يخرج في الطريق 🛵',wait:'نستناو موقع الليفريور… (يتحدّث وحدو)',livreur:'الليفريور متاعك',call:'اتصل بالليفريور',order:'كوموندك',total:'سوم الطلب',fee:'مصاريف التوصيل',sum:'المجموع',
   eta:m=>'توصل في حوالي '+m+' دق',live:'مباشر',old:s=>'آخر تحديث منذ '+ago(s)+' — الموقع قديم',liveAgo:s=>'تحديث منذ '+ago(s),off:'ما فماش إنترنت — آخر تحديث ',nf:'ما لقيناش الكوموند هذي. تأكّد من الرابط.',dest:'عنوانك'},
  fr:{title:'Suivi de commande',brand:'Café Almas',received:'Commande reçue',preparing:'En préparation',ready:'Commande prête',picked_up:'Prise par le livreur',on_route:'En route vers vous',arrived:'Arrivée 🎉',
   h:{received:'Commande reçue',preparing:'Nous préparons votre commande',ready:'Votre commande est prête',picked_up:'Le livreur a pris votre commande',on_route:'Le livreur est en route',arrived:'Le livreur est arrivé — bon appétit !',done:'Bon appétit !',cancelled:'Commande annulée'},
   p:{received:'⏳ Le livreur va vous appeler pour confirmer la commande. Gardez votre téléphone près de vous.',preparing:'Commande confirmée, en cours de préparation.',ready:'Le livreur va la récupérer et arrive.',picked_up:'Il part dans un instant.',on_route:'Suivez-le sur la carte.',arrived:'Récupérez votre commande et réglez le livreur.',done:'Merci pour votre confiance.',cancelled:'Cette commande n’est plus préparée. En cas d’erreur, appelez-nous.'},
-  step:'Étapes de la commande',map:'Carte',mapPh:'La carte apparaît quand le livreur est en route 🛵',livreur:'Votre livreur',call:'Appeler le livreur',order:'Votre commande',total:'Commande',fee:'Frais de livraison',sum:'Total',
+  step:'Étapes de la commande',map:'Carte',mapPh:'La carte apparaît quand le livreur est en route 🛵',wait:'En attente de la position du livreur…',livreur:'Votre livreur',call:'Appeler le livreur',order:'Votre commande',total:'Commande',fee:'Frais de livraison',sum:'Total',
   eta:m=>'Arrivée dans ~'+m+' min',live:'En direct',old:s=>'Dernière mise à jour il y a '+ago(s)+' — position ancienne',liveAgo:s=>'Mis à jour il y a '+ago(s),off:'Hors ligne — dernière mise à jour ',nf:'Commande introuvable. Vérifiez le lien.',dest:'Votre adresse'}
 };
 const T=L10[FR?'fr':'ar'];
@@ -117,9 +118,9 @@ function render(){
   else{
     h+='<div class="card"><h3>'+T.step+'</h3><ul class="steps">'+ORDER.map((k,i)=>'<li class="st '+(i<idx||st==='done'?'done':i===idx?'cur':'')+'"><span class="dot">'+(i<idx||st==='done'?'✓':ICON[k])+'</span><span class="tx"><b>'+T[k]+'</b>'+(times[k]&&i<=idx?'<small>'+hm(times[k])+'</small>':'')+'</span></li>').join('')+'</ul></div>';
     // الخريطة: تظهر فقط وقت الليفريور في الطريق
-    if(st==='on_route'&&data.location){
+    if(st==='on_route'&&(data.location||data.dest)){
       const l=data.location;
-      h+='<div class="card" id="mapCard"><div id="map"></div><div class="mapBar"><span class="live '+(l.live?'':'old')+'"></span><span>'+(l.live?T.live+' · '+T.liveAgo(l.age_s):T.old(l.age_s))+'</span></div></div>';
+      h+='<div class="card" id="mapCard"><div id="map"></div><div class="mapBar"><span class="live '+(l&&l.live?'':'old')+'"></span><span>'+(l?(l.live?T.live+' · '+T.liveAgo(l.age_s):T.old(l.age_s)):T.wait)+'</span></div></div>';
     }else h+='<div class="card" id="mapCard"><div class="mapPh">'+T.mapPh+'</div></div>';
   }
   if(data.livreur&&!cancelled&&st!=='done'){
@@ -139,23 +140,30 @@ function render(){
     // ترتيب: البطاقات بعد الخريطة
     const mc=$('mapCard');const stepsCard=[...w.children].find(c=>c.querySelector&&c.querySelector('.steps'));if(stepsCard&&mc&&stepsCard.nextSibling!==mc)w.insertBefore(mc,stepsCard.nextSibling);
   }
-  drawMap();postH();
+  drawMap();postH();postFee();
+}
+function addTiles(m){   // OpenStreetMap (بلا مفتاح) + احتياطي كان تعطّلت
+  const prim=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});let errs=0,alt=false;
+  prim.on('tileerror',()=>{if(++errs>=4&&!alt){alt=true;m.removeLayer(prim);L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{maxZoom:19,subdomains:'abc',attribution:'© OpenStreetMap · HOT'}).addTo(m)}});
+  prim.addTo(m);
 }
 function icon(cls,emo){return L.divIcon({className:'',html:'<div class="mk '+cls+'">'+emo+'</div>',iconSize:[38,38],iconAnchor:[19,19]})}
 function drawMap(){
-  if(!(data&&data.stage==='on_route'&&data.location&&$('map')&&window.L))return;
-  const l=data.location,p=[l.lat,l.lng];
+  if(!(data&&data.stage==='on_route'&&$('map')&&window.L))return;
+  const l=data.location,d=data.dest;if(!l&&!d)return;
+  const p=l?[l.lat,l.lng]:null;
   if(!map){
-    map=L.map('map',{zoomControl:false,attributionControl:true}).setView(p,15);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap · © CARTO'}).addTo(map);
-    L.control.zoom({position:'bottomleft'}).addTo(map);
-    mLiv=L.marker(p,{icon:icon(l.live?'':'old','🛵')}).addTo(map);
-    if(data.dest)mDest=L.marker([data.dest.lat,data.dest.lng],{icon:icon('d','🏠')}).addTo(map);
+    map=L.map('map',{zoomControl:false,attributionControl:true}).setView(p||[d.lat,d.lng],15);
+    addTiles(map);L.control.zoom({position:'bottomleft'}).addTo(map);
+    if(d)mDest=L.marker([d.lat,d.lng],{icon:icon('d','🏠')}).addTo(map);
     fitted=false;
   }
-  mLiv.setLatLng(p);mLiv.setIcon(icon(l.live?'':'old','🛵'));
-  if(!fitted){fitted=true;if(mDest)map.fitBounds(L.latLngBounds([p,[data.dest.lat,data.dest.lng]]).pad(.35),{maxZoom:17});else map.setView(p,16)}
-  else if(l.live&&!map.getBounds().pad(-.15).contains(p))map.panTo(p,{animate:true});
+  if(p){
+    if(!mLiv)mLiv=L.marker(p,{icon:icon(l.live?'':'old','🛵')}).addTo(map);
+    mLiv.setLatLng(p);mLiv.setIcon(icon(l.live?'':'old','🛵'));
+    if(!fitted){fitted=true;if(d)map.fitBounds(L.latLngBounds([p,[d.lat,d.lng]]).pad(.35),{maxZoom:17});else map.setView(p,16)}
+    else if(l.live&&!map.getBounds().pad(-.15).contains(p))map.panTo(p,{animate:true});
+  }
 }
 (function loop(){load().finally(()=>setTimeout(loop,data&&data.stage==='on_route'?4000:8000))})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});

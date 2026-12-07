@@ -2506,6 +2506,7 @@
         if (v.startsWith('p:')) { const to = v.slice(2); await rpc('owner_liv_set_prep', { p_order: d.order_id, p_to: to }); toast(to === 'prete' ? '✅ حاضرة — الليفريور تبعثلو إشعار' : '✅ ' + PM[to][0]); }
         else if (v === 'cfm') { await rpc('owner_liv_confirm', { p_order: d.order_id, p_ok: true }); toast('✅ قيد التحضير'); }
         else if (v === 'cfmno') { const c2 = await dlg({ title: '⚠️ ألغي الكوموند؟', msg: 'الحريف ما أكّدش، الكوموند تتلغى.', buttons: [{ t: 'نعم، ألغي', v: 'y' }, { t: 'لا', cls: 'gold', v: 'n' }] }); if (c2 && c2.v === 'y') { await rpc('owner_liv_confirm', { p_order: d.order_id, p_ok: false }); toast('❌ تلغات'); } }
+        else if (v === 'handover') { await rpc('owner_liv_handover', { p_order: d.order_id }); toast('🛵 الليفريور خرج بالكوموند — الحريف يشوف الخريطة'); }
         else if (v === 'settle') await lvSettle(d);
         else if (v === 'assign') await lvPickLivreur(d);
         else if (v === 'auto') { await rpc('owner_liv_set_auto', { p_order: d.order_id }); toast('🤖 رجعت للتوزيع الآلي'); }
@@ -2543,6 +2544,7 @@
         if (d.confirm_status === 'pending') { add('✅ أكّدت الحريف بيدي', 'cfm', 'g'); add('❌ الحريف ما أكّدش', 'cfmno'); }
         if (d.confirm_status === 'confirmed' && d.prep_status === 'nouvelle') add('👨‍🍳 ابدا التحضير', 'p:en_preparation', 'g');
         if (d.prep_status === 'en_preparation') add('✅ حضرت', 'p:prete', 'g');
+        if (d.prep_status === 'prete' && d.livreur_id && ['waiting_prep', 'to_pickup', 'picked_up'].includes(d.liv_status)) add('📦 سلّمتها لليفريور (يخرج في الطريق)', 'handover', 'g');
         if (d.liv_status === 'delivered') add('💵 خلصت — استلمت الفلوس', 'settle', 'g');
         add(fee ? '💰 تبديل المصاريف' : '💰 حدّد مصاريف التوصيل', 'fee', fee ? '' : 'w');
         if (['pending', 'offered', 'accepted', 'waiting_prep', 'to_pickup'].includes(d.liv_status)) { add(d.livreur_id ? '🔁 بدّل الليفريور' : '👤 عيّن ليفريور', 'assign'); if (d.livreur_id) add('↩️ نحّي الليفريور', 'unassign'); }
@@ -2592,6 +2594,11 @@
       lfP = new Promise((res, rej) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(l); const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = res; s.onerror = () => { lfP = null; rej(new Error('leaflet')); }; document.head.appendChild(s); });
       return lfP;
     }
+    function addTiles(m) {   // OpenStreetMap بلا مفتاح + احتياطي
+      const prim = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }); let errs = 0, alt = false;
+      prim.on('tileerror', () => { if (++errs >= 4 && !alt) { alt = true; m.removeLayer(prim); L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', { maxZoom: 19, subdomains: 'abc', attribution: '© OpenStreetMap · HOT' }).addTo(m); } });
+      prim.addTo(m);
+    }
     const mkI = (cls, emo, sz) => L.divIcon({ className: '', html: '<div class="lmk ' + cls + '">' + emo + '</div>', iconSize: [sz, sz], iconAnchor: [sz / 2, sz / 2] });
     const agoS = s => s < 60 ? Math.round(s) + ' ث' : s < 3600 ? Math.round(s / 60) + ' دق' : Math.round(s / 3600) + ' س';
     function distKm(a, b) { const r = x => x * Math.PI / 180, dl = r(b.lat - a.lat), dn = r(b.lng - a.lng), h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
@@ -2601,7 +2608,7 @@
       try { await loadLeaflet(); } catch (_) { $('lvMapBox').outerHTML = '<div class="lpe">الخريطة تحتاج إنترنت. عاود جرّب.</div>'; return; }
       if (pgTab !== 'map' || !$('lvMapBox')) return;
       mp = L.map('lvMapBox', { zoomControl: false }).setView([36.49, 8.78], 13);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap · © CARTO' }).addTo(mp);
+      addTiles(mp);
       L.control.zoom({ position: 'bottomleft' }).addTo(mp);
       await mapLoad(); mpT = setInterval(() => { if (pgOpen && pgTab === 'map') mapLoad(); }, 5000);
     }
@@ -2731,13 +2738,23 @@
     ['T', 'L', 'S'].forEach(draw);
     $('tmL').querySelector('.tmh').style.cursor = 'pointer'; $('tmL').querySelector('.tmh').onclick = () => { st.L.open = !st.L.open; draw('L'); };
     const sset = $('settings');
-    if (sset) { sset.insertAdjacentHTML('beforeend', '<div class="panel" id="lvP"><strong>🛵 الليفريزون</strong><div class="mini" style="margin:6px 0">حسابات الليفريورات (الإسم + الكود السرّي) باش يدخلو لتطبيقهم.</div><label class="switch"><input type="checkbox" id="lvAuto"> 🤖 التوزيع الآلي (أول ليفريور En ligne أقل شغلا)</label><label class="filelabel">مدة الرد على المهمة (ثواني، 15 إلى 300)</label><input id="lvTmo" class="field" type="number" inputmode="numeric" min="15" max="300"><button class="btn gold" id="lvMg" style="margin:0">🛵 الليفريورات (حسابات)</button><button class="btn light" id="lvLk" style="margin:8px 0 0">📋 انسخ رابط تطبيق الليفريور</button></div>'); $('lvMg').onclick = lvManage; $('lvLk').onclick = async () => { let dir = 'livreur/'; try { const r = await fetch(dir + 'manifest.json', { cache: 'no-store' }); if (!r.ok) dir = 'Livreur/'; } catch (_) { dir = 'Livreur/'; } const u = new URL(dir, location.href).href; try { await navigator.clipboard.writeText(u); toast('📋 تنسخ: ' + u); } catch (_) { await dlg({ title: '🛵 رابط تطبيق الليفريور', msg: u, buttons: [{ t: 'باهي', v: null }] }); } }; }
+    if (sset) { sset.insertAdjacentHTML('beforeend', '<div class="panel" id="lvP"><strong>🛵 الليفريزون</strong><div class="mini" style="margin:6px 0">حسابات الليفريورات (الإسم + الكود السرّي) باش يدخلو لتطبيقهم.</div><label class="switch"><input type="checkbox" id="lvAuto"> 🤖 التوزيع الآلي (أول ليفريور En ligne أقل شغلا)</label><label class="filelabel">مدة الرد على المهمة (ثواني، 15 إلى 300)</label><input id="lvTmo" class="field" type="number" inputmode="numeric" min="15" max="300"><button class="btn gold" id="lvMg" style="margin:0">🛵 الليفريورات (حسابات)</button><button class="btn light" id="lvLk" style="margin:8px 0 0">📋 انسخ رابط تطبيق الليفريور</button><button class="btn light" id="lvCf" style="margin:8px 0 0">📍 حدّد موقع المحل (من موقعي توّا)</button><div class="mini" id="lvCfS" style="margin-top:4px"></div></div>'); $('lvMg').onclick = lvManage; $('lvLk').onclick = async () => { let dir = 'livreur/'; try { const r = await fetch(dir + 'manifest.json', { cache: 'no-store' }); if (!r.ok) dir = 'Livreur/'; } catch (_) { dir = 'Livreur/'; } const u = new URL(dir, location.href).href; try { await navigator.clipboard.writeText(u); toast('📋 تنسخ: ' + u); } catch (_) { await dlg({ title: '🛵 رابط تطبيق الليفريور', msg: u, buttons: [{ t: 'باهي', v: null }] }); } }; }
     async function lvFill() {
       if (!sb()) return;
       try { const c = await rpc('owner_liv_config_get'); const a = $('lvAuto'), t = $('lvTmo'); if (a && a !== document.activeElement) a.checked = !!c.auto; if (t && t !== document.activeElement) t.value = c.timeout; } catch (_) {}
+      try { const cf = await rpc('owner_liv_get_cafe'); const s = $('lvCfS'); if (s) s.textContent = cf && cf.lat ? '✅ موقع المحل محدّد (' + Number(cf.lat).toFixed(5) + ', ' + Number(cf.lng).toFixed(5) + ')' : '⚠️ موقع المحل ما تحدّدش: بيه الكوموند تولّي «في الطريق» وحدها كي يخرج الليفريور.'; } catch (_) {}
     }
     const lvSave = async () => { try { const r = await rpc('owner_liv_config_set', { p_auto: $('lvAuto').checked, p_timeout: Math.round(num($('lvTmo').value)) || 60 }); $('lvTmo').value = r.timeout; toast(r.auto ? '🤖 التوزيع الآلي شغّال' : '🤖 التوزيع الآلي مسكّر'); } catch (e) { toast('❌ ' + e.message); } };
     if ($('lvAuto')) { $('lvAuto').onchange = lvSave; $('lvTmo').onchange = lvSave; }
+    $('lvCf').onclick = () => {
+      if (!navigator.geolocation) { toast('التليفون ما يدعمش الموقع'); return; }
+      toast('⏳ نقلّبو على موقعك… كون واقف في المحل');
+      navigator.geolocation.getCurrentPosition(async p => {
+        const ok = await dlg({ title: '📍 موقع المحل', msg: 'تحدّد موقعك الحالي (دقّة ~' + Math.round(p.coords.accuracy) + ' م) كموقع المحل.\nكي يخرج الليفريور من المحل بالكوموند، تولّي «في الطريق» وحدها.', buttons: [{ t: '✅ حدّدو', cls: 'gold', v: 'y' }, { t: 'إلغاء', v: null }] });
+        if (!ok || ok.v !== 'y') return;
+        try { await rpc('owner_liv_set_cafe', { p_lat: p.coords.latitude, p_lng: p.coords.longitude }); toast('✅ تحدّد موقع المحل'); lvFill(); } catch (e) { toast('❌ ' + e.message); }
+      }, () => toast('ما نجمتش نجيب الموقع. فعّل الموقع للتطبيق.'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    };
     setTimeout(lvFill, 3500);
     let rtT = null;
     setTimeout(() => { try { sb() && sb().channel('lv-deliveries').on('postgres_changes', { event: '*', schema: 'public', table: 'livreur_live' }, () => { if (pgOpen && pgTab === 'map') mapLoad(); }).on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries' }, p => { clearTimeout(rtT); rtT = setTimeout(refresh, 700); const n = p.new || {}; if (n.confirm_status === 'confirmed' && window.almasAutoAccept) window.almasAutoAccept(); }).subscribe(); } catch (_) {} }, 3000);
