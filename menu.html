@@ -384,6 +384,49 @@ header p{margin:2px 0 0;font-size:12px}
 .tier .tr-foot{position:relative;font-size:12.5px;font-weight:700;line-height:1.4}
 @media (prefers-reduced-motion:reduce){.tier::before,.tier::after,.tier .tr-medal{animation:none!important}.tier .tr-bar i{transition:none}}
 </style>
+<style id="ny27css">
+/* ===== 🎆 Thème Nouvel An 2027 : nuit étoilée, or & feux d'artifice ===== */
+:root{--ny-navy:#050f2b;--ny-navy2:#0b2152;--ny-gold:#f2c767;--ny-gold2:#b8892b;--ny-cream:#fff6e0}
+body{background-color:#fbf0da;background-image:radial-gradient(circle at 12% 8%,#f2c76726 0 2px,transparent 3px),radial-gradient(circle at 78% 22%,#f2c76733 0 1.5px,transparent 2.5px),radial-gradient(circle at 40% 60%,#f2c7671f 0 2px,transparent 3px),radial-gradient(circle at 90% 85%,#f2c76726 0 2px,transparent 3px);background-size:180px 180px,230px 230px,200px 200px,260px 260px;background-attachment:fixed}
+header{position:relative;overflow:hidden;background:radial-gradient(ellipse at 20% 0,#1b3d8a66,transparent 55%),radial-gradient(ellipse at 85% 10%,#f2c76733,transparent 45%),linear-gradient(180deg,var(--ny-navy2),var(--ny-navy) 75%);border-bottom:3px solid var(--ny-gold);box-shadow:0 6px 22px #050f2b55}
+header::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(circle,#fff 0 1px,transparent 1.6px),radial-gradient(circle,#ffe6a6 0 1.2px,transparent 2px),radial-gradient(circle,#fff9 0 .8px,transparent 1.4px);background-size:90px 70px,140px 110px,60px 50px;background-position:0 0,30px 20px,12px 36px;animation:nyTwinkle 4s ease-in-out infinite alternate}
+header>*{position:relative;z-index:1}
+@keyframes nyTwinkle{from{opacity:.35}to{opacity:.9}}
+
+/* bandeau 2027 */
+.ny-banner{position:relative;margin:12px auto 2px;max-width:640px;padding:0 12px}
+.ny-banner .in{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 14px;border-radius:22px;background:linear-gradient(135deg,var(--ny-navy),var(--ny-navy2));border:2px solid var(--ny-gold);box-shadow:0 8px 20px #050f2b40,inset 0 0 0 3px #050f2b,inset 0 0 0 4px #f2c76766;overflow:hidden;color:var(--ny-cream)}
+.ny-banner .in::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,#ffffff40 50%,transparent 65%);transform:translateX(-120%);animation:nyShine 5s ease-in-out infinite;pointer-events:none}
+@keyframes nyShine{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.ny-year{flex:none;font:700 38px/1 "Playfair Display",Georgia,serif;letter-spacing:2px;direction:ltr;background:linear-gradient(180deg,#fff1c2,var(--ny-gold) 50%,var(--ny-gold2));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 8px #f2c76788)}
+.ny-txt{min-width:0;text-align:start;line-height:1.35}
+.ny-txt b{display:block;font:800 16px Cairo,sans-serif;color:var(--ny-gold)}
+.ny-txt span{display:block;font:600 13px Cairo,sans-serif;color:#e9dcc0}
+.ny-spk{flex:none;font-size:22px;animation:nySpin 3.2s ease-in-out infinite alternate}
+@keyframes nySpin{from{transform:rotate(-12deg) scale(.9)}to{transform:rotate(12deg) scale(1.15)}}
+
+/* catégories, titre, cartes */
+.cats{background:linear-gradient(180deg,var(--ny-navy),var(--ny-navy2));border-bottom:2px solid var(--ny-gold)}
+.cats button{border-color:#f2c76799;box-shadow:0 0 0 1px #050f2b inset}
+.cats button.on{background:linear-gradient(180deg,#fff1c2,var(--ny-gold) 55%,#d9a640);box-shadow:0 0 14px #f2c767aa,0 0 0 2px #fff6d6 inset}
+#catTitle{position:relative;background:linear-gradient(135deg,var(--ny-navy),var(--ny-navy2));border-color:var(--ny-gold);box-shadow:0 4px 14px #050f2b33;color:var(--ny-cream)}
+#catTitle::before,#catTitle::after{content:"✦";color:var(--ny-gold);font-size:.75em;margin:0 10px;vertical-align:.1em}
+.tile{border-color:#ecd49a;background:linear-gradient(180deg,#fffdf6,#fff6df);box-shadow:0 4px 12px #0b1a3622,0 0 0 1px #fff inset;transition:transform .2s,box-shadow .2s}
+.tile:active{transform:scale(.97);box-shadow:0 0 16px #f2c76788}
+.tile .plus{background:linear-gradient(180deg,#fff1c2,var(--ny-gold) 55%,#d9a640);color:var(--ny-navy);box-shadow:0 2px 6px #b8892b66;font-weight:800}
+.tile small{color:#8a5a0b}
+.cartbox{background:linear-gradient(180deg,#fffdf6,#fff3d4);border-color:var(--ny-gold)}
+.sign{color:#8a5c12}
+.sign::before,.sign::after{content:" ✦ ";color:var(--ny-gold2)}
+.bar{background:linear-gradient(180deg,var(--ny-navy2),var(--ny-navy));border-top:2px solid var(--ny-gold);box-shadow:0 -6px 20px #050f2b55}
+.bar #bSend{background:linear-gradient(180deg,#fff1c2,var(--ny-gold) 55%,#d9a640);box-shadow:0 0 14px #f2c76766}
+.sv.on{background:linear-gradient(135deg,var(--ny-navy),var(--ny-navy2));color:#ffe9b3;border-color:var(--ny-gold)}
+
+/* pluie d'or (canvas) */
+#nyFx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60}
+@media (max-width:360px){.ny-year{font-size:30px}.ny-txt b{font-size:14px}.ny-txt span{font-size:12px}}
+@media (prefers-reduced-motion:reduce){header::before,.ny-banner .in::after,.ny-spk{animation:none!important}#nyFx{display:none}}
+</style>
 </head>
 <body>
 <header><p id="hd">المنيو</p><img class="logo" src="logo.jpg" alt="Almas Salon de Thé"><button type="button" id="lang">FR</button><div id="slogan" class="hide"></div></header>
@@ -2138,6 +2181,51 @@ $('lang').onclick = () => { lang = lang === 'fr' ? 'ar' : 'fr'; try { localStora
       if (!loaded && v && !v.classList.contains('hide') && items && items.length) { clearInterval(tm); load(); }
     } catch (_) {}
   }, 1200);
+})();
+</script>
+<script id="ny27js">
+/* 🎆 Nouvel An 2027 : bandeau + compte à rebours + pluie d'or. Retirer ce bloc et #ny27css pour revenir au thème normal. */
+(function () {
+  try {
+    var hdr = document.querySelector('header'); if (!hdr) return;
+    var bn = document.createElement('div'); bn.className = 'ny-banner'; bn.id = 'nyBanner';
+    bn.innerHTML = '<div class="in"><span class="ny-spk">✨</span><span class="ny-year">2027</span><div class="ny-txt"><b id="nyT1"></b><span id="nyT2"></span></div><span class="ny-spk">🎆</span></div>';
+    hdr.insertAdjacentElement('afterend', bn);
+    function paint() {
+      var fr = false; try { fr = localStorage.getItem('almas_lang') === 'fr'; } catch (_) {}
+      var left = Math.ceil((new Date(2027, 0, 1) - new Date()) / 864e5), a, b;
+      if (left > 0) {
+        a = fr ? 'Bientôt 2027 !' : 'قريب 2027 !';
+        b = fr ? 'Plus que ' + left + ' jour' + (left > 1 ? 's' : '') + ' · Almas fête ça avec vous' : 'باقي ' + left + ' يوم · ألماس تحتفل معاكم';
+      } else {
+        a = fr ? 'Bonne année 2027 !' : 'عام سعيد 2027 !';
+        b = fr ? 'Santé, joie et douceurs toute l’année 💎' : 'صحة وفرحة وحلاوة طول العام 💎';
+      }
+      document.getElementById('nyT1').textContent = a; document.getElementById('nyT2').textContent = b;
+    }
+    paint();
+    var lb = document.getElementById('lang'); if (lb) lb.addEventListener('click', function () { setTimeout(paint, 0); });
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    var cv = document.createElement('canvas'); cv.id = 'nyFx'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
+    var cx = cv.getContext('2d'), W, H, dpr = Math.min(window.devicePixelRatio || 1, 2), P = [], N = 26;
+    function size() { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    function mk(top) { return { x: Math.random() * W, y: top ? -10 : Math.random() * H, r: 1.5 + Math.random() * 3.2, v: .25 + Math.random() * .6, s: Math.random() * 6.28, st: Math.random() < .4, c: ['#f2c767', '#ffe6a6', '#fff6d6', '#d9a640'][Math.floor(Math.random() * 4)] }; }
+    size(); for (var i = 0; i < N; i++) P.push(mk(false));
+    addEventListener('resize', size);
+    function star(x, y, r) { cx.beginPath(); for (var k = 0; k < 8; k++) { var a = k * Math.PI / 4, rr = k % 2 ? r * .35 : r * 1.5; cx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } cx.closePath(); cx.fill(); }
+    var run = true; document.addEventListener('visibilitychange', function () { run = !document.hidden; if (run) loop(); });
+    function loop() {
+      if (!run) return; cx.clearRect(0, 0, W, H);
+      P.forEach(function (p, i) {
+        p.y += p.v; p.s += .03; p.x += Math.sin(p.s) * .35;
+        if (p.y > H + 10) P[i] = mk(true);
+        cx.globalAlpha = .35 + .35 * Math.abs(Math.sin(p.s)); cx.fillStyle = p.c;
+        if (p.st) star(p.x, p.y, p.r); else { cx.beginPath(); cx.arc(p.x, p.y, p.r * .6, 0, 6.283); cx.fill(); }
+      });
+      requestAnimationFrame(loop);
+    }
+    loop();
+  } catch (e) {}
 })();
 </script>
 </body>
