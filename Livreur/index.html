@@ -316,7 +316,7 @@ function mountMap(m){
 function updateMap(m){
   if(!lmap||!m)return;
   const pts=[];
-  if(m.lat&&m.lng){const p=[m.lat,m.lng];pts.push(p);if(!lmDest)lmDest=L.marker(p,{icon:mkIc('d','🏠',34)}).addTo(lmap).bindTooltip(m.customer_name||'الحريف',{permanent:true,direction:'top',offset:[0,-16],className:'lmt'});else{lmDest.setLatLng(p)}}
+  if(m.lat&&m.lng){const p=[m.lat,m.lng];pts.push(p);if(!lmDest)lmDest=L.marker(p,{icon:mkIc('d','🏠',34)}).addTo(lmap).bindTooltip(safe(m.customer_name||'الحريف'),{permanent:true,direction:'top',offset:[0,-16],className:'lmt'});else{lmDest.setLatLng(p)}}
   else if(lmDest){lmap.removeLayer(lmDest);lmDest=null}
   if(data&&data.cafe){const p=[data.cafe.lat,data.cafe.lng];pts.push(p);if(!lmCafe)lmCafe=L.marker(p,{icon:mkIc('c','🏪',32)}).addTo(lmap);else lmCafe.setLatLng(p)}
   if(gps.last){const p=[gps.last.lat,gps.last.lng];pts.push(p);if(!lmMe)lmMe=L.marker(p,{icon:mkIc('',' 🛵',40)}).addTo(lmap);else lmMe.setLatLng(p)}
