@@ -1,5 +1,5 @@
-const CACHE='almas-v41';
-const SHELL=['./','./home.html','./homebtn.js','./logo.jpg','./index.html','./serveur.html','./manifest.webmanifest','./manifest-serveur.webmanifest','./icon-192.png','./icon-512.png','./badge-96.png','./bell.mp3','./friends.js'];
+const CACHE='almas-v42';
+const SHELL=['./','./home.html','./homebtn.js','./logo.jpg','./index.html','./serveur.html','./manifest.webmanifest','./manifest-serveur.webmanifest','./icon-192.png','./icon-512.png','./badge-96.png','./bell.mp3','./friends.js','./menu.html','./suivi.html','./cloud.js','./shop.js','./updates.js','./tablesplit.js','./plan.js','./prep.js','./paymethods.js','./settings-groups.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
@@ -8,7 +8,7 @@ self.addEventListener('fetch',e=>{
   const u=new URL(r.url);
   // App pages: network first (gets updates), fall back to cache when offline
   if(r.mode==='navigate'||u.origin===location.origin){
-    e.respondWith(fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp))}return res}).catch(()=>caches.match(r).then(m=>m||(u.pathname.endsWith('/menu.html')?caches.match(r,{ignoreSearch:true}):caches.match('./index.html')))));
+    e.respondWith(fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp))}return res}).catch(()=>caches.match(r).then(m=>m||(/\/(menu|suivi)\.html$/.test(u.pathname)?caches.match(r,{ignoreSearch:true}):caches.match('./index.html')))));
     return;
   }
   // Product photos from other sites: cache after first load
