@@ -1220,6 +1220,30 @@ const loadOrders = () => { try { const v = JSON.parse(localStorage.getItem(LS));
     ['lcM', 'lcO'].forEach(id => { const e = $(id), b = e && e.querySelector('.lcard'); if (b) b.insertAdjacentHTML('beforeend', html); });
   };
 
+  // --- 🎡 عجلة الحظ : بوتون في بطاقة الوفاء (يظهر كان العجلة مفعّلة) ---
+  let whS = null, whTk = '', whBusy = false;
+  async function whLoad() {
+    const tk = getTok(); if (!tk || bureau || whBusy) return;
+    whBusy = true; whTk = tk;
+    try { whS = await rpc('customer_wheel_state', {p_token: tk}); } catch (_) { whS = null; }
+    whBusy = false; paintCard();
+  }
+  const paintCard1 = paintCard;
+  paintCard = function () {
+    paintCard1.apply(this, arguments);
+    const me = !bureau && cust && cust.me; if (!me) return;
+    if (whTk !== getTok() && !whBusy) whLoad();
+    if (!whS || !whS.enabled || whTk !== getTok()) return;
+    const html = '<button type="button" class="gbtn" data-wheel>🎡 ' + gt('عجلة الحظ', 'Roue de la chance') + (whS.level != null ? '<b>' + gt('جديد', 'Nouveau') + '</b>' : '') + '</button>';
+    ['lcM', 'lcO'].forEach(id => { const e = $(id), b = e && e.querySelector('.lcard'); if (b) b.insertAdjacentHTML('beforeend', html); });
+  };
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-wheel]')) return;
+    const tk = getTok(); if (!tk || !window.AlmasWheel) return;
+    window.AlmasWheel.open({rpc, token: tk, lang, logo: './icon-192.png', onClose: () => { whTk = ''; loadMe().then(paintCard); }});
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') whTk = ''; });
+
   // --- boîte de réception ---
   let inboxOpen = false;
   async function openInbox() {
@@ -2089,6 +2113,7 @@ $('lang').onclick = () => { lang = lang === 'fr' ? 'ar' : 'fr'; try { localStora
 </script>
 <script src="friends.js"></script>
 <script src="shop.js"></script>
+<script src="wheel.js"></script>
 <script>
 // Si ce menu s'ouvre DANS l'appli installée (caisse ou serveur), on affiche des boutons pour revenir sans fermer l'appli.
 // Les clients (navigateur normal) ne voient rien.

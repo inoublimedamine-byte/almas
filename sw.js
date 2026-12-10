@@ -1,5 +1,5 @@
-const CACHE='almas-v42';
-const SHELL=['./','./home.html','./homebtn.js','./logo.jpg','./index.html','./serveur.html','./manifest.webmanifest','./manifest-serveur.webmanifest','./icon-192.png','./icon-512.png','./badge-96.png','./bell.mp3','./friends.js','./menu.html','./suivi.html','./cloud.js','./shop.js','./updates.js','./tablesplit.js','./plan.js','./prep.js','./paymethods.js','./settings-groups.js'];
+const CACHE='almas-v43';
+const SHELL=['./','./home.html','./homebtn.js','./logo.jpg','./index.html','./serveur.html','./manifest.webmanifest','./manifest-serveur.webmanifest','./icon-192.png','./icon-512.png','./badge-96.png','./bell.mp3','./friends.js','./menu.html','./suivi.html','./cloud.js','./shop.js','./updates.js','./tablesplit.js','./plan.js','./prep.js','./paymethods.js','./settings-groups.js','./wheel.js','./wheel-admin.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
