@@ -23,7 +23,7 @@ self.addEventListener('push',e=>{
   const gift=d.kind==='gift'||/menu\.html/.test(d.url||'');   // client (cadeau / bon) : on affiche toujours la notification
   if(gift&&d.url&&!/inbox=/.test(d.url))d.url+=(d.url.indexOf('?')<0?'?':'&')+'inbox=1';
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
-    if(!gift&&cs.some(c=>c.visibilityState==='visible'&&(d.kind!=='staff'||/serveur\.html/.test(c.url))))return; // app ouverte à l'écran : la cloche/alerte in-app sonne déjà
+    if(!gift&&d.kind!=='wheel'&&cs.some(c=>c.visibilityState==='visible'&&(d.kind!=='staff'||/serveur\.html/.test(c.url))))return; // app ouverte à l'écran : la cloche/alerte in-app sonne déjà
     return self.registration.showNotification(d.title||(gift?'🎁 Almas':'📲 كوموند جديدة'),{
       body:d.body||'',tag:d.tag||(gift?'almas-gift':'almas-order'),renotify:true,requireInteraction:!gift,
       vibrate:gift?[200,100,200]:[300,150,300,150,300],icon:'./icon-192.png',badge:'./badge-96.png',

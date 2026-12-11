@@ -27,6 +27,7 @@
   const CSS = `
 #wlRoot{--navy:#0a1a44;--navy2:#13307a;--gold:#e8b94a;--gold2:#fff0b0;--gold3:#a9741a;--ink:#fff3d0;position:fixed;inset:0;z-index:100001;color:var(--ink);font-family:"Cairo","Segoe UI",Tahoma,sans-serif;text-align:center;direction:rtl;overflow:hidden;
 background:radial-gradient(circle at 20% 15%,#ffffff18 0 1.5px,transparent 2px) 0 0/90px 90px,radial-gradient(circle at 70% 60%,#e8b94a22 0 1.5px,transparent 2px) 0 0/130px 130px,radial-gradient(120% 70% at 50% 0%,#1f44a0 0%,#0a1a44 58%,#040b20 100%)}
+#wlRoot{animation:wlin .35s ease-out}@keyframes wlin{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 #wlRoot *{box-sizing:border-box}
 #wlRoot button{font:inherit;color:inherit}
 #wlRoot .wl-main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(8px + env(safe-area-inset-top,0px)) 10px calc(8px + env(safe-area-inset-bottom,0px))}
@@ -85,6 +86,35 @@ background:radial-gradient(circle at 20% 15%,#ffffff18 0 1.5px,transparent 2px) 
 #wlRoot .wl-push img{width:46px;height:46px;border-radius:12px;flex:none}
 #wlRoot .wl-push b{display:block;font-size:15px}#wlRoot .wl-push span{font-size:13px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){#wlRoot .wl-bulb,#wlRoot .wl-hub.ready{animation:none}#wlRoot .wl-box{animation:none}#wlRoot .wl-push{transition:none}}`;
+
+  const MINI_CSS = `
+.wl-mini{position:relative;display:flex;align-items:center;gap:12px;width:100%;margin-top:8px;padding:10px 12px;border:2px solid #e8b94a;border-radius:16px;background:radial-gradient(120% 140% at 0% 0%,#1f44a0,#0a1a44 70%);color:#fff3d0;font:inherit;text-align:start;cursor:pointer;box-shadow:0 4px 14px #0a1a4455;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.wl-mini:active{transform:scale(.985)}
+.wl-mini .wl-w{position:relative;width:64px;height:64px;flex:none;margin-top:4px}
+.wl-mini .wl-d{position:absolute;inset:0;border-radius:50%;border:3px solid #e8b94a;box-shadow:0 0 0 2px #a9741a,0 3px 10px #000a;animation:wlmspin 14s linear infinite}
+.wl-mini .wl-p{position:absolute;top:-6px;left:50%;margin-left:-6px;width:0;height:0;border-inline:6px solid transparent;border-top:12px solid #e8b94a;z-index:3;filter:drop-shadow(0 1px 1px #0009)}
+.wl-mini .wl-l{position:absolute;left:50%;top:50%;width:38%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #e8b94a;overflow:hidden;background:#0a1a44;z-index:2}
+.wl-mini .wl-l img{width:100%;height:100%;display:block}
+.wl-mini .wl-t{flex:1;min-width:0}
+.wl-mini .wl-t b{display:block;font-size:17px;font-weight:800;line-height:1.3;color:#fff0b0}
+.wl-mini .wl-t small{display:block;font-size:12.5px;opacity:.88;margin-top:2px}
+.wl-mini .wl-nw{position:absolute;top:8px;inset-inline-end:10px;background:#c0392b;color:#fff;border-radius:10px;padding:1px 9px;font-size:11px;font-weight:800;animation:wlmpulse 1.6s infinite}
+.wl-mini .wl-go{font-size:22px;color:#e8b94a;flex:none}
+.wl-mini.off .wl-d{animation:none;filter:grayscale(.55) brightness(.8)}
+@keyframes wlmspin{to{transform:rotate(360deg)}}
+@keyframes wlmpulse{50%{transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){.wl-mini .wl-d,.wl-mini .wl-nw{animation:none}}`;
+  const MINI_TX = {ar: {t: 'عجلة الحظ', go: 'دوّر وربح هدية اليوم 🎁', off: 'دوّرتها اليوم · رجّع غدوة 🌙', nw: 'جديد'}, fr: {t: 'Roue de la chance', go: 'Tentez de gagner un cadeau 🎁', off: 'Déjà jouée · revenez demain 🌙', nw: 'Nouveau'}};
+  // عجلة صغيرة تتحط في بطاقة الوفاء ; الضغط عليها (data-wheel) يحلّ صفحة العجلة
+  function mini(o) {
+    if (!document.getElementById('wlMiniCss')) { const s = document.createElement('style'); s.id = 'wlMiniCss'; s.textContent = MINI_CSS; document.head.appendChild(s); }
+    const L = o && o.lang === 'fr' ? 'fr' : 'ar', X = MINI_TX[L], can = !!(o && o.can), logo = (o && o.logo) || './icon-192.png';
+    const pal = ['#fff3cc', '#14308f', '#fff3cc', '#5b8cff', '#fff3cc', '#14308f', '#ff8a1c', '#14308f', '#fff3cc', '#5b8cff', '#fff3cc', '#14308f', '#fff3cc', '#5b8cff', '#ff8a1c', '#14308f'];
+    const g = pal.map((c, k) => c + ' ' + (k * 22.5) + 'deg ' + ((k + 1) * 22.5) + 'deg').join(',');
+    return '<button type="button" class="wl-mini' + (can ? '' : ' off') + '" data-wheel aria-label="' + X.t + '">' +
+      '<span class="wl-w"><span class="wl-p"></span><span class="wl-d" style="background:conic-gradient(' + g + ')"></span><span class="wl-l"><img alt="" src="' + logo + '"></span></span>' +
+      '<span class="wl-t"><b>' + X.t + '</b><small>' + (can ? X.go : X.off) + '</small></span>' + (can ? '<span class="wl-nw">' + X.nw + '</span>' : '') + '<span class="wl-go" aria-hidden="true">' + (L === 'ar' ? '‹' : '›') + '</span></button>';
+  }
 
   function injectCss() {
     if (document.getElementById('wlCss')) return;
@@ -323,6 +353,7 @@ background:radial-gradient(circle at 20% 15%,#ffffff18 0 1.5px,transparent 2px) 
 
   window.AlmasWheel = {
     open: o => open(o || {}),
+    mini,
     preview: o => open({preview: o.cfg, lang: o.lang, logo: o.logo, onClose: o.onClose})
   };
 })();

@@ -19,7 +19,12 @@
 #wlAdm{position:fixed;inset:0;z-index:90;background:var(--bg,#f5f0e8);overflow:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 40px;direction:rtl;text-align:start}
 #wlAdm .in{max-width:620px;margin:0 auto}
 #wlAdm h2{margin:6px 0 10px;color:var(--dark,#392518);font-size:20px}
+#wlAdm .btn{width:auto;margin:0;padding:0 14px;min-height:42px;border-radius:12px;font-size:14px;line-height:1.2;cursor:pointer}
+#wlAdm .btn.sq{width:42px;padding:0;font-size:18px;flex:none}
+#wlAdm .hd{display:flex;align-items:center;gap:10px;margin:0 0 6px}
+#wlAdm .hd h2{flex:1;margin:0}
 #wlAdm .ar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+#wlAdm .ar .grow{flex:1}
 #wlAdm .box{background:#fff;border:1px solid var(--line,#e9dfd1);border-radius:14px;padding:10px;margin-bottom:10px}
 #wlAdm label.f{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:14px;flex-wrap:wrap}
 #wlAdm input,#wlAdm select{border:1px solid var(--line,#e9dfd1);border-radius:9px;background:#fff;color:var(--ink,#30251b);font:inherit;font-size:14px;min-height:38px;padding:0 8px}
@@ -37,15 +42,23 @@
 #wlAdm .row b{text-align:center;color:var(--muted,#8b7b68)}
 #wlAdm .l{font-size:11px;color:var(--muted,#8b7b68);display:block}
 #wlAdm .err{background:#fdeceb;color:#b9443b;border-radius:10px;padding:8px 12px;margin-bottom:8px;font-weight:700}
-#wlAdm .rw{background:#fff;border:1px solid var(--line,#e9dfd1);border-radius:14px;padding:10px;margin-bottom:8px;display:flex;gap:10px;align-items:center}
-#wlAdm .rw .ic{font-size:28px}#wlAdm .rw .mid{flex:1;min-width:0}#wlAdm .rw small{display:block;color:var(--muted,#8b7b68);font-size:12px}
-#wlAdm .chipr{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;color:#fff;font-weight:700}`;
+#wlAdm .rw{background:#fff;border:1px solid var(--line,#e9dfd1);border-radius:14px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:46px 1fr auto;gap:6px 10px;align-items:start}
+#wlAdm .rw .ic{font-size:34px;line-height:1.1;text-align:center}
+#wlAdm .rw .mid{min-width:0;display:flex;flex-direction:column;gap:2px}
+#wlAdm .rw .mid b{font-size:16px;color:var(--dark,#392518)}
+#wlAdm .rw .who{font-size:14px;color:var(--ink,#30251b)}
+#wlAdm .rw small{color:var(--muted,#8b7b68);font-size:12px}
+#wlAdm .rw .full{grid-column:1/-1;margin-top:4px;width:100%}
+#wlAdm .sum{display:flex;gap:8px;margin:6px 0}
+#wlAdm .sum div{flex:1;background:#fff;border:1px solid var(--line,#e9dfd1);border-radius:12px;padding:8px;text-align:center;font-size:12px;color:var(--muted,#8b7b68)}
+#wlAdm .sum b{display:block;font-size:20px;color:var(--dark,#392518)}
+#wlAdm .chipr{display:inline-block;border-radius:10px;padding:2px 10px;font-size:12px;color:#fff;font-weight:700;white-space:nowrap}`;
   function css() { if (document.getElementById('wlAdmCss')) return; const s = document.createElement('style'); s.id = 'wlAdmCss'; s.textContent = CSS; document.head.appendChild(s); }
   const btn = (t, f, cls) => el('button', {className: 'btn ' + (cls || 'light'), textContent: t, onclick: f, type: 'button'});
   function shell(title) {
     css(); const old = document.getElementById('wlAdm'); if (old) old.remove();
     const root = el('div', {id: 'wlAdm'}), inn = el('div', {className: 'in'}); root.append(inn); document.body.appendChild(root);
-    const close = () => root.remove(); inn.append(el('div', {className: 'ar'}, [el('h2', {textContent: title, style: 'flex:1;margin:0'}), btn('✕', close)]));
+    const close = () => root.remove(); inn.append(el('div', {className: 'hd'}, [el('h2', {textContent: title}), btn('✕', close, 'light sq')]));
     return {root, inn, close};
   }
   // القيمة في الواجهة ↔ في السيرفر (الرصيد : دينار ↔ مليم)
@@ -125,7 +138,7 @@
           const out = srv(cfg); msg = validate(out); if (msg) { render(); S.root.scrollTo({top: 0}); return; }
           const q = await sb().rpc('owner_wheel_set', {p: out}); if (q.error) { msg = errMsg(q.error); render(); S.root.scrollTo({top: 0}); return; }
           tt('✅ تسجّلت العجلة'); S.close();
-        }, 'gold'),
+        }, 'gold grow'),
         btn('👁️ معاينة', () => {
           const pv = srv(cfg), bad = validate(pv); if (bad) { msg = bad; render(); S.root.scrollTo({top: 0}); return; }
           if (window.AlmasWheel) window.AlmasWheel.preview({cfg: pv, lang: 'ar', logo: './icon-192.png'}); else tt('ملف العجلة ما تحمّلش');
@@ -139,21 +152,22 @@
     async function render() {
       S.inn.querySelectorAll(':scope > .x').forEach(n => n.remove()); const add = n => { n.classList.add('x'); S.inn.append(n); };
       const r = await sb().rpc('owner_wheel_rewards', {p_all: all}); if (r.error) return add(el('div', {className: 'err', textContent: 'ما تحمّلتش الهدايا'}));
-      const L = r.data || [];
-      add(el('div', {className: 'ar'}, [btn(all ? '🔴 الجديدة كان' : '🗂️ الكل', () => { all = !all; render(); }), btn('🔄 حدّث', render)]));
-      if (!L.length) add(el('div', {className: 'box', textContent: all ? 'ما فما حتى هدية' : 'ما فما حتى هدية تستنى 👌'}));
+      const L = r.data || [], wait = L.filter(x => x.status === 'new').length;
+      add(el('div', {className: 'sum'}, [el('div', {}, [el('b', {textContent: wait}), 'تستنى الكاشير']), el('div', {}, [el('b', {textContent: L.length}), all ? 'الكل (آخر 200)' : 'الجديدة'])]));
+      add(el('div', {className: 'ar'}, [btn(all ? '🔴 الجديدة كان' : '🗂️ الكل', () => { all = !all; render(); }, 'light grow'), btn('🔄 حدّث', render, 'light grow')]));
+      if (!L.length) add(el('div', {className: 'box', textContent: all ? 'ما فما حتى هدية' : 'ما فما حتى هدية تستنى 👌', style: 'text-align:center'}));
       L.forEach(x => {
-        const who = (x.first_name || '') + ' ' + (x.last_name || ''), st = x.status;
+        const who = ((x.first_name || '') + ' ' + (x.last_name || '')).trim() || 'حريف', st = x.status;
         const stl = st === 'used' ? ['مستعملة', '#8b95b5'] : st === 'expired' ? ['منتهية', '#b9443b'] : ['جاهزة', '#28784c'];
-        const kind = {item: 'هدية', pct: 'تخفيض ' + (x.val || '') + '%', gift: 'مفاجأة'}[x.kind] || x.kind;
+        const kind = {item: 'هدية', pct: 'تخفيض ' + (x.val || '') + '%', gift: 'مفاجأة'}[x.kind] || x.kind, d = v => new Date(v).toLocaleDateString('fr-FR');
         const row = el('div', {className: 'rw'}, [el('div', {className: 'ic', textContent: x.i}),
-          el('div', {className: 'mid'}, [el('b', {textContent: x.t}), el('small', {textContent: '👤 ' + who.trim() + ' · ' + (x.phone || '')}),
-            el('small', {textContent: kind + ' · العجلة ' + x.level + ' · ' + new Date(x.at).toLocaleDateString('fr-FR') + (x.until && st === 'new' ? ' · تنتهي ' + new Date(x.until).toLocaleDateString('fr-FR') : '')})]),
+          el('div', {className: 'mid'}, [el('b', {textContent: x.t}), el('span', {className: 'who', textContent: '👤 ' + who}), el('small', {textContent: '📞 ' + (x.phone || '—')}),
+            el('small', {textContent: kind + ' · العجلة ' + x.level + ' · ' + d(x.at)}), x.until && st === 'new' ? el('small', {textContent: '⏳ تنتهي ' + d(x.until)}) : ''].filter(Boolean)),
           el('span', {className: 'chipr', textContent: stl[0], style: 'background:' + stl[1]})]);
         if (st === 'new') row.append(btn('✅ استعملت', async () => {
-          if (typeof askConfirm === 'function' && !(await askConfirm('تأكيد الاستعمال', x.t + ' — ' + who.trim() + '\nهالهدية تتسجّل كمستعملة ولا ترجعش.', 'أكّد'))) return;
+          if (typeof askConfirm === 'function' && !(await askConfirm('تأكيد الاستعمال', x.t + ' — ' + who + '\nهالهدية تتسجّل كمستعملة ولا ترجعش.', 'أكّد'))) return;
           const q = await sb().rpc('owner_wheel_use', {p_id: x.id}); tt(q.error ? errMsg(q.error) : '✅ تسجّلت'); render();
-        }, 'gold'));
+        }, 'gold full'));
         add(row);
       });
     }

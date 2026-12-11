@@ -1234,8 +1234,10 @@ const loadOrders = () => { try { const v = JSON.parse(localStorage.getItem(LS));
     const me = !bureau && cust && cust.me; if (!me) return;
     if (whTk !== getTok() && !whBusy) whLoad();
     if (!whS || !whS.enabled || whTk !== getTok()) return;
-    const html = '<button type="button" class="gbtn" data-wheel>🎡 ' + gt('عجلة الحظ', 'Roue de la chance') + (whS.level != null ? '<b>' + gt('جديد', 'Nouveau') + '</b>' : '') + '</button>';
-    ['lcM', 'lcO'].forEach(id => { const e = $(id), b = e && e.querySelector('.lcard'); if (b) b.insertAdjacentHTML('beforeend', html); });
+    const html = window.AlmasWheel && window.AlmasWheel.mini ? window.AlmasWheel.mini({lang, can: whS.level != null, logo: './icon-192.png'})
+      : '<button type="button" class="gbtn" data-wheel>🎡 ' + gt('عجلة الحظ', 'Roue de la chance') + '</button>';
+    // برّا البطاقة (اللي تتطوى) باش العجلة تبان دايما
+    ['lcM', 'lcO'].forEach(id => { const e = $(id), b = e && e.querySelector('.lcard'); if (b) b.insertAdjacentHTML('afterend', html); });
   };
   document.addEventListener('click', e => {
     if (!e.target.closest('[data-wheel]')) return;
